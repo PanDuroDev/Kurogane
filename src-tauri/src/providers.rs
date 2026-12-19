@@ -25,6 +25,101 @@ pub type ImageData = (String, Vec<u8>);
 
 pub const ANIME3RB_PROVIDER_ID: &str = "anime3rb";
 
+/// Remove only the catalogue labels that providers append to display titles.
+/// Keep the raw value until parsers have finished grouping episode cards,
+/// since these labels are part of several site formats.
+pub(crate) fn clean_provider_title(title: &str) -> String {
+    fn is_word(value: &str, expected: &str) -> bool {
+        value
+            .trim_matches(|character: char| {
+                matches!(character, '.' | ',' | ':' | ';' | '!' | '?' | ')' | '(' | '"' | '\'')
+            })
+            .eq_ignore_ascii_case(expected)
+    }
+
+    let original = title.trim();
+    let mut words: Vec<&str> = original.split_whitespace().collect();
+    if words.is_empty() {
+        return String::new();
+    }
+
+    if words.first().is_some_and(|word| *word == "مسلسل" || *word == "فيلم") {
+        words.remove(0);
+    }
+
+    // These are unambiguous trailing site labels, not words embedded in titles.
+    loop {
+        let Some(last) = words.last().copied() else { break };
+        if last == "مترجم" || last == "مترجمة" {
+            words.pop();
+            continue;
+        }
+        if is_word(last, "online") || last == "اونلاين" || last == "أونلاين" {
+            words.pop();
+            continue;
+        }
+        if last == "لاين" && words.len() > 1
+            && matches!(words[words.len() - 2], "اون" | "أون")
+        {
+            words.pop();
+            words.pop();
+            continue;
+        }
+        break;
+    }
+
+    // HD is also a legitimate title token. Treat it as a quality suffix only
+    // when the page has an episode label or the common "YEAR كامل HD" pattern.
+    let has_episode_label = original.contains("الحلقة");
+    let has_year_and_full_label = words.windows(2).any(|pair| {
+        pair[0]
+            .parse::<u16>()
+            .is_ok_and(|year| (1900..=2099).contains(&year))
+            && matches!(pair[1], "كامل" | "كاملة")
+    });
+    if words.last().is_some_and(|word| is_word(word, "HD"))
+        && (has_episode_label || has_year_and_full_label)
+    {
+        words.pop();
+    }
+
+    let cleaned = words.join(" ");
+    if cleaned.is_empty() {
+        original.to_owned()
+    } else {
+        cleaned
+    }
+}
+
+pub(crate) fn clean_provider_cards(cards: &mut [crate::scrape::Card]) {
+    for card in cards {
+        card.name = clean_provider_title(&card.name);
+    }
+}
+
+pub(crate) fn clean_provider_home(home: &mut crate::scrape::Home) {
+    for rail in &mut home.rails {
+        clean_provider_cards(&mut rail.items);
+    }
+}
+
+pub(crate) fn clean_provider_browse(result: &mut crate::scrape::BrowseResult) {
+    clean_provider_cards(&mut result.items);
+}
+
+pub(crate) fn clean_provider_work(work: &mut MediaWork) {
+    work.title = clean_provider_title(&work.title);
+}
+
+pub(crate) fn clean_provider_anime(anime: &mut crate::scrape::Anime) {
+    clean_provider_work(&mut anime.work);
+    anime.name = anime.work.title.clone();
+    clean_provider_cards(&mut anime.related);
+    if let Some(item) = &mut anime.playback_item {
+        item.title = clean_provider_title(&item.title);
+    }
+}
+
 /// Optional providers ship on. Setting their environment variable to
 /// `0`, `false`, `no` or `off` hides one again, e.g. while a site is down.
 pub(crate) fn provider_flag_enabled(name: &str) -> bool {
@@ -1032,3 +1127,32 @@ async fn health_of(registry: &'static ProviderRegistry) -> Vec<ProviderHealth> {
         .map(|entry| provider_health_snapshot(&entry.id, &entry.name))
         .collect()
 }
+
+
+#[cfg(test)]
+mod provider_title_tests {
+    use super::clean_provider_title;
+
+    #[test]
+    fn removes_site_labels_without_erasing_hd_from_a_real_title() {
+        // Representative names taken from the TopCinema and Ahwak TV fixtures.
+        assert_eq!(
+            clean_provider_title("فيلم Toy Story 3 2010 مترجم اون لاين"),
+            "Toy Story 3 2010"
+        );
+        assert_eq!(
+            clean_provider_title("مسلسل خمسين خمسين الحلقة 14 الرابعة عشر HD"),
+            "خمسين خمسين الحلقة 14 الرابعة عشر"
+        );
+        assert_eq!(
+            clean_provider_title("فيلم الكلاب السبعة (7 Dogs) 2026 كامل HD"),
+            "الكلاب السبعة (7 Dogs) 2026 كامل"
+        );
+
+        assert_eq!(clean_provider_title("Movie HD"), "Movie HD");
+        assert_eq!(clean_provider_title("The HD Movie"), "The HD Movie");
+        assert_eq!(clean_provider_title("فيلم HD"), "HD");
+        assert_eq!(clean_provider_title("HD"), "HD");
+    }
+}
+

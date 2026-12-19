@@ -17,6 +17,7 @@ import { englishDescription, englishGenres } from "../lib/english-text";
 import FavoriteButton from "../components/anime/FavoriteButton";
 import { Select } from "../ui/Select";
 import { canonicalWorkIdFromMetadata } from "../lib/media-identity";
+import { providerDefinition } from "../lib/provider-definitions";
 import AnimeThemes from "../components/music/AnimeThemes";
 
 const EPISODES_PER_PAGE = 25;
@@ -104,6 +105,10 @@ export default function AnimeScreen({
   );
   const mediaKind = data?.kind ?? "anime";
   const seasons = data?.seasons ?? [];
+  const providerId = data?.provider ?? "anime3rb";
+  const provider = providerDefinition(providerId);
+  const isAnime = provider?.anime ?? providerId === "anime3rb";
+  const providerName = provider?.name ?? "This provider";
   const selectedSeason = seasons.find((season) => season.number === selectedSeasonNumber) ?? seasons[0];
   const normalizedQuery = cleanSearchText(episodeQuery).toLocaleLowerCase();
   const filteredEpisodes = useMemo(() => {
@@ -167,7 +172,7 @@ export default function AnimeScreen({
               {mediaKind === "movie"
                 ? "Movie"
                 : mediaKind === "series" && seasons.length > 0
-                  ? `${seasons.length} seasons`
+                  ? countOf(seasons.length, "season")
                   : countOf(data.episodes.length, "episode")}
             </span>
             {englishGenres(data.genres, data.provider).map((genre) => (
@@ -224,7 +229,7 @@ export default function AnimeScreen({
           </div>
         </div>
         {metadata && (
-          <dl className="anime-extra-meta" aria-label="Additional anime metadata">
+          <dl className="anime-extra-meta" aria-label={isAnime ? "Additional anime metadata" : "Additional title metadata"}>
             {typeof metadata.year === "number" && <div className="anime-extra-meta-item"><dt>Year</dt><dd>{metadata.year}</dd></div>}
             {metadata.season && <div className="anime-extra-meta-item"><dt>Season</dt><dd>{seasonLabel}</dd></div>}
             {metadata.studio?.trim() && <div className="anime-extra-meta-item"><dt>Studio</dt><dd>{metadata.studio}</dd></div>}
@@ -240,7 +245,7 @@ export default function AnimeScreen({
       <section className="episodes" aria-labelledby="episodes-heading">
         <div className="episodes-toolbar">
           <SectionHead id="episodes-heading" title="Episodes" count={mediaKind === "series" && selectedSeason ? selectedSeason.episodes.length : data.episodes.length}>
-            {mediaKind === "series" && seasons.length > 0 && (
+            {mediaKind === "series" && seasons.length > 1 && (
               <div className="season-select">
                 <Select
                   label="Select season"
@@ -305,16 +310,17 @@ export default function AnimeScreen({
       </section>
       )}
 
-      {/* Anime3rb calls many of its anime "series". */}
-      {(mediaKind === "anime" || (mediaKind === "series" && (data.provider ?? "anime3rb") === "anime3rb")) && <AnimeThemes title={data.name} />}
+      {isAnime && mediaKind !== "movie" && <AnimeThemes title={data.name} />}
 
       <section className="related-anime" aria-labelledby="related-anime-heading">
-        <SectionHead id="related-anime-heading" title="Related anime" count={data.related?.length || null} />
+        <SectionHead id="related-anime-heading" title={isAnime ? "Related anime" : "Related titles"} count={data.related?.length || null} />
         {data.related?.length ? (
           <CardGrid items={data.related} open={(relatedUrl) => onSelectRelatedAnime?.(relatedUrl)} />
         ) : (
-          <EmptyState compact level={3} title="No related anime available">
-            Anime3rb did not provide verified suggestions for this title.
+          <EmptyState compact level={3} title={isAnime ? "No related anime available" : "No related titles available"}>
+            {isAnime
+              ? `${providerName} did not provide verified suggestions for this title.`
+              : `${providerName} did not provide verified related titles.`}
           </EmptyState>
         )}
       </section>

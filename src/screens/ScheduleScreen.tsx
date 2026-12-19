@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { animeSchedule as fetchAnimeSchedule, type AnimeSchedule } from "../lib/api";
 import type { PersonalLibraryRecord } from "../lib/personal-library";
 import { useWatchlist } from "../lib/use-personal-library";
@@ -7,6 +7,7 @@ import { Img } from "../components/Img";
 import { countOf, errorText } from "../lib/text";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/Heading";
+import { providerDefinition } from "../lib/provider-definitions";
 
 type LoadState =
   | { status: "idle" }
@@ -62,6 +63,10 @@ function ScheduleEntry({ item }: { item: PersonalLibraryRecord }) {
         message: errorText(error, "Unable to load release dates."),
       }));
   }, [item.name, item.url]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const toggle = () => {
     const next = !expanded;
@@ -138,7 +143,7 @@ function ScheduleEntry({ item }: { item: PersonalLibraryRecord }) {
 }
 
 export default function ScheduleScreen({ onBrowse }: { onBrowse: () => void }) {
-  const items = useWatchlist();
+  const items = useWatchlist().filter((item) => providerDefinition(item.providerId)?.anime === true);
 
   return (
     <section className="results schedule-page" aria-labelledby="schedule-heading">
@@ -151,8 +156,8 @@ export default function ScheduleScreen({ onBrowse }: { onBrowse: () => void }) {
           {items.map((item) => <ScheduleEntry key={item.url} item={item} />)}
         </ul>
       ) : (
-        <EmptyState icon="calendar" title="Your Watchlist is empty" actions={<BrowseButton onClick={onBrowse} />}>
-          Save anime to your Watchlist to see upcoming episodes.
+        <EmptyState icon="calendar" title="No supported anime in your Watchlist" actions={<BrowseButton onClick={onBrowse} />}>
+          Save anime from a provider with schedule support to see upcoming episodes.
         </EmptyState>
       )}
     </section>

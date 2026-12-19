@@ -14,6 +14,7 @@ import { EpisodePager, pageOf } from "../ui/Pager";
 import { WatchSkeleton } from "./ScreenStates";
 import { useAnimeRequest } from "./useAnimeRequest";
 import { englishDescription, englishGenres, westernDigits } from "../lib/english-text";
+import { providerDefinition } from "../lib/provider-definitions";
 
 /** Episodes per page in the watch page list; rendering a whole long series at once made phones lag. */
 const WATCH_EPISODES_PER_PAGE = 10;
@@ -192,6 +193,7 @@ export default function WatchScreen({
   );
   const description = englishDescription(data.description, data.metadata?.synopsis, data.provider);
   const genres = englishGenres(data.genres, data.provider);
+  const isAnime = data.provider == null || providerDefinition(data.provider)?.anime === true;
   const previous = globalIndex > 0 ? data.episodes[globalIndex - 1] : undefined;
   const next = globalIndex >= 0 ? data.episodes[globalIndex + 1] : undefined;
 
@@ -238,7 +240,7 @@ export default function WatchScreen({
             onProgressSaved={onProgressSaved}
           />
           <section className="watch-details" aria-labelledby="watch-details-heading">
-            <h2 id="watch-details-heading">About this anime</h2>
+            <h2 id="watch-details-heading">{isAnime ? "About this anime" : "About this title"}</h2>
             {genres.length > 0 && (
               <ul className="watch-details-genres" aria-label="Genres">
                 {genres.map((genre) => <li key={genre} dir="auto">{genre}</li>)}

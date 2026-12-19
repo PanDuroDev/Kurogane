@@ -388,7 +388,7 @@ export default function SettingsScreen({
             ]}
             onChange={setSelectedProvider}
           />
-          <SwitchRow title="Hide adult content" description="Hides titles rated adult by their source." {...hideAdultContent} />
+          <SwitchRow title="Hide adult content" description="Hides anime titles rated adult by their source." {...hideAdultContent} />
         </SettingsCard>
       </SettingsSection>
 

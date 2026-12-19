@@ -1308,7 +1308,11 @@ impl ProviderAdapter for TopCinemaAdapter {
     }
 
     fn home(&self) -> AdapterFuture<'_, Home> {
-        Box::pin(fetch_home())
+        Box::pin(async {
+            let mut home = fetch_home().await?;
+            crate::providers::clean_provider_home(&mut home);
+            Ok(home)
+        })
     }
 
     fn browse_filters(&self) -> AdapterFuture<'_, crate::scrape::BrowseFilterOptions> {
@@ -1337,15 +1341,27 @@ impl ProviderAdapter for TopCinemaAdapter {
         _sort_value: Option<String>,
         _ascending: Option<bool>,
     ) -> AdapterFuture<'_, crate::scrape::BrowseResult> {
-        Box::pin(fetch_browse(page, genre, catalog_type))
+        Box::pin(async move {
+            let mut result = fetch_browse(page, genre, catalog_type).await?;
+            crate::providers::clean_provider_browse(&mut result);
+            Ok(result)
+        })
     }
 
     fn search(&self, query: String) -> AdapterFuture<'_, Vec<Card>> {
-        Box::pin(async move { fetch_search(&query).await })
+        Box::pin(async move {
+            let mut cards = fetch_search(&query).await?;
+            crate::providers::clean_provider_cards(&mut cards);
+            Ok(cards)
+        })
     }
 
     fn anime(&self, url: String) -> AdapterFuture<'_, Anime> {
-        Box::pin(async move { fetch_detail(&url).await })
+        Box::pin(async move {
+            let mut anime = fetch_detail(&url).await?;
+            crate::providers::clean_provider_anime(&mut anime);
+            Ok(anime)
+        })
     }
 
     fn episode(&self, _app: AppHandle, url: String) -> AdapterFuture<'_, EpisodeData> {
@@ -1366,7 +1382,9 @@ impl ProviderAdapter for TopCinemaAdapter {
                 return Err("Unsupported TopCinema work URL".to_owned());
             }
             let html = get_page(&url).await?;
-            Ok(Some(parse_work(&url, &html)?))
+            let mut work = parse_work(&url, &html)?;
+            crate::providers::clean_provider_work(&mut work);
+            Ok(Some(work))
         })
     }
 
@@ -1444,6 +1462,15 @@ mod tests {
             label: label.to_owned(),
             embed: embed.map(str::to_owned),
         }
+    }
+
+    #[test]
+    fn shared_title_cleaner_normalizes_titles_from_real_category_fixture() {
+        let mut cards = parse_cards(CATEGORY, "category").expect("category parses");
+        crate::providers::clean_provider_cards(&mut cards);
+        assert_eq!(cards[0].name, "Toy Story 3 2010");
+        assert_eq!(cards[2].name, "The Jungle Book 2016");
+        assert_eq!(crate::providers::clean_provider_title("فيلم HD"), "HD");
     }
 
     #[test]

@@ -182,6 +182,48 @@ it("restores the season selected by the anime route", async () => {
   expect(onSelectEpisode).toHaveBeenCalledWith(1, 2);
 });
 
+it("uses singular season wording and hides a selector for a single season", async () => {
+  const singleEpisode = {
+    number: 1,
+    seasonNumber: 1,
+    name: "Episode 1",
+    url: "https://anime3rb.com/titles/one-season/episode/1",
+  };
+  mockAnime.mockResolvedValue({
+    ...createAnime(1, "https://anime3rb.com/titles/one-season", "One Season"),
+    kind: "series",
+    episodes: [singleEpisode],
+    seasons: [{
+      id: "one-season:season:1",
+      number: 1,
+      title: "Season 1",
+      episodes: [singleEpisode],
+    }],
+  });
+
+  render(<AnimeScreen url="https://anime3rb.com/titles/one-season" onSelectEpisode={vi.fn()} />);
+
+  expect(await screen.findByText("1 season")).toBeTruthy();
+  expect(screen.queryByRole("combobox", { name: "Select season" })).toBeNull();
+});
+
+it("uses title wording and provider-specific empty states for non-anime providers", async () => {
+  mockAnime.mockResolvedValue({
+    ...createAnime(1, "https://topcineema.co/series/example", "Example Series"),
+    provider: "topcinema",
+    kind: "series",
+    related: [],
+  });
+
+  render(<AnimeScreen url="https://topcineema.co/series/example" onSelectEpisode={vi.fn()} />);
+
+  expect(await screen.findByRole("heading", { name: "Related titles" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "No related titles available" })).toBeTruthy();
+  expect(screen.getByText(/TopCinema did not provide verified related titles/)).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Related anime" })).toBeNull();
+  expect(screen.queryByLabelText("Additional anime metadata")).toBeNull();
+});
+
 it("renders verified metadata while keeping the existing anime details and episodes", async () => {
   mockAnimeMetadata.mockResolvedValue({
     year: 2024,

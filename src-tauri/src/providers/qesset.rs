@@ -552,7 +552,11 @@ impl ProviderAdapter for QessetAdapter {
     }
 
     fn home(&self) -> AdapterFuture<'_, Home> {
-        Box::pin(fetch_home())
+        Box::pin(async {
+            let mut home = fetch_home().await?;
+            crate::providers::clean_provider_home(&mut home);
+            Ok(home)
+        })
     }
 
     fn browse_filters(&self) -> AdapterFuture<'_, crate::scrape::BrowseFilterOptions> {
@@ -567,15 +571,27 @@ impl ProviderAdapter for QessetAdapter {
         _sort_value: Option<String>,
         _ascending: Option<bool>,
     ) -> AdapterFuture<'_, crate::scrape::BrowseResult> {
-        Box::pin(fetch_browse(page, catalog_type))
+        Box::pin(async move {
+            let mut result = fetch_browse(page, catalog_type).await?;
+            crate::providers::clean_provider_browse(&mut result);
+            Ok(result)
+        })
     }
 
     fn search(&self, query: String) -> AdapterFuture<'_, Vec<Card>> {
-        Box::pin(async move { fetch_search(&query).await })
+        Box::pin(async move {
+            let mut cards = fetch_search(&query).await?;
+            crate::providers::clean_provider_cards(&mut cards);
+            Ok(cards)
+        })
     }
 
     fn anime(&self, url: String) -> AdapterFuture<'_, Anime> {
-        Box::pin(async move { fetch_anime(&url).await })
+        Box::pin(async move {
+            let mut anime = fetch_anime(&url).await?;
+            crate::providers::clean_provider_anime(&mut anime);
+            Ok(anime)
+        })
     }
 
     fn episode(&self, _app: AppHandle, url: String) -> AdapterFuture<'_, EpisodeData> {
@@ -596,7 +612,9 @@ impl ProviderAdapter for QessetAdapter {
     fn work(&self, url: String) -> AdapterFuture<'_, Option<MediaWork>> {
         Box::pin(async move {
             let (page, html) = work_page(&url).await?;
-            parse_work(&page, &html).map(Some)
+            let mut work = parse_work(&page, &html)?;
+            crate::providers::clean_provider_work(&mut work);
+            Ok(Some(work))
         })
     }
 

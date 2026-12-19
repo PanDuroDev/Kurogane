@@ -4,14 +4,28 @@ import ScheduleScreen from "./ScheduleScreen";
 import { render, screen, userEvent } from "../test/test-utils";
 
 vi.mock("../lib/use-personal-library", () => ({
-  useWatchlist: () => [{
-  url: "https://anime3rb.com/titles/schedule-fixture",
-  name: "Schedule Fixture",
-  image: "",
-  lists: ["watchlist"],
-  addedAt: 1,
-  updatedAt: 1,
-  }],
+  useWatchlist: () => [
+    {
+      url: "https://anime3rb.com/titles/schedule-fixture",
+      name: "Schedule Fixture",
+      image: "",
+      providerId: "anime3rb",
+      mediaId: "anime3rb:schedule-fixture",
+      lists: ["watchlist"],
+      addedAt: 2,
+      updatedAt: 2,
+    },
+    {
+      url: "https://topcineema.co/movie/123",
+      name: "Non-anime movie",
+      image: "",
+      providerId: "topcinema",
+      mediaId: "topcinema:movie:123",
+      lists: ["watchlist"],
+      addedAt: 1,
+      updatedAt: 1,
+    },
+  ],
 }));
 
 vi.mock("../lib/api", () => ({
@@ -24,7 +38,7 @@ beforeEach(() => {
   mockAnimeSchedule.mockReset();
 });
 
-it("loads and displays date-only upcoming episode entries on demand", async () => {
+it("loads supported anime schedules automatically and displays date-only releases", async () => {
   mockAnimeSchedule.mockResolvedValue({
     matched: true,
     providerUrl: "https://kitsu.io/anime/123",
@@ -38,8 +52,10 @@ it("loads and displays date-only upcoming episode entries on demand", async () =
   const user = userEvent.setup();
 
   render(<ScheduleScreen onBrowse={vi.fn()} />);
-  expect(mockAnimeSchedule).not.toHaveBeenCalled();
   expect(screen.getByText("1 title")).toBeTruthy();
+  expect(await screen.findByText("Next: Thu, Dec 3")).toBeTruthy();
+  expect(mockAnimeSchedule).toHaveBeenCalledTimes(1);
+  expect(mockAnimeSchedule.mock.calls[0][0]).toBe("https://anime3rb.com/titles/schedule-fixture");
 
   const toggle = screen.getByRole("button", {
     name: "Show release dates for Schedule Fixture",
@@ -69,9 +85,6 @@ it("explains when no verified schedule match exists", async () => {
   const user = userEvent.setup();
 
   render(<ScheduleScreen onBrowse={vi.fn()} />);
-  await user.click(screen.getByRole("button", {
-    name: "Show release dates for Schedule Fixture",
-  }));
 
   expect(await screen.findByText("No verified release schedule is available for this title."))
     .toBeTruthy();
@@ -94,11 +107,6 @@ it("shows a retryable schedule error and recovers", async () => {
   const user = userEvent.setup();
 
   render(<ScheduleScreen onBrowse={vi.fn()} />);
-  expect(mockAnimeSchedule).not.toHaveBeenCalled();
-
-  await user.click(screen.getByRole("button", {
-    name: "Show release dates for Schedule Fixture",
-  }));
   expect(await screen.findByRole("alert")).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "Retry" }));
@@ -117,6 +125,5 @@ it("names the next release under the title once the dates are loaded", async () 
   });
 
   render(<ScheduleScreen onBrowse={vi.fn()} />);
-  await userEvent.click(screen.getByRole("button", { name: "Show release dates for Schedule Fixture" }));
   expect(await screen.findByText("Next: Today")).toBeTruthy();
 });
