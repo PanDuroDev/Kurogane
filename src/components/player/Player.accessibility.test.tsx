@@ -115,7 +115,6 @@ it("replaces the WebView right-click menu with the app's short player menu", asy
   expect(screen.queryByRole("menu", { name: "Player actions" })).toBeNull();
 });
 
-
 it("announces the fullscreen button's active state and available action", async () => {
   const episode: Episode = {
     number: 1,
