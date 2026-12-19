@@ -649,7 +649,6 @@ body:has(.player.is-native-fullscreen) .app[data-tauri-windows="true"]::after {
    Same translucent sidebar material, sentence-case group labels, white
    labels with accent icons and a soft pill for the current page. Rows stay
    44px tall on touch screens. */
-html body .navigation-menu-drawer,
 html body .library-menu {
   border: 0;
   background: color-mix(in srgb, var(--bg-deep) 82%, transparent);
@@ -657,55 +656,68 @@ html body .library-menu {
   backdrop-filter: saturate(180%) blur(24px);
   color: var(--text);
 }
-/* The side menu is a glass sheet like the account menu, opening from the
-   edge its button is on (the end of the top bar) and dimming and softly
-   blurring the page like the card menu. */
+/* The side menu is the wide window's sidebar slid over the page: the same
+   column and links (window-bars.css), floating 6px inside the window's edges
+   with round corners, the window buttons left above it in its top strip and
+   its close button level with them. It is a flex child, so margins (not
+   offsets) size it inside the window. */
 html body .navigation-menu-drawer {
-  width: min(288px, calc(100vw - 32px));
-  padding: 8px;
-  border-radius: var(--radius-surface);
-  background: color-mix(in srgb, var(--panel) 62%, transparent);
-  -webkit-backdrop-filter: saturate(190%) blur(40px);
-  backdrop-filter: saturate(190%) blur(40px);
+  --drawer-inset: 6px;
+  flex: 0 0 232px;
+  position: relative;
+  align-self: stretch;
+  width: 232px;
+  max-width: calc(100vw - 48px);
+  height: auto;
+  margin: var(--drawer-inset);
+  margin-inline-end: 0;
+  padding-top: calc(var(--topbar-height) + 6px - var(--drawer-inset));
+  padding-bottom: 10px;
+  border-radius: 16px;
+  /* Floating, it is glass: the page shows through, softly. */
+  background: color-mix(in srgb, var(--bg-deep) 84%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(30px);
+  backdrop-filter: saturate(180%) blur(30px);
   box-shadow:
-    inset 0 0 0 .5px color-mix(in srgb, var(--text) 18%, transparent),
+    inset 0 0 0 .5px color-mix(in srgb, var(--text) 16%, transparent),
+    inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent),
     0 18px 48px rgba(0, 0, 0, .38),
     0 2px 6px rgba(0, 0, 0, .2);
 }
+:root[data-theme="light"] .navigation-menu-drawer {
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+}
+html body .navigation-menu-drawer .sidebar-groups { flex: 1 0 auto; }
+/* Settings, alone at the bottom, under a hairline. */
+html body .navigation-menu-drawer .sidebar-group:last-child {
+  margin-inline: 4px;
+  padding-top: 8px;
+  border-top: .5px solid color-mix(in srgb, var(--text) 12%, transparent);
+}
+html body .navigation-menu-drawer .sidebar-group:last-child .sidebar-links { margin-inline: -4px; }
 html body .navigation-menu-backdrop {
   background: rgba(0, 0, 0, .22);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
-html body .navigation-menu-header {
-  min-height: 44px;
-  margin-bottom: 4px;
-  padding: 0 4px 0 12px;
-  color: var(--muted);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-}
 html body .navigation-menu-close {
-  width: 30px;
-  height: 30px;
-  min-width: 30px;
-  min-height: 30px;
+  position: absolute;
+  /* Level with the window buttons, which sit in the window's top bar. */
+  top: calc((var(--topbar-height) - 26px) / 2 - var(--drawer-inset, 0px));
+  inset-inline-end: 10px;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
   border: 0;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--text) 9%, transparent);
-  color: var(--text);
-  transition: background-color var(--transition-fast);
+  background: transparent;
+  color: var(--muted);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
-html body .navigation-menu-close:hover { background: color-mix(in srgb, var(--text) 16%, transparent); }
-html body .navigation-menu-close > svg { width: 16px; height: 16px; }
-html body .navigation-menu-links { gap: 0; }
-html body .navigation-menu-group { gap: 1px; }
-html body .navigation-menu-group + .navigation-menu-group {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: .5px solid color-mix(in srgb, var(--text) 12%, transparent);
-}
-html body .navigation-menu-group-label,
+html body .navigation-menu-close:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+html body .navigation-menu-close:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+html body .navigation-menu-close > svg { width: 14px; height: 14px; }
 html body .library-menu-label {
   margin: 0 0 4px;
   padding: 6px 12px 0;
@@ -715,14 +727,6 @@ html body .library-menu-label {
   letter-spacing: 0;
   text-transform: none;
 }
-html body .navigation-menu-link {
-  transition: background-color var(--transition-fast), color var(--transition-fast);
-}
-html body .navigation-menu-link:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-html body .navigation-menu-link,
 html body .library-menu button {
   display: flex;
   align-items: center;
@@ -736,17 +740,14 @@ html body .library-menu button {
   font-size: var(--font-size-callout);
   font-weight: 500;
 }
-html body .navigation-menu-link > svg,
 html body .library-menu button > svg {
   color: var(--accent);
 }
-html body .navigation-menu-link:hover,
 html body .library-menu button:hover {
   border: 0;
   background: color-mix(in srgb, var(--text) 7%, transparent);
   color: var(--text);
 }
-html body .navigation-menu-link.is-active,
 html body .library-menu button.is-active {
   border: 0;
   background: color-mix(in srgb, var(--text) 13%, transparent);
@@ -1082,20 +1083,7 @@ html body .card-menu-layer::before {
   overflow: hidden;
 }
 
-/* The menu panel floats 8px from every window edge. It is a flex child, so
-   top/bottom offsets only pushed it 8px past the bottom, cutting off its
-   rounded bottom corners; margins size it inside the window instead. */
-html body .navigation-menu-layer { justify-content: flex-end; }
-html body .navigation-menu-drawer {
-  flex: 0 0 min(288px, calc(100vw - 32px));
-  inset: auto;
-  min-height: 0;
-  height: auto;
-  max-height: none;
-  margin: 8px;
-  margin-inline-start: 0;
-  border: 0;
-}
+html body .navigation-menu-layer { justify-content: flex-start; }
 
 /* ---------- Narrow desktop windows keep a place to grab ----------
    In the phone and tablet layouts of the desktop app the search field

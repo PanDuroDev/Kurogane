@@ -81,8 +81,8 @@ html body .app .account-menu-toggle .account-avatar {
   box-shadow: 0 0 0 .5px color-mix(in srgb, var(--text) 22%, transparent);
 }
 html body .app:not([data-shell="phone"]) .account-menu-toggle .account-avatar { flex: none; width: 30px; height: 30px; font-size: var(--font-size-2xs); }
-/* The side menu's button: a round glass button the size of the avatar beside
-   it, like the player's and the menus' round buttons. It stays lit while its
+/* The side menu's button: a round glass button the size of the avatar (it
+   leads the bar, before the name), like the player's and the menus' round buttons. It stays lit while its
    menu is open. */
 html body .navigation-menu-toggle {
   width: 34px;

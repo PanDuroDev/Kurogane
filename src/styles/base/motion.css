@@ -3,22 +3,24 @@
    motion tokens in foundation.css; the global reduced-motion rule there turns
    all of this off for people who ask for less movement. */
 
-/* Navigation drawer: glides in from the end edge, where its button is,
+/* Navigation drawer: glides in from the start edge, where its button is,
    settling from a slight scale like the other menus; its rows follow a beat
    behind. The page behind dims softly, and both reverse when it closes (App
    keeps it mounted for NAVIGATION_MENU_LEAVE_MS for the exit). */
-.navigation-menu-layer { --drawer-from: calc(100% + 16px); }
-[dir="rtl"] .navigation-menu-layer { --drawer-from: calc(-100% - 16px); }
+.navigation-menu-layer { --drawer-from: calc(-100% - 16px); }
+[dir="rtl"] .navigation-menu-layer { --drawer-from: calc(100% + 16px); }
 .navigation-menu-drawer {
-  transform-origin: right center;
+  transform-origin: left center;
   animation: drawer-in var(--motion-enter) var(--ease-sheet) both;
 }
-[dir="rtl"] .navigation-menu-drawer { transform-origin: left center; }
-.navigation-menu-group {
+/* The window buttons stay above the open menu, as they sit above the sidebar. */
+body:has(.navigation-menu-layer) .window-chrome { z-index: 110; }
+[dir="rtl"] .navigation-menu-drawer { transform-origin: right center; }
+.navigation-menu-drawer .sidebar-group {
   animation: drawer-rows-in var(--motion-enter) var(--ease-out) both;
 }
-.navigation-menu-group:nth-child(2) { animation-delay: 30ms; }
-.navigation-menu-group:nth-child(3) { animation-delay: 60ms; }
+.navigation-menu-drawer .sidebar-group:nth-child(2) { animation-delay: 30ms; }
+.navigation-menu-drawer .sidebar-group:nth-child(3) { animation-delay: 60ms; }
 .navigation-menu-backdrop {
   animation: motion-fade-in var(--motion-medium) ease both;
 }
