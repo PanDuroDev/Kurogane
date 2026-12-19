@@ -55,7 +55,7 @@ const MusicScreen = lazy(() => import("./screens/MusicScreen"));
 import { startPullRefresh } from "./lib/pull-refresh";
 import { expireAllRequests, runningRequests } from "./lib/request-cache";
 import { useThemePreference } from "./lib/use-theme-preference";
-import { reconcileProviderSelection } from "./lib/api";
+import { loadRegisteredProviders, reconcileProviderSelection } from "./lib/api";
 import AccountScreen from "./screens/AccountScreen";
 import StorageFullNotice from "./components/StorageFullNotice";
 import SleepOverlay from "./components/player/SleepOverlay";
@@ -642,8 +642,10 @@ export default function App() {
     };
   }, []);
 
+  // One registry read per run, shared by every screen: both use the cached request.
   useEffect(() => {
     void reconcileProviderSelection();
+    void loadRegisteredProviders();
   }, []);
 
   // The desktop Dynamic Island, shown while music plays with the app in the background.
