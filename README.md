@@ -80,14 +80,16 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 - **Search** suggests titles with posters as you type, and looks in every provider at once. The same
   title from several providers is one result, with a button for each. Settings can leave a provider out.
 - Arabic searches ignore diacritics and match different hamza and ta-marbuta spellings.
-- **Schedule** lists upcoming episodes for the titles in your Watchlist.
+- **Browse** keeps its sort direction and the chosen season when you go back or reload.
+- **Schedule** lists upcoming episodes for the anime in your Watchlist, with each title's next episode
+  shown without opening it.
 - **Pull to refresh**: pull any page with content down from its top to load it again, with a finger, the mouse,
   or a wheel or trackpad. Music keeps playing.
 
 ### Anime page
 - A Spotlight-style header with the cover, genres, synopsis, Play, Watchlist and Favorites.
 - Year, season, studio, status and score from Kitsu.
-- An episode grid with search, pagination, episode stills, the time left, watched markers and filler labels.
+- An episode grid with search, 12 episodes a page, episode stills, the time left, watched markers and filler labels.
 - Right-click an episode (long-press on phones) to play it, mark it as watched or unwatched, or download it where
   the provider allows it.
 - The title's openings and endings, and related anime.
@@ -114,6 +116,7 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
   | `M` | Mute |
   | `Shift` + `N` | Next episode |
   | `F` | Full screen |
+  | `Esc` | Leave Theater mode or full screen |
 
 - On phones: a tap shows or hides the controls, a double tap jumps 10 seconds, and a swipe on the right
   half changes the volume. The controls can be locked.
@@ -123,7 +126,7 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
   video, in the qualities its provider offers. Anime3rb, TopCinema, Akwam, ArabSeed, Ahwak TV and Qissat
   Eshq have downloads; CNo and YouTube don't, because they only offer embedded players.
 - Songs can be kept with their cover and lyrics where the source allows it. YouTube songs can't.
-- The **Downloads** page lists both, and plays them without a connection.
+- The **Downloads** page lists both, and plays them without a connection. It asks before removing an episode.
 - Anime3rb may ask you to pass its check in a window first. On Android, keep the app open while an
   episode from another provider downloads. Episode downloads are not available on iOS.
 
@@ -140,6 +143,9 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 - **Synced lyrics**, filled in word by word for songs that have word timing. The timing can be adjusted for each song.
 - **Dynamic Island** (desktop): while the app is in the background, a small pill at the top of the
   screen shows the song and the line being sung.
+  - On Windows, while another app or a game is in front on its screen, it rises until only a thin strip
+    shows. Pointing at the strip brings it down, and it rises again shortly after you leave.
+  - It joins the top of the screen with curved corners as it moves.
 
 ### Keyboard (Android)
 - The app has its own keyboard, drawn after the iPhone's, with numbers, symbols, emoji and a clipboard.
@@ -182,12 +188,22 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
   kept out of the Google account's backup.
 - **Watch history**, **Watchlist** and **Favorites** screens.
 - **Backup**: export the active profile's history, Watchlist, Favorites, liked songs, pinned
-  keyboard texts and settings to a JSON file, and import it again by merging or replacing.
+  keyboard texts and settings to a JSON file, and import it again by merging or replacing, on computers
+  and phones.
 - **Settings**: Light, Dark or System appearance, playback options, a filter that hides adult
-  content, a desktop window halo (off by default), and update checks.
+  anime, a desktop window halo (off by default), and update checks.
+  - **Animations**: Follow system, Always on or Off. Always on keeps the motion even when the system asks
+    for less, such as Android's "Remove animations".
+  - **Glass effects**: Auto, Full or Light. Light makes the heavy blurs lighter for slower devices, and Auto
+    chooses it on phones and tablets with up to 4 GB of memory or 4 cores. Both stay on the device.
+- **Switching profiles** stops the music, clears the search and starts at Home.
 
-### Desktop
+### Desktop and phones
 - A frameless window with macOS-style traffic-light buttons, draggable from the top bar and sidebar.
+- In a window too narrow for the sidebar, a button after the window buttons opens it as a side menu from
+  the left, attached to the window's edge, with the window buttons still visible above it.
+- On phones, the bottom bar hides as you scroll down and comes back as you scroll up.
+- **Back on Android** closes a menu, Now Playing or full screen before it leaves the page.
 - Right-click a card (long-press on phones) for Favorites, Watchlist and, where it opens a video, Download.
 - A `kurogane://` deep link scheme on desktop and Android.
 - A custom Windows installer and uninstaller UI.
@@ -252,7 +268,10 @@ on `site.rs`), one line in `OPTIONAL_PROVIDERS` and one entry in
   releases are downloaded the same way (3 MB).
 - **Rate limits:** Nogitsu calls stay under its published limit of 120 requests per minute.
 - **Interface language:** Anime3rb publishes Arabic genre names and episode titles, and the app
-  maps them to English before display.
+  maps them to English before display. The other providers keep their own Arabic titles, descriptions,
+  genres and episode names, without the extra words their sites add.
+- **Failing providers:** a provider that keeps failing is rested for a while, so it doesn't slow every
+  page. If one season of a series fails to load, the others still show.
 
 **Attribution and licences**
 - Nogitsu's public API is free for non-commercial use with attribution. Episode artwork belongs to

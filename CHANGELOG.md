@@ -1,13 +1,79 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 — 2026-12-19
 
-- **Qissat Eshq, a new provider:** Turkish series and movies in their own sound, with Arabic subtitles, such as all 69 episodes of "زهرة الثالوث" (Hercai). Most are 720p and some 1080p.
+- **Animations** in Settings, Appearance: Follow system, Always on or Off. With Android's "Remove animations" on, the app used to turn off all its motion. Always on brings it back.
+- **Glass effects** in Settings, Appearance: Auto, Full or Light. Light keeps every blur but makes the heavy ones lighter, for slower devices. Auto picks Light on phones and tablets with up to 4 GB of memory or 4 cores. Both choices stay on the device and are not synced.
+- **The music island steps aside on Windows:** while another app or a game is in front on its screen, it rises until only a thin strip shows.
+  - Pointing at the strip brings it down, and it opens if you stay. It rises again shortly after you leave.
+  - The taskbar, Start and the app switcher don't move it.
+  - It joins the top of the screen with curved corners as it moves.
+- **Phones:** the bottom bar hides as you scroll down and comes back as you scroll up. The mini player moves with it.
+- **Side menu** (windows too narrow for the sidebar):
+  - Its button leads the top bar, after the window buttons, and the menu opens from the left.
+  - It is the sidebar itself, attached to the window's edge with curved corners, with the blur of the app's other menus.
+  - The window buttons stay visible above it.
+- **Episodes** are listed 12 a page on title pages and beside the player, so rows come out full.
+- **Back on Android** closes a menu, Now Playing or full screen before it leaves the page. Switching tabs, signing in or choosing a profile no longer add extra Back steps. On computers, Escape leaves Theater mode and full screen.
+- **Browse** keeps the sort direction and the chosen season when you go back or reload. A filter the provider doesn't have is dropped instead of showing nothing.
+- **Switching profiles** stops the music, clears the search and starts at Home, so nothing from the last profile shows.
+- **Schedule** lists only providers with anime, and shows each title's next episode without opening it.
+- **Watchlist** uses the same cards and menu as Favorites. A title with one season has no season picker.
+- **Titles** from TopCinema, ArabSeed, Akwam, Ahwak TV, Qissat Eshq and CNo no longer carry the extra words their sites add.
+- **Keyboard and screen readers:** Now Playing keeps focus inside it and gives it back when it closes, lyric lines work with Enter and Space, and the full screen button says whether it is on.
+- **Saving from Home:** an episode card from a provider saves its series to your lists, not a title for that one episode. Ahwak TV's Home groups episodes under their series. Titles saved before still open.
+- **Player:**
+  - The quality you choose is shown as chosen, and qualities of the same size are told apart.
+  - Picture in picture stays open when Auto Next moves to the next episode.
+  - A keyboard shortcut shows the controls, and the clock shows in narrower windows.
+  - An episode that fails to load says so plainly instead of showing a server error.
+- **Providers:**
+  - When one season of a TopCinema or ArabSeed series fails to load, the others still show.
+  - A provider that keeps failing is rested for a while instead of slowing every page.
+  - Leaving CNo out of search in Settings leaves it out completely.
+- **Backups** can be made and imported on phones too.
+- The app asks before it removes a downloaded episode or deletes a music file you added.
+- On phones, the storage-full notice sits above the bottom bar.
+- The provider list in Settings shows every provider even when a check fails.
+- [GitHub release](https://github.com/PanDuroDev/Kurogane/releases/tag/v1.5.0)
+
+## 1.4.1 — 2026-12-18
+
+- **Arabic text from providers is shown.** TopCinema, Akwam, ArabSeed, Ahwak TV and Qissat Eshq keep their own titles, descriptions, genres and episode names.
+  - History no longer reads "Unknown anime", and title pages show their description and genres.
+  - Mixed Arabic and English titles keep their words in the right order.
+- **TopCinema:**
+  - Home shows 30 titles per shelf instead of up to 900, and Browse shows pages of 60, so pages open much faster.
+  - Search shows each series once, named after the series, instead of one result per episode.
+  - Browse with all types keeps going when one of its lists runs out. Akwam does too.
+- **Servers that play in another site's player:**
+  - They continue where you stopped, and no longer replace your saved place with the first seconds of the episode.
+  - When one fails, the next server is tried, as with the other servers. The error has a "Try another server" button.
+  - A server whose page loads but plays nothing shows a notice with "Try another server".
+  - The Settings button stays on screen while they play, so you can change server at any time.
+  - Auto-play next and Sleep mode work when you watch an episode to the end a second time.
+  - The window halo no longer turns on for videos it can't show.
+- **Music:**
+  - A song that fails no longer starts the next one after you pause, or after you open an episode.
+  - With Repeat all, a queue where every song fails stops after one pass instead of trying forever.
+  - Tapping a radio station plays only that station. A station that is off the air stays on screen instead of switching to another one. Previous, Next, Shuffle and Repeat are off for radio everywhere.
+  - Recently played in Library no longer moves the song you tap to the front while you are choosing.
+  - "YouTube isn't answering" in search has a Try again button.
+  - The floating lyrics on Android follow a timing change at once.
+  - Listen Now asks for less when YouTube's charts don't answer.
+- [GitHub release](https://github.com/PanDuroDev/Kurogane/releases/tag/v1.4.1)
+
+## 1.4.0 — 2026-12-18
+
+- **Qissat Eshq, a new provider:** Turkish series and movies in their own sound, with Arabic subtitles, such as all 69 episodes of "زهرة الثالوث" (Hercai).
+  - It has its own Home and Browse (latest episodes, series, finished series and movies), and appears in search, favourites and history.
+  - Episodes play in the app's own player, mostly in 720p and some in 1080p, and can be downloaded.
   - Its server can be slow. If a video keeps stopping, choose a lower quality in the player's settings.
-- **App controls for YouTube episodes**, a switch in Settings, off at first: hides YouTube's controls and shows this app's player instead, with its seek bar, keys, gestures, speed, quality and subtitles.
+- **App controls for YouTube episodes**, a switch in Settings, off at first: it hides YouTube's controls and shows the app's player instead, with its seek bar, keys, gestures, speed, quality and subtitles.
   - An episode then waits for Play, as with the other providers.
   - YouTube's ads stay, with their own buttons. If YouTube's controls can't be hidden, or an episode has a problem, YouTube's own player comes back.
   - Picture in picture, Cinematic light and the window halo don't work with it.
+- [GitHub release](https://github.com/PanDuroDev/Kurogane/releases/tag/v1.4.0)
 
 ## 1.3.0 — 2026-12-17
 
