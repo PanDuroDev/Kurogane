@@ -36,9 +36,9 @@ export function keepTabInside(event: KeyboardEvent, root: HTMLElement | null) {
 }
 
 /** Isolates a modal from the page, traps Tab, and restores focus on close. */
-export function useModalFocus(
+export function useModalFocus<T extends HTMLElement>(
   open: boolean,
-  root: RefObject<HTMLElement | null>,
+  root: RefObject<T | null>,
   restoreFocus: () => void,
 ) {
   const wasOpen = useRef(false);
