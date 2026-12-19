@@ -2729,7 +2729,8 @@ export default function Player({
             className="btn fullscreen-toggle"
             type="button"
             onClick={() => { void toggleFullscreen(); }}
-            aria-label="Fullscreen"
+            aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+            aria-pressed={fullscreen}
             title={`${fullscreen ? "Exit fullscreen" : "Fullscreen"} (F)`}
           >
             <Icon name={fullscreen ? "fullscreen-exit" : "fullscreen"} />

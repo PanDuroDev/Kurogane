@@ -137,7 +137,7 @@ it("uses verified native window fullscreen only when the DOM Fullscreen API is u
   });
   expect(document.body.style.overflow).toBe("hidden");
 
-  await user.click(screen.getByRole("button", { name: "Fullscreen" }));
+  await user.click(screen.getByRole("button", { name: "Exit fullscreen" }));
 
   await waitFor(() => {
     expect(nativeWindow.setFullscreen).toHaveBeenLastCalledWith(false);
@@ -187,7 +187,7 @@ it("uses the player element's real DOM fullscreen mode before the native fallbac
     expect(nativeWindow.setFullscreen).not.toHaveBeenCalled();
   });
 
-  await user.click(screen.getByRole("button", { name: "Fullscreen" }));
+  await user.click(screen.getByRole("button", { name: "Exit fullscreen" }));
 
   await waitFor(() => {
     expect(document.fullscreenElement).toBeNull();

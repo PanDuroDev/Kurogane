@@ -10,7 +10,7 @@ import { countOf } from "../lib/text";
 import { BackButton } from "../ui/Button";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
 import { SectionHead } from "../ui/Heading";
-import { EpisodePager, pageOf } from "../ui/Pager";
+import { EPISODES_PER_PAGE, EpisodePager, pageOf } from "../ui/Pager";
 import { AnimeSkeleton } from "./ScreenStates";
 import { useAnimeRequest } from "./useAnimeRequest";
 import { englishDescription, englishGenres } from "../lib/english-text";
@@ -19,8 +19,6 @@ import { Select } from "../ui/Select";
 import { canonicalWorkIdFromMetadata } from "../lib/media-identity";
 import { providerDefinition } from "../lib/provider-definitions";
 import AnimeThemes from "../components/music/AnimeThemes";
-
-const EPISODES_PER_PAGE = 25;
 
 const metadataStatusLabels: Record<string, string> = {
   current: "Currently Airing",

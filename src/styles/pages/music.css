@@ -869,6 +869,13 @@ html body .app[data-shell="phone"][data-phone-nav="true"][data-music="on"] .upda
 .music-lyrics li:hover { opacity: .6; filter: none; }
 .music-lyrics li.is-past { opacity: .22; }
 .music-lyrics li.is-active { opacity: 1; filter: none; transform: none; }
+.music-lyrics li[role="button"]:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--accent));
+  outline-offset: 4px;
+  border-radius: var(--radius-sm, 8px);
+  opacity: 1;
+  filter: none;
+}
 /* Dots that count down an intro or a solo. */
 .music-lyrics li.is-rest { font-size: clamp(12px, 1.3vw, 18px); letter-spacing: .1em; }
 .music-lyrics-plain {

@@ -36,6 +36,10 @@ beforeEach(async () => {
   player = await import("./music-player");
 });
 afterEach(() => {
+  // Each test gets a fresh module, but the last one's player would keep going:
+  // a late retry or skip there called the shared musicStream mock during the
+  // next test (CI saw songs 1 to 5 mixed into a three-song Repeat all pass).
+  player.stopMusic();
   vi.restoreAllMocks();
 });
 
