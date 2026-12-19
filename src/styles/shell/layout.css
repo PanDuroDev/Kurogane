@@ -494,6 +494,30 @@
   outline-offset: -2px;
 }
 
+/* Scrolling down tucks the menu bar below the screen, like YouTube, and
+   scrolling up brings it back (lib/bottom-bars.ts sets data-bars). Everything
+   stacked over the bar (the mini player, notices, the Library menu) drops by
+   the same --bottom-bars-drop, so nothing floats over the gap it leaves.
+   `translate`, not `transform`: their entrances and swipes keep working, and
+   nothing is laid out again. Keyboard focus in the bar brings it back. */
+.app[data-shell="phone"] {
+  --bottom-bars-drop: 0px;
+}
+
+.app[data-shell="phone"][data-phone-nav="true"][data-bars="hidden"]:not(:has(.bottom-nav:focus-within)) {
+  --bottom-bars-drop: calc(var(--bottom-nav-height) + 8px);
+}
+
+.app[data-shell="phone"] :is(.bottom-nav, .music-mini, .update-banner, .storage-full-notice, .library-menu) {
+  translate: 0 var(--bottom-bars-drop);
+  transition: translate var(--motion-menu) var(--ease-sheet);
+}
+
+/* The bar itself goes all the way out, shadow and safe area included. */
+.app[data-shell="phone"][data-phone-nav="true"][data-bars="hidden"]:not(:has(.bottom-nav:focus-within)) .bottom-nav {
+  translate: 0 calc(100% + 10px + env(safe-area-inset-bottom) + 28px);
+}
+
 /* Keep floating menus and update notices clear of the lifted navigation. */
 .app[data-shell="phone"] .library-menu {
   bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 20px);

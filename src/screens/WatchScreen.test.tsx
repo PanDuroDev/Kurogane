@@ -305,10 +305,10 @@ it("returns a clear empty state for an episode outside the catalog", async () =>
   expect(await screen.findByText("Episode not found.")).toBeTruthy();
 });
 
-it("shows the episode list ten at a time, opening on the page of the current episode", async () => {
+it("shows the episode list twelve at a time, opening on the page of the current episode", async () => {
   mockAnime.mockResolvedValue({
     ...createAnime(),
-    episodes: Array.from({ length: 23 }, (_, index) => ({
+    episodes: Array.from({ length: 30 }, (_, index) => ({
       number: index + 1,
       name: `Episode ${index + 1}`,
       url: `${animeUrl}/episode/${index + 1}`,
@@ -318,11 +318,11 @@ it("shows the episode list ten at a time, opening on the page of the current epi
 
   const list = await screen.findByRole("group", { name: "Episodes for Example Anime" });
   const shown = () => Array.from(list.querySelectorAll("button")).map((button) => button.textContent);
-  expect(shown()).toEqual(Array.from({ length: 10 }, (_, index) => `Episode ${index + 11}`));
+  expect(shown()).toEqual(Array.from({ length: 12 }, (_, index) => `Episode ${index + 13}`));
   expect(screen.getByLabelText("Page 2 of 3")).toBeTruthy();
 
   await userEvent.click(screen.getByRole("button", { name: "Next episodes" }));
-  expect(shown()).toEqual(["Episode 21", "Episode 22", "Episode 23"]);
+  expect(shown()).toEqual(["Episode 25", "Episode 26", "Episode 27", "Episode 28", "Episode 29", "Episode 30"]);
   expect(screen.getByRole("button", { name: "Next episodes" }).hasAttribute("disabled")).toBe(true);
 
   await userEvent.click(screen.getByRole("button", { name: "Previous episodes" }));

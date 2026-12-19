@@ -1,6 +1,12 @@
 import { Button } from "./Button";
 import { Icon } from "./Icon";
 
+/**
+ * Episodes shown per page on the title page and in the watch page's list.
+ * Paging keeps long series from lagging phones; twelve fills grids of 2, 3, 4 or 6 columns without a ragged last row.
+ */
+export const EPISODES_PER_PAGE = 12;
+
 /** One page of a long list. A page past the end is the last one. */
 export function pageOf<T>(items: T[], asked: number, perPage: number): { page: number; shown: T[] } {
   const page = Math.min(asked, Math.max(1, Math.ceil(items.length / perPage)));
