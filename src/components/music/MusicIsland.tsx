@@ -9,6 +9,7 @@ import { lyricRows, lyricsOffset, sungLine, type LyricRow } from "../../lib/lyri
 import { songLyrics } from "../../lib/music-downloads";
 import { formatTime, type MusicLyrics } from "../../lib/music-api";
 import { IS_WINDOWS } from "../../lib/platform";
+import { GooFilter } from "../../ui/GooFilter";
 import { Icon } from "../../ui/Icon";
 import { isLetterboxed, useArtworkAccent, useMusicArt } from "./MusicArt";
 import { SungWords } from "./SungWords";
@@ -95,7 +96,7 @@ export default function MusicIsland() {
           if (!heard) traceIsland(`island got the song: ${next.title}`);
           heard = true;
           // Only a change re-renders (the time moves on its own between).
-          const key = `${next.title}|${next.subtitle}|${next.artwork}|${next.status}|${Math.round(next.position)}|${next.duration}|${next.shuffle}|${next.repeat}`;
+          const key = `${next.title}|${next.subtitle}|${next.artwork}|${next.status}|${Math.round(next.position)}|${next.duration}|${next.shuffle}|${next.repeat}|${next.tucked}`;
           if (key === last) return;
           last = key;
           setState(next);
@@ -115,6 +116,52 @@ export default function MusicIsland() {
   return <IslandPill state={state} stage={stage} send={send} onState={setState} />;
 }
 
+/**
+ * The melt's reach, in px: the pill and the screen's edge start to join when
+ * about this far apart, and their joint curves about this much. Below the
+ * pill's resting gap (8px), so a pill at rest stays apart.
+ */
+const GOO_BLUR = 4.5;
+
+/** How long a pill brought down over another app stays after the pointer leaves. */
+const PEEK_LINGER_MS = 700;
+/** The drop's length (island.css), after which a pointer still there opens the pill. */
+const PEEK_DROP_MS = 420;
+
+/**
+ * With another app in front the pill rises until only its lower edge shows.
+ * Touching that edge brings it down; it goes back up a moment after the
+ * pointer leaves, and comes back for good when that app closes or Kurogane returns.
+ */
+export function useTucked(tucked: boolean, send: (command: IslandCommand) => void) {
+  const [peeking, setPeeking] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!tucked) setPeeking(false);
+  }, [tucked]);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const hidden = tucked && !peeking;
+  return {
+    hidden,
+    /** The pointer came onto the pill. Returns whether this brought it down. */
+    enter(): boolean {
+      window.clearTimeout(timer.current);
+      if (!hidden) return false;
+      setPeeking(true);
+      send("peek");
+      return true;
+    },
+    leave() {
+      window.clearTimeout(timer.current);
+      if (!tucked || !peeking) return;
+      timer.current = window.setTimeout(() => {
+        setPeeking(false);
+        send("unpeek");
+      }, PEEK_LINGER_MS);
+    },
+  };
+}
+
 /** The pill itself; it opens under the pointer. */
 function IslandPill({ state, stage, send, onState }: {
   state: IslandState;
@@ -126,6 +173,8 @@ function IslandPill({ state, stage, send, onState }: {
   const [open, setOpen] = useState(false);
   const [dragAt, setDragAt] = useState<number | null>(null);
   const closeTimer = useRef<number | undefined>(undefined);
+  const hovered = useRef(false);
+  const tuck = useTucked(Boolean(state.tucked), send);
   const art = useHeldArt(state.artwork);
   const accent = useArtworkAccent(art?.url ?? null);
   const found = useIslandLyrics(state.track);
@@ -138,6 +187,13 @@ function IslandPill({ state, stage, send, onState }: {
   const line = row && !row.rest ? row : null;
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  // Tucked away again, the pill closes with it.
+  useEffect(() => {
+    if (tuck.hidden) {
+      window.clearTimeout(closeTimer.current);
+      setOpen(false);
+    }
+  }, [tuck.hidden]);
 
   // A short pause before opening, so passing over the pill doesn't open it,
   // and a longer one before closing, as macOS does.
@@ -184,106 +240,132 @@ function IslandPill({ state, stage, send, onState }: {
     onState({ ...state, position: seconds, at: Date.now() });
   };
 
+  const onEnter = () => {
+    hovered.current = true;
+    if (!tuck.enter()) {
+      expand();
+      return;
+    }
+    // Brought down from the edge: it opens once it has landed, if still hovered.
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => { if (hovered.current) expand(); }, PEEK_DROP_MS);
+  };
+  const onLeave = () => {
+    hovered.current = false;
+    collapse();
+    tuck.leave();
+  };
+
   return (
-    <div className={stage}>
-      <div
-        className={`island${open ? " is-open" : ""}${playing ? " is-playing" : ""}`}
-        onPointerEnter={expand}
-        onPointerLeave={collapse}
-        style={(accent ? { "--cover": accent } : {}) as CSSProperties}
-      >
-        <span className="island-glow" aria-hidden="true" />
-        {/* At rest: the cover and the level bars, like a Live Activity. */}
-        <div className="island-compact" aria-hidden={open}>
-          {/* The line being sung takes the title's place, as each line comes. */}
-          <span key={line?.timeMs ?? state.title} className={`island-compact-title${line ? " is-lyric" : ""}${line?.words?.length ? " is-sung" : ""}`} dir="auto">
-            {line ? lyricText(line) : state.title}
+    <div className={`${stage}${state.tucked ? " is-tucked" : ""}${tuck.hidden ? " is-away" : ""}`}>
+      {/* Blurred, then cut back to solid where it is dense: the pill's silhouette
+          and the screen's edge melt together as they near (island.css). */}
+      <GooFilter id="island-goo" blur={GOO_BLUR} />
+      <div className="island-goo" aria-hidden="true">
+        <span className="island-goo-edge" />
+        <span className="island-goo-shell">
+          <span className={`island-goo-pill${open ? " is-open" : ""}`} />
+        </span>
+      </div>
+      {/* The shell moves the pill up and down. */}
+      <div className="island-shell" onPointerEnter={onEnter} onPointerLeave={onLeave}>
+        <div
+          className={`island${open ? " is-open" : ""}${playing ? " is-playing" : ""}`}
+          style={(accent ? { "--cover": accent } : {}) as CSSProperties}
+        >
+          <span className="island-glow" aria-hidden="true" />
+          {/* At rest: the cover and the level bars, like a Live Activity. */}
+          <div className="island-compact" aria-hidden={open}>
+            {/* The line being sung takes the title's place, as each line comes. */}
+            <span key={line?.timeMs ?? state.title} className={`island-compact-title${line ? " is-lyric" : ""}${line?.words?.length ? " is-sung" : ""}`} dir="auto">
+              {line ? lyricText(line) : state.title}
+            </span>
+          </div>
+
+          {/* Open: the song, its progress and the controls. */}
+          <div className="island-expanded" aria-hidden={!open}>
+            <div className="island-head">
+              <button type="button" className="island-song" tabIndex={open ? 0 : -1} onClick={() => send("open")} title="Open in Kurogane">
+                <span key={state.title} className="island-titles">
+                  <span className="island-title" dir="auto">{state.title}</span>
+                  <span className="island-subtitle" dir="auto">{state.subtitle}</span>
+                </span>
+              </button>
+            </div>
+            <p key={row?.timeMs ?? ""} className={`island-lyric${row ? "" : " is-empty"}${row?.words?.length ? " is-sung" : ""}`} dir="auto" aria-live="off">
+              {row ? lyricText(row) : lyrics?.synced?.length ? <Icon name="music" size={14} /> : null}
+            </p>
+            {state.live ? (
+              <div className="island-live"><span />LIVE</div>
+            ) : (
+              <div className="island-progress">
+                <span>{formatTime(shownTime)}</span>
+                <div
+                  className={`island-bar${dragAt != null ? " is-dragging" : ""}`}
+                  role="slider"
+                  tabIndex={open ? 0 : -1}
+                  aria-label="Song position"
+                  aria-valuemin={0}
+                  aria-valuemax={Math.round(state.duration)}
+                  aria-valuenow={Math.round(shownTime)}
+                  aria-valuetext={formatTime(shownTime)}
+                  onPointerDown={(event) => {
+                    if (!state.duration) return;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    setDragAt(at(event));
+                  }}
+                  onPointerMove={(event) => { if (dragAt != null) setDragAt(at(event)); }}
+                  onPointerUp={(event) => {
+                    if (dragAt == null) return;
+                    seekTo(at(event));
+                    setDragAt(null);
+                  }}
+                  onPointerCancel={() => setDragAt(null)}
+                  onKeyDown={(event) => {
+                    const step = event.key === "ArrowRight" ? 5 : event.key === "ArrowLeft" ? -5 : 0;
+                    if (!step || !state.duration) return;
+                    event.preventDefault();
+                    seekTo(Math.min(state.duration, Math.max(0, time + step)));
+                  }}
+                >
+                  <span className="island-bar-fill" style={{ width: `${shownProgress}%` }} />
+                  <span className="island-bar-knob" style={{ left: `${shownProgress}%` }} />
+                </div>
+                <span>{state.duration ? `-${formatTime(Math.max(0, state.duration - shownTime))}` : "–:––"}</span>
+              </div>
+            )}
+            <div className="island-controls">
+              <button type="button" tabIndex={open ? 0 : -1} className="is-mode" aria-label="Shuffle" title="Shuffle" aria-pressed={state.shuffle} disabled={state.live} onClick={() => send("shuffle")}>
+                <Icon name="shuffle" size={16} />
+              </button>
+              <button type="button" tabIndex={open ? 0 : -1} aria-label="Previous" disabled={state.live} onClick={() => send("previous")}>
+                <Icon name="skip-previous" size={20} />
+              </button>
+              <button type="button" tabIndex={open ? 0 : -1} className="is-main" aria-label={playing ? "Pause" : "Play"} onClick={() => send("toggle")}>
+                <span key={playing ? "pause" : "play"} className="island-swap"><Icon name={playing ? "pause" : "play"} size={24} /></span>
+              </button>
+              <button type="button" tabIndex={open ? 0 : -1} aria-label="Next" disabled={state.live} onClick={() => send("next")}>
+                <Icon name="skip-next" size={20} />
+              </button>
+              <button type="button" tabIndex={open ? 0 : -1} className="is-mode" aria-label={REPEAT_LABELS[state.repeat]} title={REPEAT_LABELS[state.repeat]} aria-pressed={state.repeat !== "off"} disabled={state.live} onClick={() => send("repeat")}>
+                <span key={state.repeat === "one" ? "one" : "all"} className="island-swap"><Icon name={state.repeat === "one" ? "repeat-one" : "repeat"} size={16} /></span>
+              </button>
+              <button type="button" tabIndex={open ? 0 : -1} className="island-close" aria-label="Hide until the next song" title="Hide until the next song" onClick={() => send("dismiss")}>
+                <Icon name="close" size={12} />
+              </button>
+            </div>
+          </div>
+
+          {/* One cover and one meter for both sizes: they travel and grow with the pill. */}
+          <span className={`island-art${isLetterboxed(art?.src) ? " is-letterboxed" : ""}`} aria-hidden="true">
+            {art
+              ? <img key={art.url} src={art.url} alt="" draggable={false} />
+              : <Icon name={state.live ? "radio" : "music"} size={14} />}
+          </span>
+          <span className="island-meter" aria-hidden="true">
+            <span /><span /><span /><span />
           </span>
         </div>
-
-        {/* Open: the song, its progress and the controls. */}
-        <div className="island-expanded" aria-hidden={!open}>
-          <div className="island-head">
-            <button type="button" className="island-song" tabIndex={open ? 0 : -1} onClick={() => send("open")} title="Open in Kurogane">
-              <span key={state.title} className="island-titles">
-                <span className="island-title" dir="auto">{state.title}</span>
-                <span className="island-subtitle" dir="auto">{state.subtitle}</span>
-              </span>
-            </button>
-          </div>
-          <p key={row?.timeMs ?? ""} className={`island-lyric${row ? "" : " is-empty"}${row?.words?.length ? " is-sung" : ""}`} dir="auto" aria-live="off">
-            {row ? lyricText(row) : lyrics?.synced?.length ? <Icon name="music" size={14} /> : null}
-          </p>
-          {state.live ? (
-            <div className="island-live"><span />LIVE</div>
-          ) : (
-            <div className="island-progress">
-              <span>{formatTime(shownTime)}</span>
-              <div
-                className={`island-bar${dragAt != null ? " is-dragging" : ""}`}
-                role="slider"
-                tabIndex={open ? 0 : -1}
-                aria-label="Song position"
-                aria-valuemin={0}
-                aria-valuemax={Math.round(state.duration)}
-                aria-valuenow={Math.round(shownTime)}
-                aria-valuetext={formatTime(shownTime)}
-                onPointerDown={(event) => {
-                  if (!state.duration) return;
-                  event.currentTarget.setPointerCapture(event.pointerId);
-                  setDragAt(at(event));
-                }}
-                onPointerMove={(event) => { if (dragAt != null) setDragAt(at(event)); }}
-                onPointerUp={(event) => {
-                  if (dragAt == null) return;
-                  seekTo(at(event));
-                  setDragAt(null);
-                }}
-                onPointerCancel={() => setDragAt(null)}
-                onKeyDown={(event) => {
-                  const step = event.key === "ArrowRight" ? 5 : event.key === "ArrowLeft" ? -5 : 0;
-                  if (!step || !state.duration) return;
-                  event.preventDefault();
-                  seekTo(Math.min(state.duration, Math.max(0, time + step)));
-                }}
-              >
-                <span className="island-bar-fill" style={{ width: `${shownProgress}%` }} />
-                <span className="island-bar-knob" style={{ left: `${shownProgress}%` }} />
-              </div>
-              <span>{state.duration ? `-${formatTime(Math.max(0, state.duration - shownTime))}` : "–:––"}</span>
-            </div>
-          )}
-          <div className="island-controls">
-            <button type="button" tabIndex={open ? 0 : -1} className="is-mode" aria-label="Shuffle" title="Shuffle" aria-pressed={state.shuffle} disabled={state.live} onClick={() => send("shuffle")}>
-              <Icon name="shuffle" size={16} />
-            </button>
-            <button type="button" tabIndex={open ? 0 : -1} aria-label="Previous" disabled={state.live} onClick={() => send("previous")}>
-              <Icon name="skip-previous" size={20} />
-            </button>
-            <button type="button" tabIndex={open ? 0 : -1} className="is-main" aria-label={playing ? "Pause" : "Play"} onClick={() => send("toggle")}>
-              <span key={playing ? "pause" : "play"} className="island-swap"><Icon name={playing ? "pause" : "play"} size={24} /></span>
-            </button>
-            <button type="button" tabIndex={open ? 0 : -1} aria-label="Next" disabled={state.live} onClick={() => send("next")}>
-              <Icon name="skip-next" size={20} />
-            </button>
-            <button type="button" tabIndex={open ? 0 : -1} className="is-mode" aria-label={REPEAT_LABELS[state.repeat]} title={REPEAT_LABELS[state.repeat]} aria-pressed={state.repeat !== "off"} disabled={state.live} onClick={() => send("repeat")}>
-              <span key={state.repeat === "one" ? "one" : "all"} className="island-swap"><Icon name={state.repeat === "one" ? "repeat-one" : "repeat"} size={16} /></span>
-            </button>
-            <button type="button" tabIndex={open ? 0 : -1} className="island-close" aria-label="Hide until the next song" title="Hide until the next song" onClick={() => send("dismiss")}>
-              <Icon name="close" size={12} />
-            </button>
-          </div>
-        </div>
-
-        {/* One cover and one meter for both sizes: they travel and grow with the pill. */}
-        <span className={`island-art${isLetterboxed(art?.src) ? " is-letterboxed" : ""}`} aria-hidden="true">
-          {art
-            ? <img key={art.url} src={art.url} alt="" draggable={false} />
-            : <Icon name={state.live ? "radio" : "music"} size={14} />}
-        </span>
-        <span className="island-meter" aria-hidden="true">
-          <span /><span /><span /><span />
-        </span>
       </div>
     </div>
   );

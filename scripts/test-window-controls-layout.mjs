@@ -138,15 +138,16 @@ const libraryActiveRule = finishCss.match(/\.library-menu button\.is-active\s*\{
 assert.ok(libraryActiveRule, "the library menu has a selected button style");
 assert.ok(!/box-shadow/.test(libraryActiveRule[1]), "selected library menu buttons only use a background, with no white left stripe");
 
-assert.match(
-  layoutCss,
-  /\.app\[data-shell="phone"\] \.navigation-menu-link\s*\{\s*border-radius:\s*var\(--radius-control\);/s,
-  "phone navigation drawer rows retain rounded corners",
-);
-const activeMenuRule = layoutCss.match(/\.navigation-menu-link\.is-active\s*\{([^}]*)\}/s);
-assert.ok(activeMenuRule, "the active navigation row has a dedicated style");
-assert.match(activeMenuRule[1], /border-color:\s*transparent;/, "the active row has no visible edge stripe");
-assert.ok(!/box-shadow\s*:/.test(activeMenuRule[1]), "active menu rows do not use an inset selection stripe");
+// The side menu is the sidebar itself, slid over the page: same rows, same
+// rounded corners, same selection fill without an edge stripe.
+const appSource = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+assert.match(appSource, /className="app-sidebar navigation-menu-drawer"/, "the side menu reuses the sidebar's column");
+const windowBarsCss = readFileSync(new URL("../src/styles/shell/window-bars.css", import.meta.url), "utf8");
+const sidebarRowRule = windowBarsCss.match(/html body \.sidebar-link\s*\{([^}]*)\}/s);
+assert.ok(sidebarRowRule, "sidebar and side menu rows have a shared style");
+assert.match(sidebarRowRule[1], /border-radius:\s*var\(--radius-control\);/, "side menu rows keep rounded corners");
+const sidebarFillRule = windowBarsCss.match(/html body \.sidebar-link\.is-active::before\s*\{([^}]*)\}/s);
+assert.ok(sidebarFillRule && !/box-shadow\s*:/.test(sidebarFillRule[1]), "the selected row is a fill, not an inset stripe");
 
 const sectionHeadingRule = catalogCss.match(/\.home-page \.section-head\.rail-head,\s*\.catalog-page \.section-head\s*\{([^}]*)\}/s);
 assert.ok(sectionHeadingRule, "home rails and catalogue section headings share the same heading rule");

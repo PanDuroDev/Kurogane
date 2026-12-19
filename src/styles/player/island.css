@@ -33,6 +33,8 @@ body.island-body {
   --open-h: 150px;
   /* TOP in music/island.rs: room inside the window above the pill. */
   --gap: 8px;
+  /* PEEK in music/island.rs: how much of a tucked pill shows below the screen's edge. */
+  --peek: 12px;
   --spring: cubic-bezier(.3, 1.28, .48, 1);
   --settle: cubic-bezier(.32, .72, 0, 1);
   position: fixed;
@@ -44,6 +46,101 @@ body.island-body {
   padding-top: var(--gap);
 }
 .island-stage.is-fill { padding-top: 0; }
+
+/* How far the pill has risen. Registered, so it is one animated value that
+   the pill and its silhouette (below) both read, and they never drift apart.
+   Away (another app in front), the pill rises until only its lower edge
+   shows, and stops there; touched, it drops back. The rise is a little slower. */
+@property --lift { syntax: "<length>"; inherits: true; initial-value: 0px; }
+.island-stage {
+  --lift: 0px;
+  transition: --lift .45s var(--spring);
+}
+.island-stage.is-away {
+  --lift: calc(var(--peek) - var(--gap) - var(--compact-h));
+  transition: --lift .75s var(--spring);
+}
+
+.island-shell {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  transform: translateY(var(--lift));
+}
+.island-stage.is-fill .island-shell { width: 100%; height: 100%; transform: none; }
+/* Brought down, the pill sits below the screen's edge, where the pointer came
+   from: this strip keeps that gap part of it (as over_pill does in Rust). */
+.island-stage.is-tucked .island-shell::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: var(--gap);
+}
+/* No light outline while it can melt into the edge: it would draw a line at the joint. */
+.island-stage.is-tucked .island:not(.is-open) { box-shadow: 0 4px 12px rgba(0, 0, 0, .25); }
+/* Against the edge the pill's top is flat, so it reads as part of the screen's frame. */
+.island-stage.is-away .island:not(.is-open) { border-radius: 0 0 11px 11px; }
+
+/* Only the pill's lower edge shows, so its contents fade while it is away
+   instead of showing cut in half, and come back as it drops. */
+.island-stage.is-away .island:not(.is-open) :is(.island-compact, .island-art, .island-meter) {
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+
+/* The pill melts into the screen's edge, like two metaballs: a black
+   silhouette of the pill and a black bar just above the screen are blurred
+   together and cut back to solid where they are dense (#island-goo in
+   MusicIsland). Apart, each keeps its own shape; as the pill nears the edge,
+   their blurs add up between them and a bridge with concave sides grows,
+   widening as they meet and stretching thin as they part. It follows the
+   pill on every frame, since it is drawn from the pill's own position. The
+   real pill lies on top, so its contents stay sharp. */
+.island-goo {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: var(--gap);
+  pointer-events: none;
+  filter: url(#island-goo);
+}
+.island-stage.is-fill .island-goo { display: none; }
+.island-stage .goo-filter { position: absolute; width: 0; height: 0; }
+/* Wholly above the screen: only its blur reaches down to meet the pill. */
+.island-goo-edge {
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  left: -40px;
+  height: 40px;
+  background: #000;
+}
+.island-goo-shell {
+  display: flex;
+  flex: 0 0 auto;
+  transform: translateY(var(--lift));
+}
+/* The pill's shape, with the same sizes and timing as .island. */
+.island-goo-pill {
+  width: var(--compact-w);
+  height: var(--compact-h);
+  border-radius: calc(var(--compact-h) / 2);
+  background: #000;
+  animation: island-in .55s var(--spring);
+  transition: width .42s var(--settle), height .42s var(--settle), border-radius .42s var(--settle);
+}
+.island-goo-pill.is-open {
+  width: var(--open-w);
+  height: var(--open-h);
+  border-radius: 30px;
+  transition: width .62s var(--spring), height .62s var(--spring), border-radius .62s var(--spring);
+}
+.island-stage.is-away .island-goo-pill:not(.is-open) { border-radius: 0 0 11px 11px; }
 
 .island {
   position: relative;
@@ -347,7 +444,8 @@ body.island-body {
 .island svg { fill: currentColor; }
 
 @media (prefers-reduced-motion: reduce) {
-  .island.island, .island *, .island-stage .island.is-open .island-expanded > * { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; }
+  .island.island, .island *, .island-stage .island.is-open .island-expanded > *,
+  .island-stage.island-stage, .island-stage .island-goo-pill { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; }
   .island-meter span { transform: scaleY(.6); }
   .island-meter span:nth-child(even) { transform: none; }
 }

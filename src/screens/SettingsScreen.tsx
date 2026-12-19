@@ -46,6 +46,15 @@ import {
 } from "../lib/avatar-assets";
 import { processPickerBackgroundFile } from "../lib/avatar-image";
 import { readPreferences, setPreference, type ResolvedTheme, type ThemePreference } from "../lib/preferences";
+import {
+  isSlowerDevice,
+  readVisualEffects,
+  subscribeVisualEffects,
+  systemPrefersReducedMotion,
+  writeVisualEffects,
+  type GlassChoice,
+  type MotionChoice,
+} from "../lib/visual-effects";
 import { Button } from "../ui/Button";
 import { ImagePickButton } from "../ui/FilePickButton";
 import { SelectRow, SettingsCard, SettingsNote, SettingsRow, SettingsSection, Switch, SwitchRow } from "../ui/Settings";
@@ -73,6 +82,42 @@ function healthLabel(status: ProviderHealth["status"]): string {
     case "unavailable": return "Unavailable";
     default: return "Not checked";
   }
+}
+
+const MOTION_OPTIONS: Array<{ value: MotionChoice; label: string }> = [
+  { value: "system", label: "Follow system" },
+  { value: "on", label: "Always on" },
+  { value: "off", label: "Off" },
+];
+const GLASS_OPTIONS: Array<{ value: GlassChoice; label: string }> = [
+  { value: "auto", label: "Auto" },
+  { value: "full", label: "Full" },
+  { value: "light", label: "Light" },
+];
+
+/** Settings → Animations and Glass, kept current when the system setting changes. */
+function useVisualEffects() {
+  const [effects, setEffects] = useState(() => ({ ...readVisualEffects(), systemReduced: systemPrefersReducedMotion() }));
+  useEffect(() => subscribeVisualEffects(
+    () => setEffects({ ...readVisualEffects(), systemReduced: systemPrefersReducedMotion() }),
+  ), []);
+  return effects;
+}
+
+function motionDescription(choice: MotionChoice, systemReduced: boolean): string {
+  if (choice === "on") return "Animations play even when your device asks for less motion.";
+  if (choice === "off") return "Pages and menus change without movement.";
+  return systemReduced
+    ? "Your device asks for less motion, so animations are off. Choose Always on to show them."
+    : "Follows your device's animation setting.";
+}
+
+function glassDescription(choice: GlassChoice, slower: boolean): string {
+  if (choice === "full") return "Full blur behind menus, bars and the player.";
+  if (choice === "light") return "A softer, cheaper blur that keeps scrolling smooth on slower devices.";
+  return slower
+    ? "Uses the lighter blur on this device, which keeps scrolling smooth."
+    : "Uses full blur on this device. Slower devices get a lighter one.";
 }
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; title: string }> = [
@@ -150,6 +195,7 @@ export default function SettingsScreen({
   const account = accountsStatus.corrupt ? null : accountsStatus.current;
   useEffect(() => subscribeAccounts(() => setAccountsStatus(getAccountsStatus())), []);
   const currentAppearance = resolvedTheme === "dark" ? "Dark" : "Light";
+  const visualEffects = useVisualEffects();
 
   const onPickerBackgroundChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -279,7 +325,7 @@ export default function SettingsScreen({
       )}
 
       <SettingsSection id="settings-appearance-title" title="Appearance">
-        <SettingsCard>
+        <SettingsCard hasSelect>
           <SettingsRow
             className="settings-theme-row"
             title="Theme"
@@ -302,6 +348,20 @@ export default function SettingsScreen({
               ))}
             </div>
           </SettingsRow>
+          <SelectRow
+            title="Animations"
+            description={motionDescription(visualEffects.motion, visualEffects.systemReduced)}
+            value={visualEffects.motion}
+            options={MOTION_OPTIONS}
+            onChange={(value) => writeVisualEffects({ motion: value as MotionChoice })}
+          />
+          <SelectRow
+            title="Glass effects"
+            description={glassDescription(visualEffects.glass, isSlowerDevice())}
+            value={visualEffects.glass}
+            options={GLASS_OPTIONS}
+            onChange={(value) => writeVisualEffects({ glass: value as GlassChoice })}
+          />
           <SettingsRow title="Profile picker background" description="Shown on Who's watching? Images up to 20 MB.">
             <div className="settings-actions">
               <ImagePickButton label="Profile picker background image" onChange={(event) => void onPickerBackgroundChange(event)} />

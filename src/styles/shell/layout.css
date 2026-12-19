@@ -392,47 +392,6 @@
   outline: none;
 }
 
-.navigation-menu-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-4);
-  padding-inline: var(--space-1);
-  color: var(--text);
-}
-
-.navigation-menu-links {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.navigation-menu-group {
-  display: grid;
-}
-
-.navigation-menu-link {
-  width: 100%;
-  text-align: start;
-  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.navigation-menu-link svg { flex: 0 0 var(--icon-touch); }
-
-.navigation-menu-link:hover:not(.is-active) {
-  border-color: var(--line);
-  background: var(--soft);
-  color: var(--text);
-}
-
-.navigation-menu-link.is-active {
-  border-color: transparent;
-}
-
-/* Phone drawer rows use the same rounded-rectangle language as the desktop menu. */
-.app[data-shell="phone"] .navigation-menu-link {
-  border-radius: var(--radius-control);
-}
-
 /* ---------- Floating iOS-inspired phone bottom navigation ---------- */
 
 .app[data-shell="phone"] {

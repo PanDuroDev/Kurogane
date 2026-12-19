@@ -62,6 +62,7 @@ import SleepOverlay from "./components/player/SleepOverlay";
 import { profileDetail, ProfileAvatarImage } from "./components/ProfileAvatar";
 import { Button } from "./ui/Button";
 import { EmptyState } from "./ui/EmptyState";
+import { EdgeGlass } from "./ui/EdgeGlass";
 import { keepTabInside, useMenu } from "./ui/focus";
 import appLogo from "../src-tauri/icons/128x128.png";
 import {
@@ -743,7 +744,7 @@ export default function App() {
     if (window.innerWidth > document.documentElement.clientWidth) document.documentElement.style.scrollbarGutter = "stable";
     document.body.style.overflow = "hidden";
     navigationMenuDialogRef.current
-      ?.querySelector<HTMLElement>(".navigation-menu-link")
+      ?.querySelector<HTMLElement>(".sidebar-link")
       ?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1268,6 +1269,18 @@ export default function App() {
             {topbarVisible && <header className="topbar" data-tauri-drag-region="deep">
               <div className="topbar-start">
                 {IS_DESKTOP && !nativeWindowControls && <WindowControls />}
+                {/* Only where neither the sidebar nor the tab bar is there. First in
+                    the bar, before the name, where a left-to-right reader starts and
+                    where the menu it opens slides in from. */}
+                {shellMode === "tablet" && (phonePlace === null || phonePlace === "tab") && !gate && (
+                  <button ref={navigationMenuToggleRef} className="navigation-menu-toggle" type="button"
+                    aria-label={navigationMenuOpen ? "Close navigation" : "Open navigation"}
+                    aria-expanded={navigationMenuOpen} aria-controls="app-navigation"
+                    onClick={() => navigationMenuOpen ? closeNavigationMenu(true) : openNavigationMenu()}>
+                    {/* The menu has its own close button; this one stays lit while it is open. */}
+                    <Icon name="menu" size={18} />
+                  </button>
+                )}
                 {phonePlace === "page" ? (
                   <button className="topbar-back" type="button" aria-label="Back" onClick={leavePage}>
                     <Icon name="chevron-left" size={22} />
@@ -1345,14 +1358,6 @@ export default function App() {
                       : <button type="button" role="menuitem" onClick={() => openAccountRoute("signin")}><span className="account-menu-sign-in-icon"><Icon name="sign-out" size={16} /></span><span>Sign in</span></button>}
                   </div>
                 )}
-                {/* Only where neither the sidebar nor the tab bar is there. */}
-                {shellMode === "tablet" && <button ref={navigationMenuToggleRef} className="navigation-menu-toggle" type="button"
-                  aria-label={navigationMenuOpen ? "Close navigation" : "Open navigation"}
-                  aria-expanded={navigationMenuOpen} aria-controls="app-navigation"
-                  onClick={() => navigationMenuOpen ? closeNavigationMenu(true) : openNavigationMenu()}>
-                  {/* The menu has its own close button; this one stays lit while it is open. */}
-                  <Icon name="menu" size={18} />
-                </button>}
               </div>}
             </header>}
 
@@ -1369,41 +1374,46 @@ export default function App() {
                   tabIndex={-1}
                   onClick={() => closeNavigationMenu(true)}
                 />
+                {/* The wide window's sidebar, slid over the page: the same column,
+                    links and Settings at the bottom, under the window buttons. */}
                 <aside
                   id="app-navigation"
-                  className="navigation-menu-drawer"
+                  className="app-sidebar navigation-menu-drawer"
                   ref={navigationMenuDialogRef}
                   role="dialog"
                   aria-modal="true"
                   aria-label="App navigation"
                   tabIndex={-1}
                 >
-                  <div className="navigation-menu-header">
-                    <span>Menu</span>
-                    <button
-                      className="navigation-menu-close"
-                      type="button"
-                      aria-label="Close navigation"
-                      onClick={() => closeNavigationMenu(true)}
-                    >
-                      <Icon name="close" size={20} />
-                    </button>
-                  </div>
-                  <nav className="navigation-menu-links" aria-label="App pages">
+                  {/* Attached to the window's edge, flowing into it with concave
+                      corners: one glass layer in that shape (blur, colour, border). */}
+                  <EdgeGlass className="navigation-menu-glass" inset={8} radius={16} />
+                  <button
+                    className="navigation-menu-close"
+                    type="button"
+                    aria-label="Close navigation"
+                    onClick={() => closeNavigationMenu(true)}
+                  >
+                    <Icon name="close" size={16} />
+                  </button>
+                  <nav className="sidebar-groups" aria-label="App pages">
                     {NAVIGATION_GROUPS.map((group) => (
-                      <div className="navigation-menu-group" key={group.label}>
-                        <p className="navigation-menu-group-label">{group.label}</p>
-                        {group.items.map((item) => (
-                          <button
-                            key={item.destination}
-                            className={`navigation-menu-link${view.kind === item.destination ? " is-active" : ""}`}
-                            aria-current={view.kind === item.destination ? "page" : undefined}
-                            type="button"
-                            onClick={() => selectDrawerDestination(item.destination)}
-                          >
-                            <Icon name={item.icon} size={20} /><span>{item.label}</span>
-                          </button>
-                        ))}
+                      <div className="sidebar-group" key={group.label}>
+                        <p className="sidebar-group-label">{group.label}</p>
+                        <div className="sidebar-links">
+                          {group.items.map((item) => (
+                            <button
+                              key={item.destination}
+                              type="button"
+                              className={`sidebar-link${view.kind === item.destination ? " is-active" : ""}`}
+                              aria-current={view.kind === item.destination ? "page" : undefined}
+                              onClick={() => selectDrawerDestination(item.destination)}
+                            >
+                              <Icon name={item.icon} size={20} />
+                              <span className="sidebar-link-label">{item.label}</span>
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     ))}
                   </nav>

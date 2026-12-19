@@ -16,6 +16,11 @@
 //! pointer is over the pill. Elsewhere, without transparency, the window is
 //! the pill and takes its size.
 //!
+//! While another app is in front on its screen (Windows), a game or any
+//! other window, the pill rises
+//! until only its lower edge shows, and drops back when the pointer touches
+//! that edge. The loop that follows the pointer also checks for such an app.
+//!
 //! Phones have no island (the system's own player shows the song): there
 //! the commands do nothing, and the window code isn't built.
 
@@ -48,6 +53,13 @@ const TOP: f64 = 8.0;
 const TRANSPARENT: bool = cfg!(target_os = "windows");
 #[cfg(desktop)]
 const FOLLOW_EVERY: Duration = Duration::from_millis(33);
+/// How much of the pill stays on screen while it is tucked away above another app
+/// (island.css matches this).
+#[cfg(desktop)]
+const PEEK: f64 = 12.0;
+/// Checks which app is in front every this many pointer checks (about a second).
+#[cfg(desktop)]
+const FRONT_APP_EVERY: u32 = 30;
 
 #[derive(Default)]
 #[cfg_attr(mobile, allow(dead_code))]
@@ -58,10 +70,20 @@ struct Island {
     expanded: bool,
     /// Whether the pointer loop is running.
     following: bool,
+    /// Another app is in front on the island's screen, so the pill tucks away.
+    tucked: bool,
+    /// The pointer brought a tucked pill back down.
+    peeking: bool,
 }
 
-static ISLAND: Mutex<Island> =
-    Mutex::new(Island { state: None, shown: false, expanded: false, following: false });
+static ISLAND: Mutex<Island> = Mutex::new(Island {
+    state: None,
+    shown: false,
+    expanded: false,
+    following: false,
+    tucked: false,
+    peeking: false,
+});
 
 fn lock() -> std::sync::MutexGuard<'static, Island> {
     ISLAND.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -129,19 +151,124 @@ fn place(app: &AppHandle, window: &WebviewWindow, expanded: bool) {
     }
 }
 
+/// Where the pill is: resting or open below the screen's edge, or tucked
+/// above it with only its lower edge showing.
+#[cfg(desktop)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PillPlace {
+    Resting,
+    Open,
+    Tucked,
+    /// Brought down from tucked: it answers from the screen's edge, where
+    /// the pointer came from, so moving down onto it doesn't lose it.
+    Peeking { open: bool },
+}
+
+#[cfg(desktop)]
+fn pill_place(island: &Island) -> PillPlace {
+    match (island.tucked, island.peeking, island.expanded) {
+        (true, false, _) => PillPlace::Tucked,
+        (true, true, open) => PillPlace::Peeking { open },
+        (false, _, true) => PillPlace::Open,
+        (false, _, false) => PillPlace::Resting,
+    }
+}
+
 /// Whether a point (physical, on screen) is over the pill: centred in the
-/// window, TOP below its upper edge, at rest or open. A little slack keeps an open pill from
+/// window, TOP below its upper edge, at rest or open; tucked, the strip that
+/// shows at the screen's edge. A little slack keeps an open pill from
 /// closing at its very edge.
 #[cfg(desktop)]
-pub(crate) fn over_pill(window: (f64, f64), scale: f64, expanded: bool, point: (f64, f64)) -> bool {
+pub(crate) fn over_pill(window: (f64, f64), scale: f64, place: PillPlace, point: (f64, f64)) -> bool {
+    let expanded = matches!(place, PillPlace::Open | PillPlace::Peeking { open: true });
     let (width, height) = if expanded { EXPANDED } else { COMPACT };
     let slack = if expanded { 6.0 } else { 2.0 };
     let half = (width / 2.0 + slack) * scale;
     let centre = window.0 + FRAME.0 * scale / 2.0;
     let top = window.1 + TOP * scale;
     let (x, y) = point;
-    (centre - half..=centre + half).contains(&x)
-        && (top - slack * scale..=top + (height + slack) * scale).contains(&y)
+    let across = (centre - half..=centre + half).contains(&x);
+    match place {
+        PillPlace::Tucked => across && (window.1..=window.1 + (PEEK + slack) * scale).contains(&y),
+        PillPlace::Peeking { .. } => across && (window.1..=top + (height + slack) * scale).contains(&y),
+        _ => across && (top - slack * scale..=top + (height + slack) * scale).contains(&y),
+    }
+}
+
+/// Windows' own passing surfaces: the taskbar, Start, search, the tray's
+/// overflow and the app switcher. Opening one says nothing about what is in
+/// front, so the island stays as it was instead of jumping down and back up.
+#[cfg(any(target_os = "windows", all(test, desktop)))]
+pub(crate) fn is_passing_shell_surface(class: &str) -> bool {
+    matches!(
+        class,
+        "Shell_TrayWnd"
+            | "Shell_SecondaryTrayWnd"
+            | "NotifyIconOverflowWindow"
+            | "TopLevelWindowForOverflowXamlIsland"
+            | "Windows.UI.Core.CoreWindow"
+            | "XamlExplorerHostIslandWindow"
+            | "MultitaskingViewFrame"
+            | "TaskListThumbnailWnd"
+            | "ForegroundStaging"
+    )
+}
+
+/// Whether another app is in front on the screen that holds `point`
+/// (physical): any window of another program, a game in exclusive full
+/// screen included. The desktop counts as nothing in front; this app's own
+/// windows never count (the island hides while the app is in front anyway).
+/// `None` while Windows' own taskbar, Start or switcher has the focus: the
+/// island keeps its place until an app comes forward.
+#[cfg(target_os = "windows")]
+fn other_app_in_front(point: (i32, i32)) -> Option<bool> {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{MonitorFromPoint, MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
+    use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindowThreadProcessId, IsIconic,
+        IsWindowVisible,
+    };
+
+    // SAFETY: plain Win32 queries with valid out-pointers; no handle is kept.
+    unsafe {
+        let mut state = 0;
+        if SHQueryUserNotificationState(&mut state) == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN {
+            return Some(true);
+        }
+        let window = GetForegroundWindow();
+        if window.is_null() {
+            return None; // Between two windows, while the focus moves.
+        }
+        if window == GetDesktopWindow() || window == GetShellWindow() {
+            return Some(false);
+        }
+        let mut process = 0u32;
+        GetWindowThreadProcessId(window, &mut process);
+        if process == std::process::id() {
+            return Some(false);
+        }
+        let mut class = [0u16; 64];
+        let length = GetClassNameW(window, class.as_mut_ptr(), class.len() as i32).max(0) as usize;
+        let class = String::from_utf16_lossy(&class[..length]);
+        if class == "WorkerW" || class == "Progman" {
+            return Some(false); // The desktop.
+        }
+        if is_passing_shell_surface(&class) {
+            return None;
+        }
+        if IsWindowVisible(window) == 0 || IsIconic(window) != 0 {
+            return Some(false);
+        }
+        // An app on another monitor leaves this island alone.
+        let here = MonitorFromPoint(POINT { x: point.0, y: point.1 }, MONITOR_DEFAULTTONEAREST);
+        Some(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) == here)
+    }
+}
+
+#[cfg(all(desktop, not(target_os = "windows")))]
+fn other_app_in_front(_point: (i32, i32)) -> Option<bool> {
+    Some(false)
 }
 
 /// While the island is shown, lets the window take the mouse only over the pill.
@@ -156,11 +283,12 @@ fn follow_pointer(app: AppHandle) {
     }
     tauri::async_runtime::spawn(async move {
         let mut taking = false;
+        let mut ticks = 0u32;
         loop {
             tokio::time::sleep(FOLLOW_EVERY).await;
-            let (shown, expanded) = {
+            let (shown, place) = {
                 let island = lock();
-                (island.shown, island.expanded)
+                (island.shown, pill_place(&island))
             };
             let Some(window) = app.get_webview_window(LABEL) else { break };
             if !shown {
@@ -172,7 +300,20 @@ fn follow_pointer(app: AppHandle) {
             else {
                 continue;
             };
-            let over = over_pill((origin.x as f64, origin.y as f64), scale, expanded, (pointer.x, pointer.y));
+            ticks = ticks.wrapping_add(1);
+            if ticks % FRONT_APP_EVERY == 1 {
+                // The island's own centre names its screen.
+                let centre = (origin.x + (FRAME.0 * scale / 2.0) as i32, origin.y + (TOP * scale) as i32);
+                if let Some(front) = other_app_in_front(centre) {
+                    let mut island = lock();
+                    if island.tucked != front {
+                        island.tucked = front;
+                        island.peeking = false;
+                        island.expanded = false;
+                    }
+                }
+            }
+            let over = over_pill((origin.x as f64, origin.y as f64), scale, place, (pointer.x, pointer.y));
             if over != taking {
                 taking = over;
                 let _ = window.set_ignore_cursor_events(!over);
@@ -193,6 +334,7 @@ pub async fn music_island_set(app: AppHandle, state: Option<Value>, show: bool) 
         island.shown = show;
         if show && !was {
             island.expanded = false;
+            island.peeking = false;
         }
         was
     };
@@ -216,10 +358,16 @@ pub async fn music_island_set(_app: AppHandle, _state: Option<Value>, _show: boo
     Ok(())
 }
 
-/// From the island window: what to show now.
+/// From the island window: what to show now, and whether to tuck away
+/// because another app is in front.
 #[tauri::command]
 pub fn music_island_state() -> Option<Value> {
-    lock().state.clone()
+    let island = lock();
+    let mut state = island.state.clone()?;
+    if let Some(fields) = state.as_object_mut() {
+        fields.insert("tucked".into(), Value::Bool(island.tucked));
+    }
+    Some(state)
 }
 
 /// From the island window: a button was used. Opening and closing the pill
@@ -228,6 +376,14 @@ pub fn music_island_state() -> Option<Value> {
 #[tauri::command]
 pub async fn music_island_command(app: AppHandle, command: Value) -> Result<(), String> {
     if let Some(name) = command.as_str() {
+        if name == "peek" || name == "unpeek" {
+            let mut island = lock();
+            island.peeking = name == "peek" && island.tucked;
+            if !island.peeking {
+                island.expanded = false;
+            }
+            return Ok(());
+        }
         if name == "expand" || name == "collapse" {
             let expanded = name == "expand";
             let shown = {
@@ -274,15 +430,46 @@ mod tests {
         // The window at x=100 on the screen's top edge, at 1× and 2×.
         let origin = (100.0, 0.0);
         let centre = 100.0 + FRAME.0 / 2.0;
-        assert!(over_pill(origin, 1.0, false, (centre, 20.0)));
-        assert!(!over_pill(origin, 1.0, false, (centre, 2.0)), "above the resting pill");
-        assert!(!over_pill(origin, 1.0, false, (centre, 60.0)), "below the resting pill");
-        assert!(!over_pill(origin, 1.0, false, (centre + 150.0, 20.0)), "beside the resting pill");
-        assert!(over_pill(origin, 1.0, true, (centre + 150.0, 100.0)), "inside the open pill");
-        assert!(!over_pill(origin, 1.0, true, (centre, 175.0)), "below the open pill");
+        assert!(over_pill(origin, 1.0, PillPlace::Resting, (centre, 20.0)));
+        assert!(!over_pill(origin, 1.0, PillPlace::Resting, (centre, 2.0)), "above the resting pill");
+        assert!(!over_pill(origin, 1.0, PillPlace::Resting, (centre, 60.0)), "below the resting pill");
+        assert!(!over_pill(origin, 1.0, PillPlace::Resting, (centre + 150.0, 20.0)), "beside the resting pill");
+        assert!(over_pill(origin, 1.0, PillPlace::Open, (centre + 150.0, 100.0)), "inside the open pill");
+        assert!(!over_pill(origin, 1.0, PillPlace::Open, (centre, 175.0)), "below the open pill");
         let origin = (200.0, 0.0);
         let centre = 200.0 + FRAME.0;
-        assert!(over_pill(origin, 2.0, false, (centre, 16.0 + 60.0)));
-        assert!(!over_pill(origin, 2.0, false, (centre, 16.0 + 80.0)));
+        assert!(over_pill(origin, 2.0, PillPlace::Resting, (centre, 16.0 + 60.0)));
+        assert!(!over_pill(origin, 2.0, PillPlace::Resting, (centre, 16.0 + 80.0)));
+    }
+
+    #[test]
+    fn a_tucked_pill_answers_only_along_the_screen_edge() {
+        let origin = (100.0, 0.0);
+        let centre = 100.0 + FRAME.0 / 2.0;
+        assert!(over_pill(origin, 1.0, PillPlace::Tucked, (centre, 4.0)), "the strip at the edge");
+        assert!(!over_pill(origin, 1.0, PillPlace::Tucked, (centre, 20.0)), "where the resting pill would be");
+        assert!(!over_pill(origin, 1.0, PillPlace::Tucked, (centre + 150.0, 4.0)), "beside the strip");
+        // Brought down, it keeps answering from the edge the pointer came from.
+        assert!(over_pill(origin, 1.0, PillPlace::Peeking { open: false }, (centre, 2.0)));
+        assert!(over_pill(origin, 1.0, PillPlace::Peeking { open: false }, (centre, 30.0)));
+        assert!(over_pill(origin, 1.0, PillPlace::Peeking { open: true }, (centre + 150.0, 100.0)));
+    }
+
+    #[test]
+    fn the_taskbar_and_start_leave_the_island_as_it_was() {
+        assert!(is_passing_shell_surface("Shell_TrayWnd"));
+        assert!(is_passing_shell_surface("Windows.UI.Core.CoreWindow"));
+        assert!(is_passing_shell_surface("XamlExplorerHostIslandWindow"));
+        assert!(!is_passing_shell_surface("Chrome_WidgetWin_1"));
+        assert!(!is_passing_shell_surface("SDL_app"));
+    }
+
+    #[test]
+    fn the_place_follows_the_app_in_front_and_the_pointer() {
+        let island = |tucked, peeking, expanded| Island { state: None, shown: true, expanded, following: true, tucked, peeking };
+        assert_eq!(pill_place(&island(false, false, false)), PillPlace::Resting);
+        assert_eq!(pill_place(&island(false, false, true)), PillPlace::Open);
+        assert_eq!(pill_place(&island(true, false, true)), PillPlace::Tucked);
+        assert_eq!(pill_place(&island(true, true, true)), PillPlace::Peeking { open: true });
     }
 }

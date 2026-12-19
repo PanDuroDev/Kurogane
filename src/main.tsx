@@ -8,6 +8,7 @@ import { lockProfileForNewSession, splitSharedProfileData } from "./lib/accounts
 import { replayJournal } from "./lib/write-journal";
 import { clearEmptyWindow, showSplash } from "./lib/splash";
 import { startTooltips } from "./lib/tooltips";
+import { startVisualEffects } from "./lib/visual-effects";
 import "./styles.css";
 import { errorText } from "./lib/text";
 
@@ -33,6 +34,8 @@ async function waitForE2EHarness(): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  // Before anything moves: Settings → Animations and Glass decide how.
+  startVisualEffects();
   clearEmptyWindow();
   await waitForE2EHarness();
   installNativeContextMenuGuard();
