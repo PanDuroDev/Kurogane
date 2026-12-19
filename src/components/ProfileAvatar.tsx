@@ -3,6 +3,7 @@ import { accountInitials, type LocalAccount, type ProfileAvatar } from "../lib/a
 import { ASSET_CHANGED_EVENT, getAsset } from "../lib/avatar-assets";
 import { bundledAvatarFor } from "../lib/avatars";
 import { prefersReducedMotion } from "../lib/motion";
+import { subscribeVisualEffects } from "../lib/visual-effects";
 
 /** Object URL for an IndexedDB asset, revoked when the key changes. */
 export function useAssetUrl(key: string | undefined): string | null {
@@ -46,13 +47,8 @@ export function useAssetUrl(key: string | undefined): string | null {
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(prefersReducedMotion);
-  useEffect(() => {
-    const query = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    if (!query) return;
-    const update = () => setReduced(query.matches);
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
+  // The system setting and Settings → Animations both notify here.
+  useEffect(() => subscribeVisualEffects(() => setReduced(prefersReducedMotion())), []);
   return reduced;
 }
 

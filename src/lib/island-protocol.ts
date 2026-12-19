@@ -24,10 +24,14 @@ export type IslandState = {
   track?: MusicTrack | null;
   /** When `position` was read (ms since the epoch), so the island can run the clock. */
   at: number;
+  /** Added by Rust: another app (a game) fills the screen, so the pill tucks away above it. */
+  tucked?: boolean;
 };
 
 export type IslandCommand =
   | "toggle" | "next" | "previous" | "shuffle" | "repeat" | "open" | "dismiss" | "expand" | "collapse"
+  /** A tucked pill was hovered and comes down, or goes back up. Handled in Rust. */
+  | "peek" | "unpeek"
   /** Jump to this many seconds into the song. */
   | { seek: number };
 

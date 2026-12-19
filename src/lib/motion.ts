@@ -1,14 +1,17 @@
 /* Shared movement helpers. Everything here does nothing when the person asks
    for less motion, or where the Web Animations API is missing. */
 
+import { motionReduced } from "./visual-effects";
+
 const SPRING_POINTS =
   "linear(0, .04, .137, .263, .398, .529, .647, .749, .832, .898, .947, .982, 1.006, 1.021, 1.029, 1.031, 1.028, 1.02, 1.012, 1.006, 1.002, 1)";
 
 /** Slows into place, like an iOS sheet. */
 export const EASE = "cubic-bezier(.32, .72, 0, 1)";
 
+/** Whether to move less: the system's wish, unless Settings → Animations says otherwise. */
 export function prefersReducedMotion(): boolean {
-  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  return motionReduced();
 }
 
 export function canMove(): boolean {
