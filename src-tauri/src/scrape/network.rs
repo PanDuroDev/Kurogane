@@ -38,6 +38,10 @@ static KITSU_CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new()
 static ANIZIP_CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
 static FILLER_CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
 static NOGITSU_CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+/// Kitsu requests that may run at the same time, so a page that asks for many
+/// titles at once (Schedule, episode artwork) does not get rate limited.
+const KITSU_MAX_CONCURRENT_REQUESTS: usize = 4;
+static KITSU_REQUESTS: OnceLock<tokio::sync::Semaphore> = OnceLock::new();
 static NOGITSU_RATE_LOCK: OnceLock<AsyncMutex<Option<Instant>>> = OnceLock::new();
 
 fn cached_client(
@@ -295,6 +299,11 @@ where
 
 pub(super) async fn kitsu_json(url: &str) -> Result<Value, String> {
     let client = metadata_client(&KITSU_CLIENT, "Kitsu", "Kurogane/0.1.5")?;
+    let _permit = KITSU_REQUESTS
+        .get_or_init(|| tokio::sync::Semaphore::new(KITSU_MAX_CONCURRENT_REQUESTS))
+        .acquire()
+        .await
+        .map_err(|error| error.to_string())?;
     metadata_json(
         "Kitsu",
         || async move { client.get(url).header(reqwest::header::ACCEPT, "application/vnd.api+json") },

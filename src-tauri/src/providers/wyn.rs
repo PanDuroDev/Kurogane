@@ -1041,7 +1041,11 @@ impl ProviderAdapter for WynAdapter {
     }
 
     fn home(&self) -> AdapterFuture<'_, Home> {
-        Box::pin(fetch_home())
+        Box::pin(async {
+            let mut home = fetch_home().await?;
+            crate::providers::clean_provider_home(&mut home);
+            Ok(home)
+        })
     }
 
     fn browse_filters(&self) -> AdapterFuture<'_, crate::scrape::BrowseFilterOptions> {
@@ -1056,15 +1060,27 @@ impl ProviderAdapter for WynAdapter {
         sort_value: Option<String>,
         _ascending: Option<bool>,
     ) -> AdapterFuture<'_, crate::scrape::BrowseResult> {
-        Box::pin(fetch_browse(page, genre, catalog_type, sort_value))
+        Box::pin(async move {
+            let mut result = fetch_browse(page, genre, catalog_type, sort_value).await?;
+            crate::providers::clean_provider_browse(&mut result);
+            Ok(result)
+        })
     }
 
     fn search(&self, query: String) -> AdapterFuture<'_, Vec<Card>> {
-        Box::pin(async move { fetch_search(&query).await })
+        Box::pin(async move {
+            let mut cards = fetch_search(&query).await?;
+            crate::providers::clean_provider_cards(&mut cards);
+            Ok(cards)
+        })
     }
 
     fn anime(&self, url: String) -> AdapterFuture<'_, Anime> {
-        Box::pin(async move { fetch_anime(&url).await })
+        Box::pin(async move {
+            let mut anime = fetch_anime(&url).await?;
+            crate::providers::clean_provider_anime(&mut anime);
+            Ok(anime)
+        })
     }
 
     fn episode(&self, _app: AppHandle, url: String) -> AdapterFuture<'_, EpisodeData> {
@@ -1087,7 +1103,11 @@ impl ProviderAdapter for WynAdapter {
     }
 
     fn work(&self, url: String) -> AdapterFuture<'_, Option<MediaWork>> {
-        Box::pin(async move { fetch_work(&url).await.map(Some) })
+        Box::pin(async move {
+            let mut work = fetch_work(&url).await?;
+            crate::providers::clean_provider_work(&mut work);
+            Ok(Some(work))
+        })
     }
 
     fn playback_items(&self, work: MediaWork) -> AdapterFuture<'_, Option<Vec<PlaybackItem>>> {
@@ -1116,6 +1136,20 @@ mod tests {
     const WATCH: &str = include_str!("../../tests/fixtures/wyn/watch.html");
     const MOVIE: &str = include_str!("../../tests/fixtures/wyn/watch-movie.html");
     const SEE: &str = include_str!("../../tests/fixtures/wyn/see.html");
+
+    #[test]
+    fn shared_title_cleaner_normalizes_titles_from_real_fixtures() {
+        let cards = listing_cards(LISTING, "listing").expect("listing fixture parses");
+        assert_eq!(
+            crate::providers::clean_provider_title(&cards[0].name),
+            "خمسين خمسين الحلقة 14 الرابعة عشر"
+        );
+        let movie = parse_video("fixture", MOVIE).expect("movie fixture parses");
+        assert_eq!(
+            crate::providers::clean_provider_title(&movie.title),
+            "الكلاب السبعة (7 Dogs) 2026"
+        );
+    }
 
     #[test]
     fn recognizes_only_its_own_work_urls() {

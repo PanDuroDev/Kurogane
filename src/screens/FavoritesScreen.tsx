@@ -13,7 +13,7 @@ export default function FavoritesScreen({ open, onBrowse }: { open: (url: string
         <CardGrid items={items} open={open} />
       ) : (
         <EmptyState icon="heart" title="No favorites yet" actions={onBrowse && <BrowseButton onClick={onBrowse} />}>
-          Save an anime from its card or details page and it will appear here.
+          Save a title from its card or details page and it will appear here.
         </EmptyState>
       )}
     </section>
