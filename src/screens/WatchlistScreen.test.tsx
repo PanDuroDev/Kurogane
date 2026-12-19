@@ -40,7 +40,7 @@ it("renders locally saved metadata without artwork or a catalogue request", asyn
   const open = vi.fn();
   render(<WatchlistScreen open={open} onBrowse={vi.fn()} />);
   expect(screen.getByRole("heading", { name: "Watchlist" })).toBeTruthy();
-  expect(screen.getByText("Saved Title")).toBeTruthy();
+  expect(await screen.findByText("Saved Title")).toBeTruthy();
   expect(screen.queryByText(/upstream title disappears/i)).toBeNull();
   expect(screen.getByTestId("poster").textContent).toBe("missing artwork");
   const openCard = screen.getByText("Saved Title").closest(".catalog-card")?.querySelector("button.card");
@@ -58,7 +58,7 @@ it("removes only the Watchlist membership when a title is also a Favorite", asyn
   });
   render(<WatchlistScreen open={vi.fn()} onBrowse={vi.fn()} />);
 
-  await userEvent.click(screen.getByTitle("Remove Saved Title from Watchlist"));
+  await userEvent.click(await screen.findByTitle("Remove Saved Title from Watchlist"));
 
   expect(readPersonalLibrary()).toEqual([expect.objectContaining({
     url: anime.url,
@@ -86,7 +86,7 @@ it("removes one title and leaves the rest of the Watchlist intact", async () => 
   });
   render(<WatchlistScreen open={vi.fn()} onBrowse={vi.fn()} />);
 
-  await userEvent.click(screen.getByTitle("Remove Saved Title from Watchlist"));
+  await userEvent.click(await screen.findByTitle("Remove Saved Title from Watchlist"));
 
   expect(readPersonalLibrary().map(entry => entry.name)).toEqual(["Another Title"]);
   expect(screen.queryByText("Saved Title")).toBeNull();
