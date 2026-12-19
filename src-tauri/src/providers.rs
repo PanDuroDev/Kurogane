@@ -1148,6 +1148,11 @@ mod provider_title_tests {
             clean_provider_title("فيلم الكلاب السبعة (7 Dogs) 2026 كامل HD"),
             "الكلاب السبعة (7 Dogs) 2026 كامل"
         );
+        assert_eq!(
+            clean_provider_title("فيلم Avengers: Doomsday 2026 مترجم اون لاين"),
+            "Avengers: Doomsday 2026"
+        );
+        assert_eq!(clean_provider_title("مسلسل زهرة الثالوث"), "زهرة الثالوث");
 
         assert_eq!(clean_provider_title("Movie HD"), "Movie HD");
         assert_eq!(clean_provider_title("The HD Movie"), "The HD Movie");

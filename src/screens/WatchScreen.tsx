@@ -200,7 +200,7 @@ export default function WatchScreen({
   return (
     <div className="watch-page">
       <div className="watch-bar">
-        <BackButton label="Back to anime" onClick={onBack} />
+        <BackButton label={isAnime ? "Back to anime" : "Back to title"} onClick={onBack} />
         <div className="watch-title">
           <span className="watch-series" dir="auto">{data.name}</span>
           <h1>Episode {current.number}</h1>

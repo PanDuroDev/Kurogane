@@ -85,6 +85,10 @@ it("explains when no verified schedule match exists", async () => {
   const user = userEvent.setup();
 
   render(<ScheduleScreen onBrowse={vi.fn()} />);
+  await screen.findByText("No schedule");
+  await user.click(screen.getByRole("button", {
+    name: "Show release dates for Schedule Fixture",
+  }));
 
   expect(await screen.findByText("No verified release schedule is available for this title."))
     .toBeTruthy();
@@ -107,6 +111,9 @@ it("shows a retryable schedule error and recovers", async () => {
   const user = userEvent.setup();
 
   render(<ScheduleScreen onBrowse={vi.fn()} />);
+  await user.click(screen.getByRole("button", {
+    name: "Show release dates for Schedule Fixture",
+  }));
   expect(await screen.findByRole("alert")).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "Retry" }));

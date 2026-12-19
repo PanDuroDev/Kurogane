@@ -151,6 +151,26 @@ it("uses generic title wording for non-anime providers", async () => {
   expect(screen.queryByRole("heading", { name: "About this anime" })).toBeNull();
 });
 
+it("uses a generic back label for non-anime providers", async () => {
+  mockAnime.mockResolvedValue({
+    ...createAnime(),
+    provider: "topcinema",
+    kind: "series",
+  });
+
+  render(
+    <WatchScreen
+      url="https://topcineema.co/series/example"
+      episodeNumber={1}
+      onSelectEpisode={vi.fn()}
+      onBack={vi.fn()}
+    />,
+  );
+
+  expect(await screen.findByRole("button", { name: "Back to title" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Back to anime" })).toBeNull();
+});
+
 it("plays a movie by media identity without an Episode 1 heading or episode sidebar", async () => {
   const movieUrl = "https://anime3rb.com/titles/movie-example";
   mockAnime.mockResolvedValue({

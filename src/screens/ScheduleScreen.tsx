@@ -143,7 +143,8 @@ function ScheduleEntry({ item }: { item: PersonalLibraryRecord }) {
 }
 
 export default function ScheduleScreen({ onBrowse }: { onBrowse: () => void }) {
-  const items = useWatchlist().filter((item) => providerDefinition(item.providerId)?.anime === true);
+  const watchlist = useWatchlist();
+  const items = watchlist.filter((item) => providerDefinition(item.providerId)?.anime === true);
 
   return (
     <section className="results schedule-page" aria-labelledby="schedule-heading">
@@ -156,8 +157,14 @@ export default function ScheduleScreen({ onBrowse }: { onBrowse: () => void }) {
           {items.map((item) => <ScheduleEntry key={item.url} item={item} />)}
         </ul>
       ) : (
-        <EmptyState icon="calendar" title="No supported anime in your Watchlist" actions={<BrowseButton onClick={onBrowse} />}>
-          Save anime from a provider with schedule support to see upcoming episodes.
+        <EmptyState
+          icon="calendar"
+          title={watchlist.length ? "No supported anime in your Watchlist" : "Your Watchlist is empty"}
+          actions={<BrowseButton onClick={onBrowse} />}
+        >
+          {watchlist.length
+            ? "Only titles from providers with release schedule support appear here."
+            : "Save anime from a provider with schedule support to see upcoming episodes."}
         </EmptyState>
       )}
     </section>

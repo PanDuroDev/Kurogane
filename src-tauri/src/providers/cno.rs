@@ -971,7 +971,11 @@ impl ProviderAdapter for CnoAdapter {
     }
 
     fn home(&self) -> AdapterFuture<'_, Home> {
-        Box::pin(fetch_home())
+        Box::pin(async {
+            let mut home = fetch_home().await?;
+            crate::providers::clean_provider_home(&mut home);
+            Ok(home)
+        })
     }
 
     fn browse_filters(&self) -> AdapterFuture<'_, crate::scrape::BrowseFilterOptions> {
@@ -986,17 +990,27 @@ impl ProviderAdapter for CnoAdapter {
         _sort_value: Option<String>,
         _ascending: Option<bool>,
     ) -> AdapterFuture<'_, crate::scrape::BrowseResult> {
-        Box::pin(fetch_browse(page, genre, catalog_type))
+        Box::pin(async move {
+            let mut result = fetch_browse(page, genre, catalog_type).await?;
+            crate::providers::clean_provider_browse(&mut result);
+            Ok(result)
+        })
     }
 
     fn search(&self, query: String) -> AdapterFuture<'_, Vec<Card>> {
-        Box::pin(async move { fetch_search(&query).await })
+        Box::pin(async move {
+            let mut cards = fetch_search(&query).await?;
+            crate::providers::clean_provider_cards(&mut cards);
+            Ok(cards)
+        })
     }
 
     fn anime(&self, url: String) -> AdapterFuture<'_, Anime> {
         Box::pin(async move {
             let reference = parse_work_ref(&url).ok_or_else(|| "Unsupported CNo work URL".to_owned())?;
-            fetch_detail(reference).await
+            let mut anime = fetch_detail(reference).await?;
+            crate::providers::clean_provider_anime(&mut anime);
+            Ok(anime)
         })
     }
 
@@ -1020,7 +1034,9 @@ impl ProviderAdapter for CnoAdapter {
         Box::pin(async move {
             let reference = parse_work_ref(&url).ok_or_else(|| "Unsupported CNo work URL".to_owned())?;
             let detail = fetch_detail(reference).await?;
-            Ok(Some(detail.work))
+            let mut work = detail.work;
+            crate::providers::clean_provider_work(&mut work);
+            Ok(Some(work))
         })
     }
 
