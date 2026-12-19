@@ -311,10 +311,26 @@ export const PROVIDER_DEFINITIONS: readonly ProviderDefinition[] = [
 ];
 
 let registeredProviderIds: ReadonlySet<string> | null = null;
+const registryListeners = new Set<() => void>();
 
-/** The backend registry is authoritative when it has been loaded in this run. */
+/**
+ * The backend registry is authoritative when it has been loaded in this run.
+ * App start-up sets it once; screens read it through the subscribe/snapshot pair.
+ */
 export function setRegisteredProviderIds(ids: readonly string[] | null): void {
   registeredProviderIds = ids === null ? null : new Set(ids);
+  for (const listener of [...registryListeners]) listener();
+}
+
+/** For `useSyncExternalStore`: called when the enabled provider set changes. */
+export function subscribeRegisteredProviders(listener: () => void): () => void {
+  registryListeners.add(listener);
+  return () => { registryListeners.delete(listener); };
+}
+
+/** The enabled provider ids, or null while this build's own list stands in. */
+export function registeredProvidersSnapshot(): ReadonlySet<string> | null {
+  return registeredProviderIds;
 }
 
 export function isProviderRegistered(id: string): boolean {

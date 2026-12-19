@@ -8,7 +8,7 @@ import type { AudioTrack, MediaKind, PlaybackItem, ProviderEntry, ProviderHealth
 import { downloadedEpisode } from "./episode-downloads";
 import { cachedRequest, heldRequest, primeRequest } from "./request-cache";
 import { providerIdFromUrl } from "./media-identity";
-import { providerDefinition } from "./provider-definitions";
+import { providerDefinition, setRegisteredProviderIds } from "./provider-definitions";
 import {
   DEFAULT_PROVIDER_ID,
   getSelectedProvider,
@@ -177,12 +177,27 @@ export function loadProviderRegistry(): Promise<ProviderEntry[]> {
 export function resetProviderRegistryCache() {
   registryRequest = null;
 }
+/**
+ * Run once at app start-up: shares the enabled provider set with every screen.
+ * Anime3rb is mandatory, so an empty or malformed answer leaves this build's
+ * own list in place instead of hiding every provider.
+ */
+export async function loadRegisteredProviders(): Promise<void> {
+  try {
+    const entries = await loadProviderRegistry();
+    if (entries.some((entry) => entry.id === DEFAULT_PROVIDER_ID)) {
+      setRegisteredProviderIds(entries.map((entry) => entry.id));
+    }
+  } catch {
+    // Until the registry is reachable, keep this build's known provider list.
+  }
+}
 export const providerHealth = () => invoke<ProviderHealth[]>("provider_health");
 
 /** Never keep a saved provider that this build no longer registers. */
 export async function reconcileProviderSelection() {
   try {
-    const providers = await providerRegistry();
+    const providers = await loadProviderRegistry();
     if (!providers.some((provider) => provider.id === getSelectedProvider())) {
       setSelectedProvider(DEFAULT_PROVIDER_ID);
     }

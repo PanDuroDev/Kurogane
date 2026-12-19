@@ -3,7 +3,6 @@ import type { Anime, Card } from "../../lib/api";
 
 const api = vi.hoisted(() => ({
   anime: vi.fn(),
-  loadProviderRegistry: vi.fn().mockResolvedValue([{ id: "anime3rb" }]),
 }));
 
 vi.mock("../../lib/api", async (importOriginal) => {
@@ -11,7 +10,6 @@ vi.mock("../../lib/api", async (importOriginal) => {
   return {
     ...actual,
     anime: api.anime,
-    loadProviderRegistry: api.loadProviderRegistry,
   };
 });
 

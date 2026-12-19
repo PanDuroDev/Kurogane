@@ -3,6 +3,7 @@ import { Icon } from "../ui/Icon";
 import { countOf } from "../lib/text";
 import { usePersonalLibrary, useWatchlist } from "../lib/use-personal-library";
 import { isOpenableProvider } from "../lib/media-identity";
+import { useRegisteredProviders } from "../lib/use-registered-providers";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/Heading";
 import { Poster } from "../ui/Poster";
@@ -16,6 +17,8 @@ export default function WatchlistScreen({
 }) {
   const library = usePersonalLibrary();
   const items = useWatchlist();
+  // Re-render once start-up has read which providers are enabled.
+  useRegisteredProviders();
 
   return (
     <section className="results watchlist-page" aria-labelledby="watchlist-heading">

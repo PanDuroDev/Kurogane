@@ -1,12 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { reconcileProviderSelection } from "./api";
+import { reconcileProviderSelection, resetProviderRegistryCache } from "./api";
 import { getSelectedProvider, setSelectedProvider } from "./provider-selection";
 
 describe("reconcileProviderSelection", () => {
   beforeEach(() => {
     localStorage.clear();
     vi.mocked(invoke).mockReset();
+    resetProviderRegistryCache();
   });
 
   it("falls back to Anime3rb when the saved provider is gone", async () => {
