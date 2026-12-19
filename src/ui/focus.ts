@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -16,10 +16,57 @@ export function keepTabInside(event: KeyboardEvent, root: HTMLElement | null) {
     root.focus();
     return;
   }
-  const [from, to] = event.shiftKey ? [stops[0], stops[stops.length - 1]] : [stops[stops.length - 1], stops[0]];
-  if (document.activeElement !== from && root.contains(document.activeElement)) return;
-  event.preventDefault();
-  to.focus();
+
+  const active = document.activeElement as HTMLElement | null;
+  const index = active ? stops.indexOf(active) : -1;
+  if (index === -1) {
+    if (active && active !== root && root.contains(active)) return;
+    event.preventDefault();
+    (event.shiftKey ? stops[stops.length - 1] : stops[0]).focus();
+    return;
+  }
+
+  if (event.shiftKey && index === 0) {
+    event.preventDefault();
+    stops[stops.length - 1].focus();
+  } else if (!event.shiftKey && index === stops.length - 1) {
+    event.preventDefault();
+    stops[0].focus();
+  }
+}
+
+/** Isolates a modal from the page, traps Tab, and restores focus on close. */
+export function useModalFocus(
+  open: boolean,
+  root: RefObject<HTMLElement | null>,
+  restoreFocus: () => void,
+) {
+  const wasOpen = useRef(false);
+  const restoreFocusRef = useRef(restoreFocus);
+  restoreFocusRef.current = restoreFocus;
+
+  useLayoutEffect(() => {
+    if (!open) {
+      if (wasOpen.current) {
+        wasOpen.current = false;
+        restoreFocusRef.current();
+      }
+      return;
+    }
+
+    wasOpen.current = true;
+    const main = document.getElementById("main-content");
+    const wasInert = main?.hasAttribute("inert") ?? false;
+    main?.setAttribute("inert", "");
+    root.current?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => keepTabInside(event, root.current);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      if (main && !wasInert) main.removeAttribute("inert");
+    };
+  }, [open, root]);
 }
 
 /** Calls `onOutside` for a press anywhere but on `inside`, while `open`. */
