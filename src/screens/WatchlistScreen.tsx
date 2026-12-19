@@ -1,9 +1,10 @@
 import { CardGrid } from "../components/anime/Catalog";
 import type { Card } from "../lib/api";
 import { countOf } from "../lib/text";
-import { useWatchlist } from "../lib/use-personal-library";
+import { usePersonalLibrary, useWatchlist } from "../lib/use-personal-library";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/Heading";
+import { SelectionTools, useSelection } from "../ui/Selection";
 
 export default function WatchlistScreen({
   open,
@@ -12,7 +13,9 @@ export default function WatchlistScreen({
   open: (url: string) => void;
   onBrowse: () => void;
 }) {
-  const items: Card[] = useWatchlist().map((item) => ({
+  const library = usePersonalLibrary();
+  const records = useWatchlist();
+  const items: Card[] = records.map((item) => ({
     name: item.name,
     url: item.url,
     image: item.image,
@@ -20,12 +23,22 @@ export default function WatchlistScreen({
     mediaId: item.mediaId,
     canonicalWorkId: item.canonicalWorkId,
   }));
+  const selection = useSelection(items.map((item) => item.url));
+  const remove = (urls: string[] | "all") => {
+    const gone = urls === "all" ? null : new Set(urls);
+    for (const record of records) if (!gone || gone.has(record.url)) library.remove("watchlist", record);
+  };
 
   return (
     <section className="results watchlist-page" aria-labelledby="watchlist-heading">
-      <PageHeader id="watchlist-heading" title="Watchlist" count={items.length > 0 && countOf(items.length, "title")} />
+      <PageHeader
+        id="watchlist-heading"
+        title="Watchlist"
+        count={items.length > 0 && countOf(items.length, "title")}
+        actions={<SelectionTools selection={selection} total={items.length} noun="title" listName="Watchlist" onRemove={remove} />}
+      />
       {items.length ? (
-        <CardGrid items={items} open={open} />
+        <CardGrid items={items} open={open} selection={selection} />
       ) : (
         <EmptyState icon="bookmark" title="Your Watchlist is empty" actions={<BrowseButton onClick={onBrowse} />}>
           Save titles to watch later.

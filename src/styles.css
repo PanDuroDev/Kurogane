@@ -22,6 +22,7 @@
 @import "./styles/finish/design-audit.css";
 @import "./styles/base/motion.css";
 @import "./styles/pages/music.css";
+@import "./styles/ui/selection.css";
 @import "./styles/player/sung-words.css";
 @import "./styles/pages/account.css";
 @import "./styles/ui/library.css";

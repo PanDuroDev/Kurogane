@@ -85,3 +85,23 @@ it("preserves the Watchlist membership when removing a Favorite", async () => {
   const saved = readPersonalLibrary().find((record) => record.url === savedAnime.url);
   expect(saved?.lists).toEqual(["watchlist"]);
 });
+
+it("removes chosen favorites, and all of them, and keeps them in the Watchlist", async () => {
+  const user = userEvent.setup();
+  addPersonalLibraryRecord({ ...savedAnime, lists: ["favorites", "watchlist"] });
+  addPersonalLibraryRecord({ name: "Second Fixture", url: "https://anime3rb.com/titles/second-fixture", image: "", lists: ["favorites"] });
+  render(<FavoritesScreen open={() => undefined} />);
+
+  await user.click(await screen.findByRole("button", { name: "Select" }));
+  await user.click(screen.getByRole("checkbox", { name: "Select Second Fixture" }));
+  await user.click(screen.getByRole("button", { name: "Remove" }));
+  await user.click(screen.getByRole("button", { name: "Remove" }));
+  expect(readPersonalLibrary().some((record) => record.url.includes("second-fixture"))).toBe(false);
+  expect(await screen.findByRole("button", { name: "Saved Fixture" })).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Clear all" }));
+  await user.click(screen.getByRole("button", { name: "Remove all" }));
+  expect(await screen.findByRole("heading", { name: "No favorites yet" })).toBeTruthy();
+  const kept = readPersonalLibrary().find((record) => record.url === savedAnime.url);
+  expect(kept?.lists).toEqual(["watchlist"]);
+});

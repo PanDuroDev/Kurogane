@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getAccountStorage, getCurrentAccountId } from "./accounts";
-import { readLikedItems, readRecentItems, removeLocalTrack } from "./music-library";
+import { LIKED_KEY, readLikedItems, readRecentItems, readSavedMusic, RECENT_KEY, removeLikedItems, removeLocalTrack, removeRecentItems } from "./music-library";
+import { itemId } from "./music-api";
 import { musicFileRecords } from "./profile-downloads";
 
 const saved = (id: string, source: string) => ({
@@ -80,4 +81,25 @@ it("leaves a song another profile added", async () => {
   window.removeEventListener("anime3rb:music-local-change", changed);
   expect(await stored(id)).toBeTruthy();
   expect(changed).not.toHaveBeenCalled();
+});
+
+it("takes chosen songs, or all of them, off Recently played and Liked", () => {
+  const list = JSON.stringify([saved("youtube:a", "youtube"), saved("audius:b", "audius"), saved("audius:c", "audius")]);
+  getAccountStorage().setItem("music-recent", list);
+  getAccountStorage().setItem("music-liked", list);
+  const ids = (items: ReturnType<typeof readRecentItems>) => items.map(({ item }) => itemId(item));
+  const recent = () => readSavedMusic(RECENT_KEY);
+  const liked = () => readSavedMusic(LIKED_KEY);
+  const [first, , third] = ids(recent());
+
+  removeRecentItems([first, third]);
+  expect(ids(recent())).toHaveLength(1);
+  expect(ids(recent())).not.toContain(first);
+  expect(ids(liked())).toHaveLength(3);
+
+  removeLikedItems("all");
+  expect(liked()).toEqual([]);
+  expect(recent()).toHaveLength(1);
+  getAccountStorage().removeItem("music-recent");
+  getAccountStorage().removeItem("music-liked");
 });

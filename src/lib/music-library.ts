@@ -113,6 +113,21 @@ export function rememberPlayed(item: PlayableItem) {
   write(RECENT_KEY, [{ item, savedAt: Date.now() }, ...recent].slice(0, RECENT_LIMIT));
 }
 
+/** Takes songs and stations off a list: those named by id, or all of them. */
+function removeSaved(key: typeof LIKED_KEY | typeof RECENT_KEY, ids: readonly string[] | "all") {
+  const current = readSavedMusic(key);
+  if (ids === "all") {
+    if (current.length) write(key, []);
+    return;
+  }
+  const gone = new Set(ids);
+  const next = current.filter((entry) => !gone.has(itemId(entry.item)));
+  if (next.length !== current.length) write(key, next);
+}
+
+export const removeLikedItems = (ids: readonly string[] | "all") => removeSaved(LIKED_KEY, ids);
+export const removeRecentItems = (ids: readonly string[] | "all") => removeSaved(RECENT_KEY, ids);
+
 export function useLikedItems(): Saved[] {
   return useSyncExternalStore(subscribe, readLikedItems, readLikedItems);
 }

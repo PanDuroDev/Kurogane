@@ -1,13 +1,25 @@
 import type { ReactNode } from "react";
 
 /** The title of a library page, with how much is in it. */
-export function PageHeader({ id, title, count, className = "" }: { id: string; title: string; count?: ReactNode; className?: string }) {
+export function PageHeader({ id, title, count, actions, className = "" }: {
+  id: string;
+  title: string;
+  count?: ReactNode;
+  /** Controls for the whole page, such as Select and Clear all. */
+  actions?: ReactNode;
+  className?: string;
+}) {
   return (
     <header className={`${className} library-section-head`.trim()}>
       <div className="library-heading-copy">
         <h1 id={id}>{title}</h1>
       </div>
-      {count && <span className="count library-count" aria-live="polite" aria-atomic="true">{count}</span>}
+      {actions ? (
+        <div className="library-head-side">
+          {count && <span className="count library-count" aria-live="polite" aria-atomic="true">{count}</span>}
+          {actions}
+        </div>
+      ) : count && <span className="count library-count" aria-live="polite" aria-atomic="true">{count}</span>}
     </header>
   );
 }

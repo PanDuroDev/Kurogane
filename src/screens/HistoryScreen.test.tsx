@@ -1,11 +1,11 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { readProgress, type Progress } from "../lib/api";
+import { readProgress, removeProgress, type Progress } from "../lib/api";
 import HistoryScreen from "./HistoryScreen";
 import { render, screen, userEvent } from "../test/test-utils";
 
 vi.mock("../lib/api", async () => {
   const actual = await vi.importActual<typeof import("../lib/api")>("../lib/api");
-  return { ...actual, readProgress: vi.fn() };
+  return { ...actual, readProgress: vi.fn(), removeProgress: vi.fn() };
 });
 
 vi.mock("../components/Img", () => ({
@@ -40,7 +40,7 @@ it("shows all saved episodes in recent-first order, including completed records"
   render(<HistoryScreen onOpenEpisode={vi.fn()} />);
 
   expect(screen.getByRole("heading", { name: "Watch history" })).toBeTruthy();
-  const buttons = screen.getAllByRole("button");
+  const buttons = screen.getAllByRole("button", { name: /^Open / });
   expect(buttons[0].getAttribute("aria-label")).toBe("Open Episode 2 from Example Anime");
   expect(buttons[1].getAttribute("aria-label")).toBe("Open Episode 1 from Example Anime");
   expect(screen.getByText("Watched")).toBeTruthy();
@@ -124,4 +124,37 @@ it("shows Arabic titles from providers other than Anime3rb, read right to left",
   expect(screen.getByText(arabicEpisode).getAttribute("dir")).toBe("auto");
   // Anime3rb's catalog is English, so its Arabic text still gives way to fallbacks.
   expect(screen.getByText("Unknown anime")).toBeTruthy();
+});
+
+it("removes chosen episodes, and every episode with Clear all, after asking", async () => {
+  const user = userEvent.setup();
+  const rows = [
+    progress({ url: "https://anime3rb.com/episode/example/1", name: "Episode 1", at: 100 }),
+    progress({ url: "https://anime3rb.com/episode/example/2", name: "Episode 2", at: 300 }),
+  ];
+  mockReadProgress.mockReturnValue(rows);
+  render(<HistoryScreen onOpenEpisode={vi.fn()} />);
+
+  await user.click(screen.getByRole("button", { name: "Select" }));
+  expect((screen.getByRole("button", { name: "Remove" }) as HTMLButtonElement).disabled).toBe(true);
+  await user.click(screen.getByRole("checkbox", { name: "Select Episode 1 from Example Anime" }));
+  expect(screen.getByText("1 selected")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Remove" }));
+  // It asks first; Cancel removes nothing.
+  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(vi.mocked(removeProgress)).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Remove" }));
+  expect(screen.getByText("Remove 1 episode from Watch history?")).toBeTruthy();
+  mockReadProgress.mockReturnValue([rows[1]]);
+  await user.click(screen.getByRole("button", { name: "Remove" }));
+  expect(vi.mocked(removeProgress)).toHaveBeenLastCalledWith(["https://anime3rb.com/episode/example/1"]);
+  expect(screen.queryByRole("button", { name: "Open Episode 1 from Example Anime" })).toBeNull();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+
+  await user.click(screen.getByRole("button", { name: "Clear all" }));
+  expect(screen.getByText("Remove all 1 episode from Watch history?")).toBeTruthy();
+  mockReadProgress.mockReturnValue([]);
+  await user.click(screen.getByRole("button", { name: "Remove all" }));
+  expect(vi.mocked(removeProgress)).toHaveBeenLastCalledWith(["https://anime3rb.com/episode/example/2"]);
+  expect(screen.getByText("No watch history yet")).toBeTruthy();
 });

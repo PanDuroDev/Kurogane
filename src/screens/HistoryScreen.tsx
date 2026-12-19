@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { englishEpisodeName, englishOr } from "../lib/english-text";
-import { formatTime, readProgress } from "../lib/api";
+import { formatTime, readProgress, removeProgress } from "../lib/api";
 import { watchedHistoryEntries, type WatchedHistoryEntry } from "../lib/watched-history";
 import { Img } from "../components/Img";
 import { countOf } from "../lib/text";
@@ -8,6 +8,7 @@ import { BrowseButton, EmptyState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/Heading";
 import { Icon } from "../ui/Icon";
 import { ProgressBar } from "../ui/Poster";
+import { SelectionTools, SelectOverlay, useSelection } from "../ui/Selection";
 
 type HistoryScreenProps = {
   onOpenEpisode: (animeUrl: string, episodeNumber: number) => void;
@@ -53,12 +54,36 @@ function groupByPeriod(entries: WatchedHistoryEntry[]) {
 }
 
 export default function HistoryScreen({ onOpenEpisode, onOpenTitle, onBrowse }: HistoryScreenProps) {
-  const entries = useMemo(() => watchedHistoryEntries(readProgress()), []);
+  const [version, setVersion] = useState(0);
+  const entries = useMemo(() => watchedHistoryEntries(readProgress()), [version]); // eslint-disable-line react-hooks/exhaustive-deps
   const groups = useMemo(() => groupByPeriod(entries), [entries]);
+  const selection = useSelection(entries.map((entry) => entry.url));
+
+  // An episode's history is its saved place: removing it also clears where it
+  // stopped, its watched mark and its Continue watching card.
+  const remove = (urls: string[] | "all") => {
+    removeProgress(urls === "all" ? entries.map((entry) => entry.url) : urls);
+    window.dispatchEvent(new Event("anime3rb:progress-change"));
+    setVersion((value) => value + 1);
+  };
 
   return (
     <section className="history-page" aria-labelledby="history-title">
-      <PageHeader id="history-title" title="Watch history" count={entries.length > 0 && countOf(entries.length, "episode")} />
+      <PageHeader
+        id="history-title"
+        title="Watch history"
+        count={entries.length > 0 && countOf(entries.length, "episode")}
+        actions={(
+          <SelectionTools
+            selection={selection}
+            total={entries.length}
+            noun="episode"
+            listName="Watch history"
+            note="Where you stopped and the watched marks go too."
+            onRemove={remove}
+          />
+        )}
+      />
 
       {entries.length === 0 ? (
         <EmptyState icon="history" title="No watch history yet" actions={onBrowse && <BrowseButton onClick={onBrowse} />}>
@@ -68,7 +93,7 @@ export default function HistoryScreen({ onOpenEpisode, onOpenTitle, onBrowse }: 
         groups.map((group, groupIndex) => (
           <section className="library-group" key={`${group.label}:${groupIndex}`} aria-labelledby={`history-group-${groupIndex}`}>
             <h2 className="library-group-title" id={`history-group-${groupIndex}`}>{group.label}</h2>
-            <ul className="library-list history-list">
+            <ul className={`library-list history-list${selection.active ? " is-selecting" : ""}`}>
               {group.entries.map((entry, index) => {
                 const animeName = englishOr(entry.anime, "Unknown anime", entry.providerId);
                 const episodeName = entry.episodeNumber
@@ -84,7 +109,8 @@ export default function HistoryScreen({ onOpenEpisode, onOpenTitle, onBrowse }: 
                     : "In progress";
 
                 return (
-                  <li className="library-row" key={`${entry.url}:${entry.at}:${index}`}>
+                  <li className={`library-row${selection.isSelected(entry.url) ? " is-selected" : ""}`} key={`${entry.url}:${entry.at}:${index}`}>
+                    <SelectOverlay selection={selection} itemKey={entry.url} label={`${episodeName} from ${animeName}`} />
                     <button
                       className="library-row-button"
                       type="button"

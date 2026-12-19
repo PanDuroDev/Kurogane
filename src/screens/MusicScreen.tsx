@@ -18,7 +18,9 @@ import {
   isAudioFile,
   listLocalTracks,
   readRecentItems,
+  removeLikedItems,
   removeLocalTrack,
+  removeRecentItems,
   subscribeLocalTracks,
   useLikedItems,
 } from "../lib/music-library";
@@ -26,12 +28,43 @@ import { playQueue, playShuffled } from "../lib/music-player";
 import { listenSections } from "../lib/music-sections";
 import { cleanSearchText } from "../lib/search-text";
 import { countOf, errorText } from "../lib/text";
+import type { PlayableItem } from "../lib/music-api";
+import { SelectionTools, useSelection } from "../ui/Selection";
 
 export type MusicTab = "listen" | "search" | "library";
 
 
 /** The Library tab has the rest. */
 const LIKED_SHOWN = 20;
+
+/**
+ * Recently played, as it was when the page opened (a song that starts moves to
+ * the front, and the next tap in the same place would play another), less what
+ * is removed here: Select and Clear all, beside Play.
+ */
+function RecentlyPlayed({ initial, play = false }: { initial: PlayableItem[]; play?: boolean }) {
+  const [items, setItems] = useState(initial);
+  const selection = useSelection(items.map(itemId));
+  if (!items.length) return null;
+  const remove = (ids: string[] | "all") => {
+    removeRecentItems(ids);
+    const gone = new Set(ids === "all" ? items.map(itemId) : ids);
+    setItems((current) => current.filter((item) => !gone.has(itemId(item))));
+  };
+  return (
+    <Section
+      title="Recently played"
+      action={(
+        <>
+          <SelectionTools selection={selection} total={items.length} noun="item" listName="Recently played" onRemove={remove} />
+          {play && !selection.active && <PlayAll title="Recently played" items={items} />}
+        </>
+      )}
+    >
+      <Shelf items={items} selection={selection} />
+    </Section>
+  );
+}
 
 /* ── Listen Now ────────────────────────────────────────────────────────── */
 
@@ -74,11 +107,7 @@ function ListenNow({ onOpenLibrary }: { onOpenLibrary: () => void }) {
   );
   return (
     <>
-      {recent.length > 0 && (
-        <Section title="Recently played" action={<PlayAll title="Recently played" items={recent} />}>
-          <Shelf items={recent} />
-        </Section>
-      )}
+      <RecentlyPlayed initial={recent} play />
       {state.status === "loading" && (
         <>
           <Section title="Top songs"><SkeletonShelf /></Section>
@@ -328,6 +357,7 @@ function Library() {
   // to the front, and the next tap in the same place would play another.
   const [recent] = useState(() => readRecentItems());
   const likedItems = liked.map((entry) => entry.item);
+  const likedSelection = useSelection(likedItems.map(itemId));
   return (
     <>
       <Section
@@ -335,27 +365,26 @@ function Library() {
         note={likedItems.length ? countOf(likedItems.length, "item") : undefined}
         action={likedItems.length > 0 ? (
           <>
-            {likedItems.length > 1 && (
+            <SelectionTools selection={likedSelection} total={likedItems.length} noun="item" listName="Liked" onRemove={removeLikedItems} />
+            {!likedSelection.active && likedItems.length > 1 && (
               <button type="button" className="music-pill" onClick={() => playShuffled(likedItems)}>
                 <Icon name="shuffle" size={14} /> Shuffle
               </button>
             )}
-            <button type="button" className="music-pill is-accent" onClick={() => playQueue(likedItems)}>
-              <Icon name="play" size={14} /> Play
-            </button>
+            {!likedSelection.active && (
+              <button type="button" className="music-pill is-accent" onClick={() => playQueue(likedItems)}>
+                <Icon name="play" size={14} /> Play
+              </button>
+            )}
           </>
         ) : undefined}
       >
-        {likedItems.length ? <TrackRows items={likedItems} numbered folded /> : (
+        {likedItems.length ? <TrackRows items={likedItems} numbered folded selection={likedSelection} /> : (
           <MusicNote icon="heart-outline" inline>Songs and stations you like appear here.</MusicNote>
         )}
       </Section>
       <LocalFiles />
-      {recent.length > 0 && (
-        <Section title="Recently played">
-          <Shelf items={recent.map((entry) => entry.item)} />
-        </Section>
-      )}
+      <RecentlyPlayed initial={recent.map((entry) => entry.item)} />
     </>
   );
 }
