@@ -22,6 +22,7 @@ import { canDownload, downloadOf, downloadSong, removeDownload, useDownload, use
 import { addToQueue, currentItem, playNext, playQueue, playShuffled, togglePlay, useMusicPlayer } from "../../lib/music-player";
 import { Button } from "../../ui/Button";
 import { Poster } from "../../ui/Poster";
+import { SelectOverlay, type Selection } from "../../ui/Selection";
 import { ScrollerContext, ShelfArrows, useShelfScroller } from "../../ui/Shelf";
 
 export const trackItems = (tracks: MusicTrack[]): PlayableItem[] => tracks.map((track) => ({ kind: "track", track }));
@@ -133,12 +134,14 @@ export function Equalizer() {
 /** How many rows a long list shows before "Show all". */
 const ROWS_SHOWN = 8;
 
-export function TrackRows({ items, numbered = false, folded = false, onRemove }: {
+export function TrackRows({ items, numbered = false, folded = false, onRemove, selection }: {
   items: PlayableItem[];
   numbered?: boolean;
   /** Shows the first rows with "Show all", so the next section stays in reach. */
   folded?: boolean;
   onRemove?: (item: PlayableItem) => void;
+  /** While choosing, a row is chosen instead of played; its key is its item's id. */
+  selection?: Selection;
 }) {
   const { id: playingId, playing } = usePlayingId();
   const menu = useItemMenu();
@@ -146,15 +149,17 @@ export function TrackRows({ items, numbered = false, folded = false, onRemove }:
   const [open, setOpen] = useState(false);
   // One or two rows more are simply shown.
   const folds = folded && items.length > ROWS_SHOWN + 2;
-  const shown = folds && !open ? items.slice(0, ROWS_SHOWN) : items;
+  // While choosing, every row is in reach.
+  const shown = folds && !open && !selection?.active ? items.slice(0, ROWS_SHOWN) : items;
   return (
     <>
-      <ol className="music-rows">
+      <ol className={`music-rows${selection?.active ? " is-selecting" : ""}`}>
         {shown.map((item, index) => {
           const current = itemId(item) === playingId;
           const track = item.kind === "track" ? item.track : null;
           return (
-            <li key={itemId(item)}>
+            <li key={itemId(item)} className={selection?.isSelected(itemId(item)) ? "is-selected" : undefined}>
+              {selection && <SelectOverlay selection={selection} itemKey={itemId(item)} label={itemTitle(item)} />}
               <div
                 className={`music-row${current ? " is-current" : ""}`}
                 role="button"
@@ -207,25 +212,28 @@ export function TrackRows({ items, numbered = false, folded = false, onRemove }:
 }
 
 /** Home's cards (the same `card` and `poster`), for songs and stations. */
-export function Shelf({ items, round = false, ranked = false }: {
+export function Shelf({ items, round = false, ranked = false, selection }: {
   items: PlayableItem[];
   /** Stations: the logo is a circle on the card. */
   round?: boolean;
   /** A chart: each card shows its place. */
   ranked?: boolean;
+  /** While choosing, a card is chosen instead of played; its key is its item's id. */
+  selection?: Selection;
 }) {
   const { id: playingId, playing } = usePlayingId();
   const menu = useItemMenu();
   const scroller = useContext(ScrollerContext);
   return (
     <>
-      <div className="music-shelf" role="list" ref={scroller?.ref} onScroll={scroller?.onScroll}>
+      <div className={`music-shelf${selection?.active ? " is-selecting" : ""}`} role="list" ref={scroller?.ref} onScroll={scroller?.onScroll}>
         {items.map((item, index) => {
           const current = itemId(item) === playingId;
           const track = item.kind === "track" ? item.track : null;
           const badge = ranked ? `#${index + 1}` : track?.extra?.split(" · ")[0];
           return (
-            <div role="listitem" key={itemId(item)} className={`music-tile${current ? " is-current" : ""}${round ? " is-round" : ""}`}>
+            <div role="listitem" key={itemId(item)} className={`music-tile${current ? " is-current" : ""}${round ? " is-round" : ""}${selection?.isSelected(itemId(item)) ? " is-selected" : ""}`}>
+              {selection && <SelectOverlay selection={selection} itemKey={itemId(item)} label={itemTitle(item)} />}
               <button
                 type="button"
                 className="card"

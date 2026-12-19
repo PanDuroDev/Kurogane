@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { SelectOverlay, type Selection } from "../../ui/Selection";
 import { ContextMenu, contextMenuPoint, type ContextMenuPoint } from "../../ui/ContextMenu";
 import EpisodeDownloadMenu, { useDownloadItems } from "./EpisodeDownloadMenu";
 import { EmptyState } from "../../ui/EmptyState";
@@ -351,11 +352,14 @@ export function CardGrid({
   items,
   open,
   footer,
+  selection,
 }: {
   items: Card[];
   open: (url: string) => void;
   /** Extra content under a card, such as the providers a search result is on. */
   footer?: (item: Card) => ReactNode;
+  /** While choosing, a card is chosen instead of opened; its key is its URL. */
+  selection?: Selection;
 }) {
   const library = usePersonalLibrary();
   // Cards of a provider the registry disables stop opening once start-up has read it.
@@ -378,12 +382,21 @@ export function CardGrid({
   }
 
   return (
-    <div className="grid">
-      {visibleItems.map((item) => (
-        <AnimeCard key={mediaIdentityKey(item, item.url)} item={item} library={library} open={() => open(item.url)}>
-          {footer?.(item)}
-        </AnimeCard>
-      ))}
+    <div className={`grid${selection?.active ? " is-selecting" : ""}`}>
+      {visibleItems.map((item) => {
+        const card = (
+          <AnimeCard key={mediaIdentityKey(item, item.url)} item={item} library={library} open={() => open(item.url)}>
+            {footer?.(item)}
+          </AnimeCard>
+        );
+        if (!selection) return card;
+        return (
+          <div key={mediaIdentityKey(item, item.url)} className={`card-select${selection.isSelected(item.url) ? " is-selected" : ""}`}>
+            {card}
+            <SelectOverlay selection={selection} itemKey={item.url} label={item.name} />
+          </div>
+        );
+      })}
     </div>
   );
 }
