@@ -76,6 +76,7 @@ import {
   sweepOrphanProfileKeys,
 } from "./lib/accounts";
 import { startGoogleSync } from "./lib/google-sync";
+import { useBottomBarsHidden } from "./lib/bottom-bars";
 
 type View =
   | { kind: "home" }
@@ -737,6 +738,9 @@ export default function App() {
     if (!navigationMenuOpen) return;
 
     const previousBodyOverflow = document.body.style.overflow;
+    const previousGutter = document.documentElement.style.scrollbarGutter;
+    // Locking the page takes its scroll bar away; keep its room so nothing shifts.
+    if (window.innerWidth > document.documentElement.clientWidth) document.documentElement.style.scrollbarGutter = "stable";
     document.body.style.overflow = "hidden";
     navigationMenuDialogRef.current
       ?.querySelector<HTMLElement>(".navigation-menu-link")
@@ -755,6 +759,7 @@ export default function App() {
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.scrollbarGutter = previousGutter;
       if (restoreNavigationMenuFocusRef.current) {
         navigationMenuToggleRef.current?.focus();
       }
@@ -1167,6 +1172,13 @@ export default function App() {
   const searchInputValue = view.kind === "search" ? view.draft : query;
   const musicPlayer = useMusicPlayer();
   const musicLoaded = musicPlayer.index >= 0;
+  // Scrolling down tucks the phone menu bar away; menus and Now Playing keep it.
+  const bottomBarsHidden = useBottomBarsHidden(
+    phoneNavVisible,
+    accountMenuOpen || libraryMenuOpen || navigationMenuOpen || musicPlayer.expanded,
+    pageKey,
+    mainRef,
+  );
   // Music stops for a video, and Now Playing closes when a page opens under it.
   useEffect(() => {
     const watching = isWatchKind(view.kind);
@@ -1211,6 +1223,7 @@ export default function App() {
         }
         data-maximized={windowMaximized ? "true" : undefined}
         data-phone-nav={phoneNavVisible ? "true" : "false"}
+        data-bars={bottomBarsHidden ? "hidden" : undefined}
         data-phone-place={phonePlace ?? undefined}
         data-topbar={!topbarVisible ? "none" : gate ? "buttons" : undefined}
         data-platform={IS_IOS ? "ios" : nativeWindowControls ? "macos" : undefined}
@@ -1337,7 +1350,8 @@ export default function App() {
                   aria-label={navigationMenuOpen ? "Close navigation" : "Open navigation"}
                   aria-expanded={navigationMenuOpen} aria-controls="app-navigation"
                   onClick={() => navigationMenuOpen ? closeNavigationMenu(true) : openNavigationMenu()}>
-                  <Icon name={navigationMenuOpen ? "close" : "menu"} size={21} />
+                  {/* The menu has its own close button; this one stays lit while it is open. */}
+                  <Icon name="menu" size={18} />
                 </button>}
               </div>}
             </header>}

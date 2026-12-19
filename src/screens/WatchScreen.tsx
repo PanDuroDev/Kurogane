@@ -10,13 +10,10 @@ import { canonicalWorkIdFromMetadata, type ProgressIdentityFields } from "../lib
 import { BackButton } from "../ui/Button";
 import { ErrorState } from "../ui/EmptyState";
 import { SectionHead } from "../ui/Heading";
-import { EpisodePager, pageOf } from "../ui/Pager";
+import { EPISODES_PER_PAGE, EpisodePager, pageOf } from "../ui/Pager";
 import { WatchSkeleton } from "./ScreenStates";
 import { useAnimeRequest } from "./useAnimeRequest";
 import { englishDescription, englishGenres, westernDigits } from "../lib/english-text";
-
-/** Episodes per page in the watch page list; rendering a whole long series at once made phones lag. */
-const WATCH_EPISODES_PER_PAGE = 10;
 
 
 function progressIdentityFor(
@@ -84,7 +81,7 @@ export default function WatchScreen({
 
   const [sidebarPage, setSidebarPage] = useState(1);
   const { page: activeSidebarPage, shown: visibleSidebarEpisodes } = useMemo(
-    () => pageOf(filteredEpisodes, sidebarPage, WATCH_EPISODES_PER_PAGE),
+    () => pageOf(filteredEpisodes, sidebarPage, EPISODES_PER_PAGE),
     [filteredEpisodes, sidebarPage],
   );
 
@@ -97,7 +94,7 @@ export default function WatchScreen({
   useEffect(() => {
     if (!data || episodeQuery) return;
     const index = seasonEpisodes.findIndex((item) => item.number === episodeNumber);
-    if (index >= 0) setSidebarPage(Math.floor(index / WATCH_EPISODES_PER_PAGE) + 1);
+    if (index >= 0) setSidebarPage(Math.floor(index / EPISODES_PER_PAGE) + 1);
   }, [data, episodeNumber, episodeQuery, seasonEpisodes]);
 
   const placedSide = useRef<HTMLElement | null>(null);
@@ -297,7 +294,7 @@ export default function WatchScreen({
               </div>
             )}
           </div>
-          <EpisodePager className="watch-episode-pagination" page={activeSidebarPage} perPage={WATCH_EPISODES_PER_PAGE} total={filteredEpisodes.length} onPage={setSidebarPage} />
+          <EpisodePager className="watch-episode-pagination" page={activeSidebarPage} perPage={EPISODES_PER_PAGE} total={filteredEpisodes.length} onPage={setSidebarPage} />
         </aside>
       </div>
     </div>

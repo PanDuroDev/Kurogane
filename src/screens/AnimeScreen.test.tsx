@@ -265,23 +265,23 @@ it("ignores a stale anime response after switching to another title", async () =
 });
 
 it("paginates episode results and disables navigation at both boundaries", async () => {
-  mockAnime.mockResolvedValue(createAnime(26));
+  mockAnime.mockResolvedValue(createAnime(13));
   render(<AnimeScreen url={animeUrl} onSelectEpisode={vi.fn()} />);
 
   expect(await screen.findByRole("heading", { name: "Example Anime" })).toBeTruthy();
-  expect(screen.getByLabelText("Episodes 1 to 25 of 26")).toBeTruthy();
+  expect(screen.getByLabelText("Episodes 1 to 12 of 13")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Previous episodes" }).hasAttribute("disabled")).toBe(true);
 
   await userEvent.click(screen.getByRole("button", { name: "Next episodes" }));
-  expect(screen.getByLabelText("Episodes 26 to 26 of 26")).toBeTruthy();
+  expect(screen.getByLabelText("Episodes 13 to 13 of 13")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Next episodes" }).hasAttribute("disabled")).toBe(true);
 
   await userEvent.click(screen.getByRole("button", { name: "Previous episodes" }));
-  expect(screen.getByLabelText("Episodes 1 to 25 of 26")).toBeTruthy();
+  expect(screen.getByLabelText("Episodes 1 to 12 of 13")).toBeTruthy();
 
   const search = screen.getByRole("searchbox", { name: "Search episodes by number or title" });
-  await userEvent.type(search, "26");
-  expect(screen.getByRole("button", { name: "Episode 26" })).toBeTruthy();
+  await userEvent.type(search, "13");
+  expect(screen.getByRole("button", { name: "Episode 13" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Episode 1" })).toBeNull();
 });
 

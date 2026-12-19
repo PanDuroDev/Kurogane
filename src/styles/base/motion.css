@@ -3,11 +3,22 @@
    motion tokens in foundation.css; the global reduced-motion rule there turns
    all of this off for people who ask for less movement. */
 
-/* Navigation drawer: slides in from its edge, the page behind dims softly,
-   and both reverse when it closes (App keeps it mounted for the exit). */
+/* Navigation drawer: glides in from the end edge, where its button is,
+   settling from a slight scale like the other menus; its rows follow a beat
+   behind. The page behind dims softly, and both reverse when it closes (App
+   keeps it mounted for NAVIGATION_MENU_LEAVE_MS for the exit). */
+.navigation-menu-layer { --drawer-from: calc(100% + 16px); }
+[dir="rtl"] .navigation-menu-layer { --drawer-from: calc(-100% - 16px); }
 .navigation-menu-drawer {
-  animation: drawer-in 380ms var(--ease-sheet) both;
+  transform-origin: right center;
+  animation: drawer-in var(--motion-enter) var(--ease-sheet) both;
 }
+[dir="rtl"] .navigation-menu-drawer { transform-origin: left center; }
+.navigation-menu-group {
+  animation: drawer-rows-in var(--motion-enter) var(--ease-out) both;
+}
+.navigation-menu-group:nth-child(2) { animation-delay: 30ms; }
+.navigation-menu-group:nth-child(3) { animation-delay: 60ms; }
 .navigation-menu-backdrop {
   animation: motion-fade-in var(--motion-medium) ease both;
 }
@@ -19,12 +30,16 @@
   animation: motion-fade-out var(--motion-fast) ease-in both;
 }
 @keyframes drawer-in {
-  from { opacity: .6; transform: translateX(calc(-100% - 16px)); }
+  from { opacity: 0; transform: translateX(var(--drawer-from)) scale(.98); }
   to { opacity: 1; transform: none; }
 }
 @keyframes drawer-out {
   from { opacity: 1; transform: none; }
-  to { opacity: .6; transform: translateX(calc(-100% - 16px)); }
+  to { opacity: 0; transform: translateX(calc(var(--drawer-from) * .5)) scale(.98); }
+}
+@keyframes drawer-rows-in {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: none; }
 }
 @keyframes motion-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes motion-fade-out { from { opacity: 1; } to { opacity: 0; } }

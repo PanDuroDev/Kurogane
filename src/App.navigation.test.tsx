@@ -52,7 +52,7 @@ function animeFixture(): Anime {
     image: "navigation-poster.webp",
     description: "Navigation history fixture",
     genres: [],
-    episodes: Array.from({ length: 26 }, (_, index) => ({
+    episodes: Array.from({ length: 13 }, (_, index) => ({
       number: index + 1,
       name: `Episode ${index + 1}`,
       url: episodeUrl(index + 1),
@@ -62,7 +62,7 @@ function animeFixture(): Anime {
 
 function seriesAnimeFixture(): Anime {
   const seriesUrl = "https://anime3rb.com/titles/series-navigation-fixture";
-  const makeSeason = (seasonNumber: number) => Array.from({ length: 26 }, (_, index) => ({
+  const makeSeason = (seasonNumber: number) => Array.from({ length: 13 }, (_, index) => ({
     id: `series-navigation-fixture:season:${seasonNumber}:episode:${index + 1}`,
     number: index + 1,
     seasonNumber,
@@ -270,13 +270,13 @@ it("restores Search and Anime state through Watch and Android Back", { timeout: 
     });
     await user.clear(restoredEpisodeSearch);
     await user.click(await screen.findByRole("button", { name: "Next episodes" }));
-    expect(screen.getByLabelText("Episodes 26 to 26 of 26")).toBeTruthy();
+    expect(screen.getByLabelText("Episodes 13 to 13 of 13")).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: /Episode 26/ }));
-    expect(await screen.findByRole("heading", { name: "Episode 26" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Episode 13/ }));
+    expect(await screen.findByRole("heading", { name: "Episode 13" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Back to anime" }));
     expect(await screen.findByRole("heading", { name: "Navigation Fixture" })).toBeTruthy();
-    expect(screen.getByLabelText("Episodes 26 to 26 of 26")).toBeTruthy();
+    expect(screen.getByLabelText("Episodes 13 to 13 of 13")).toBeTruthy();
 
     await act(async () => android.getHandler()?.({ canGoBack: false }));
     expect(await screen.findByRole("heading", {
@@ -410,15 +410,15 @@ it("keeps the chosen season when resetting its episode page and returning from W
   render(<App />);
 
   expect(await screen.findByRole("heading", { name: "Series Navigation Fixture" })).toBeTruthy();
-  expect(screen.getByLabelText("Episodes 1 to 25 of 26")).toBeTruthy();
+  expect(screen.getByLabelText("Episodes 1 to 12 of 13")).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "Next episodes" }));
-  expect(screen.getByLabelText("Episodes 26 to 26 of 26")).toBeTruthy();
+  expect(screen.getByLabelText("Episodes 13 to 13 of 13")).toBeTruthy();
   await user.click(screen.getByRole("combobox", { name: "Select season" }));
   await user.click(screen.getByRole("option", { name: "Season 2" }));
 
   expect(window.location.search).toContain("season=2");
-  expect(screen.getByLabelText("Episodes 1 to 25 of 26")).toBeTruthy();
+  expect(screen.getByLabelText("Episodes 1 to 12 of 13")).toBeTruthy();
   expect(screen.getByRole("combobox", { name: "Select season" }).textContent).toContain("Season 2");
 
   await user.click(screen.getByRole("button", { name: "Play episode 1" }));
