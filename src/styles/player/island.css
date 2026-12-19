@@ -110,7 +110,7 @@ body.island-body {
   filter: url(#island-goo);
 }
 .island-stage.is-fill .island-goo { display: none; }
-.island-goo-filter { position: absolute; width: 0; height: 0; }
+.island-stage .goo-filter { position: absolute; width: 0; height: 0; }
 /* Wholly above the screen: only its blur reaches down to meet the pill. */
 .island-goo-edge {
   position: absolute;

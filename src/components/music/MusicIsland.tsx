@@ -9,6 +9,7 @@ import { lyricRows, lyricsOffset, sungLine, type LyricRow } from "../../lib/lyri
 import { songLyrics } from "../../lib/music-downloads";
 import { formatTime, type MusicLyrics } from "../../lib/music-api";
 import { IS_WINDOWS } from "../../lib/platform";
+import { GooFilter } from "../../ui/GooFilter";
 import { Icon } from "../../ui/Icon";
 import { isLetterboxed, useArtworkAccent, useMusicArt } from "./MusicArt";
 import { SungWords } from "./SungWords";
@@ -259,12 +260,7 @@ function IslandPill({ state, stage, send, onState }: {
     <div className={`${stage}${state.tucked ? " is-tucked" : ""}${tuck.hidden ? " is-away" : ""}`}>
       {/* Blurred, then cut back to solid where it is dense: the pill's silhouette
           and the screen's edge melt together as they near (island.css). */}
-      <svg className="island-goo-filter" width="0" height="0" aria-hidden="true" focusable="false">
-        <filter id="island-goo" x="-10%" y="-40%" width="120%" height="180%" colorInterpolationFilters="sRGB">
-          <feGaussianBlur in="SourceGraphic" stdDeviation={GOO_BLUR} />
-          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -12" />
-        </filter>
-      </svg>
+      <GooFilter id="island-goo" blur={GOO_BLUR} />
       <div className="island-goo" aria-hidden="true">
         <span className="island-goo-edge" />
         <span className="island-goo-shell">

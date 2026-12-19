@@ -16,9 +16,10 @@ const components = readdirSync(new URL("src", root), { recursive: true })
 
 assert.deepEqual(
   components.filter(({ source }) => source.includes("<svg")).map(({ file }) => file).sort(),
-  // ProfileAvatar draws profile pictures, which are illustrations; MusicIsland
-  // only defines the filter that melts the island into the screen's edge.
-  ["src/components/ProfileAvatar.tsx", "src/components/music/MusicIsland.tsx", "src/ui/Icon.tsx"],
+  // ProfileAvatar draws profile pictures, which are illustrations; GooFilter
+  // only defines the filter that melts the island and the side menu into the
+  // screen's edge.
+  ["src/components/ProfileAvatar.tsx", "src/ui/GooFilter.tsx", "src/ui/Icon.tsx"],
   "icons are drawn only by <Icon>",
 );
 

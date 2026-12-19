@@ -657,35 +657,66 @@ html body .library-menu {
   color: var(--text);
 }
 /* The side menu is the wide window's sidebar slid over the page: the same
-   column and links (window-bars.css), floating 6px inside the window's edges
-   with round corners, the window buttons left above it in its top strip and
-   its close button level with them. It is a flex child, so margins (not
-   offsets) size it inside the window. */
-html body .navigation-menu-drawer {
+   column and links (window-bars.css), 6px inside the window's top and bottom
+   edges with round corners, the window buttons left above it in its top
+   strip and its close button level with them. It is a flex child, so
+   margins (not offsets) size it inside the window.
+
+   It melts into the window's start edge as the island melts into the
+   screen's (GooFilter): behind it, a copy of its shape and a strip just past
+   the edge are blurred together and cut back to solid, which fills the 6px
+   gap and curves concave corners into the edge, and grows as it slides in.
+   That melted shape is its glass, border and shadow; the menu itself only
+   blurs the page behind it, like the app's other menus. */
+html body .navigation-menu-layer {
   --drawer-inset: 6px;
-  flex: 0 0 232px;
-  position: relative;
+  --drawer-width: min(232px, calc(100vw - 48px));
+  --drawer-radius: 16px;
+}
+html body .navigation-menu-drawer,
+html body .navigation-menu-goo-shape {
+  flex: 0 0 var(--drawer-width);
   align-self: stretch;
-  width: 232px;
-  max-width: calc(100vw - 48px);
+  width: var(--drawer-width);
   height: auto;
   margin: var(--drawer-inset);
   margin-inline-end: 0;
+  border-radius: var(--drawer-radius);
+  transform: translateX(var(--drawer-x));
+}
+html body .navigation-menu-drawer {
+  position: relative;
   padding-top: calc(var(--topbar-height) + 6px - var(--drawer-inset));
   padding-bottom: 10px;
-  border-radius: 16px;
-  /* Floating, it is glass: the page shows through, softly. */
-  background: color-mix(in srgb, var(--bg-deep) 84%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(30px);
-  backdrop-filter: saturate(180%) blur(30px);
-  box-shadow:
-    inset 0 0 0 .5px color-mix(in srgb, var(--text) 16%, transparent),
-    inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent),
-    0 18px 48px rgba(0, 0, 0, .38),
-    0 2px 6px rgba(0, 0, 0, .2);
+  background: transparent;
+  -webkit-backdrop-filter: saturate(190%) blur(40px);
+  backdrop-filter: saturate(190%) blur(40px);
+  box-shadow: none;
 }
-:root[data-theme="light"] .navigation-menu-drawer {
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
+.navigation-menu-goo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+  filter: url(#navigation-menu-goo);
+}
+/* The border's colour, read by the filter (GooFilter's ring). */
+.navigation-menu-layer .goo-filter {
+  position: absolute;
+  width: 0;
+  height: 0;
+  color: color-mix(in srgb, var(--text) 18%, transparent);
+}
+/* The glass colour of the app's other menus (made see-through by the filter). */
+.navigation-menu-goo-shape,
+.navigation-menu-goo-edge { background: var(--panel); }
+/* Wholly past the window's start edge: only its blur reaches in. */
+.navigation-menu-goo-edge {
+  position: absolute;
+  top: -40px;
+  bottom: -40px;
+  inset-inline-start: -40px;
+  width: 40px;
 }
 html body .navigation-menu-drawer .sidebar-groups { flex: 1 0 auto; }
 /* Settings, alone at the bottom, under a hairline. */
