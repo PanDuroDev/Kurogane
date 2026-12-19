@@ -24,7 +24,7 @@ export type IslandState = {
   track?: MusicTrack | null;
   /** When `position` was read (ms since the epoch), so the island can run the clock. */
   at: number;
-  /** Added by Rust: another app (a game) fills the screen, so the pill tucks away above it. */
+  /** Added by Rust: another app (a game, a browser…) is in front, so the pill tucks away above it. */
   tucked?: boolean;
 };
 

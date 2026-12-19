@@ -115,15 +115,22 @@ export default function MusicIsland() {
   return <IslandPill state={state} stage={stage} send={send} onState={setState} />;
 }
 
-/** How long a pill brought down over a game stays after the pointer leaves. */
+/**
+ * The melt's reach, in px: the pill and the screen's edge start to join when
+ * about this far apart, and their joint curves about this much. Below the
+ * pill's resting gap (8px), so a pill at rest stays apart.
+ */
+const GOO_BLUR = 4.5;
+
+/** How long a pill brought down over another app stays after the pointer leaves. */
 const PEEK_LINGER_MS = 700;
 /** The drop's length (island.css), after which a pointer still there opens the pill. */
 const PEEK_DROP_MS = 420;
 
 /**
- * Over a full-screen game the pill rises until only its lower edge shows.
+ * With another app in front the pill rises until only its lower edge shows.
  * Touching that edge brings it down; it goes back up a moment after the
- * pointer leaves, and comes back for good when the game closes.
+ * pointer leaves, and comes back for good when that app closes or Kurogane returns.
  */
 export function useTucked(tucked: boolean, send: (command: IslandCommand) => void) {
   const [peeking, setPeeking] = useState(false);
@@ -250,10 +257,22 @@ function IslandPill({ state, stage, send, onState }: {
 
   return (
     <div className={`${stage}${state.tucked ? " is-tucked" : ""}${tuck.hidden ? " is-away" : ""}`}>
-      {/* The shell moves the pill up and down; the curves at its sides join it to the screen's edge. */}
+      {/* Blurred, then cut back to solid where it is dense: the pill's silhouette
+          and the screen's edge melt together as they near (island.css). */}
+      <svg className="island-goo-filter" width="0" height="0" aria-hidden="true" focusable="false">
+        <filter id="island-goo" x="-10%" y="-40%" width="120%" height="180%" colorInterpolationFilters="sRGB">
+          <feGaussianBlur in="SourceGraphic" stdDeviation={GOO_BLUR} />
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -12" />
+        </filter>
+      </svg>
+      <div className="island-goo" aria-hidden="true">
+        <span className="island-goo-edge" />
+        <span className="island-goo-shell">
+          <span className={`island-goo-pill${open ? " is-open" : ""}`} />
+        </span>
+      </div>
+      {/* The shell moves the pill up and down. */}
       <div className="island-shell" onPointerEnter={onEnter} onPointerLeave={onLeave}>
-        <span className="island-fillet is-start" aria-hidden="true" />
-        <span className="island-fillet is-end" aria-hidden="true" />
         <div
           className={`island${open ? " is-open" : ""}${playing ? " is-playing" : ""}`}
           style={(accent ? { "--cover": accent } : {}) as CSSProperties}

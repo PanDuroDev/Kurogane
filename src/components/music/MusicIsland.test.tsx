@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 describe("useTucked", () => {
-  it("stays in place while no game fills the screen", () => {
+  it("stays in place while no other app is in front", () => {
     const send = vi.fn();
     const { result } = renderHook(() => useTucked(false, send));
     expect(result.current.hidden).toBe(false);
@@ -19,7 +19,7 @@ describe("useTucked", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("comes down when touched over a game, and goes back up after the pointer leaves", () => {
+  it("comes down when touched over another app, and goes back up after the pointer leaves", () => {
     const send = vi.fn();
     const { result } = renderHook(() => useTucked(true, send));
     expect(result.current.hidden).toBe(true);
@@ -41,7 +41,7 @@ describe("useTucked", () => {
     expect(send).toHaveBeenLastCalledWith("unpeek");
   });
 
-  it("returns for good when the game closes", () => {
+  it("returns for good when the other app closes", () => {
     const send = vi.fn();
     const { result, rerender } = renderHook(({ tucked }) => useTucked(tucked, send), { initialProps: { tucked: true } });
     act(() => { result.current.enter(); });

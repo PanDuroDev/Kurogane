@@ -16,7 +16,8 @@
 //! pointer is over the pill. Elsewhere, without transparency, the window is
 //! the pill and takes its size.
 //!
-//! While a game or any other app fills the screen (Windows), the pill rises
+//! While another app is in front on its screen (Windows), a game or any
+//! other window, the pill rises
 //! until only its lower edge shows, and drops back when the pointer touches
 //! that edge. The loop that follows the pointer also checks for such an app.
 //!
@@ -52,13 +53,13 @@ const TOP: f64 = 8.0;
 const TRANSPARENT: bool = cfg!(target_os = "windows");
 #[cfg(desktop)]
 const FOLLOW_EVERY: Duration = Duration::from_millis(33);
-/// How much of the pill stays on screen while it is tucked away above a game
+/// How much of the pill stays on screen while it is tucked away above another app
 /// (island.css matches this).
 #[cfg(desktop)]
 const PEEK: f64 = 12.0;
-/// Checks for a full-screen app every this many pointer checks (about a second).
+/// Checks which app is in front every this many pointer checks (about a second).
 #[cfg(desktop)]
-const FULL_SCREEN_EVERY: u32 = 30;
+const FRONT_APP_EVERY: u32 = 30;
 
 #[derive(Default)]
 #[cfg_attr(mobile, allow(dead_code))]
@@ -69,7 +70,7 @@ struct Island {
     expanded: bool,
     /// Whether the pointer loop is running.
     following: bool,
-    /// Another app fills the screen the island is on, so the pill tucks away.
+    /// Another app is in front on the island's screen, so the pill tucks away.
     tucked: bool,
     /// The pointer brought a tucked pill back down.
     peeking: bool,
@@ -194,59 +195,80 @@ pub(crate) fn over_pill(window: (f64, f64), scale: f64, place: PillPlace, point:
     }
 }
 
-/// Whether an app other than this one fills the screen that holds `point`
-/// (physical): a game in exclusive full screen, or any window, borderless
-/// game or video, covering the whole monitor. The desktop itself doesn't count.
+/// Windows' own passing surfaces: the taskbar, Start, search, the tray's
+/// overflow and the app switcher. Opening one says nothing about what is in
+/// front, so the island stays as it was instead of jumping down and back up.
+#[cfg(any(target_os = "windows", all(test, desktop)))]
+pub(crate) fn is_passing_shell_surface(class: &str) -> bool {
+    matches!(
+        class,
+        "Shell_TrayWnd"
+            | "Shell_SecondaryTrayWnd"
+            | "NotifyIconOverflowWindow"
+            | "TopLevelWindowForOverflowXamlIsland"
+            | "Windows.UI.Core.CoreWindow"
+            | "XamlExplorerHostIslandWindow"
+            | "MultitaskingViewFrame"
+            | "TaskListThumbnailWnd"
+            | "ForegroundStaging"
+    )
+}
+
+/// Whether another app is in front on the screen that holds `point`
+/// (physical): any window of another program, a game in exclusive full
+/// screen included. The desktop counts as nothing in front; this app's own
+/// windows never count (the island hides while the app is in front anyway).
+/// `None` while Windows' own taskbar, Start or switcher has the focus: the
+/// island keeps its place until an app comes forward.
 #[cfg(target_os = "windows")]
-fn other_app_fills_screen(point: (i32, i32)) -> bool {
-    use windows_sys::Win32::Foundation::{POINT, RECT};
-    use windows_sys::Win32::Graphics::Gdi::{
-        GetMonitorInfoW, MonitorFromPoint, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
-    };
+fn other_app_in_front(point: (i32, i32)) -> Option<bool> {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{MonitorFromPoint, MonitorFromWindow, MONITOR_DEFAULTTONEAREST};
     use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_RUNNING_D3D_FULL_SCREEN};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindowRect, GetWindowThreadProcessId,
+        GetClassNameW, GetDesktopWindow, GetForegroundWindow, GetShellWindow, GetWindowThreadProcessId, IsIconic,
+        IsWindowVisible,
     };
 
     // SAFETY: plain Win32 queries with valid out-pointers; no handle is kept.
     unsafe {
         let mut state = 0;
         if SHQueryUserNotificationState(&mut state) == 0 && state == QUNS_RUNNING_D3D_FULL_SCREEN {
-            return true;
+            return Some(true);
         }
         let window = GetForegroundWindow();
-        if window.is_null() || window == GetDesktopWindow() || window == GetShellWindow() {
-            return false;
+        if window.is_null() {
+            return None; // Between two windows, while the focus moves.
+        }
+        if window == GetDesktopWindow() || window == GetShellWindow() {
+            return Some(false);
         }
         let mut process = 0u32;
         GetWindowThreadProcessId(window, &mut process);
         if process == std::process::id() {
-            return false; // This app's own full-screen player.
+            return Some(false);
         }
-        let mut class = [0u16; 32];
+        let mut class = [0u16; 64];
         let length = GetClassNameW(window, class.as_mut_ptr(), class.len() as i32).max(0) as usize;
         let class = String::from_utf16_lossy(&class[..length]);
         if class == "WorkerW" || class == "Progman" {
-            return false;
+            return Some(false); // The desktop.
         }
-        let screen = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
-        if screen != MonitorFromPoint(POINT { x: point.0, y: point.1 }, MONITOR_DEFAULTTONEAREST) {
-            return false; // Full screen on another monitor leaves this island alone.
+        if is_passing_shell_surface(&class) {
+            return None;
         }
-        let mut info: MONITORINFO = std::mem::zeroed();
-        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
-        let mut rect: RECT = std::mem::zeroed();
-        if GetMonitorInfoW(screen, &mut info) == 0 || GetWindowRect(window, &mut rect) == 0 {
-            return false;
+        if IsWindowVisible(window) == 0 || IsIconic(window) != 0 {
+            return Some(false);
         }
-        let monitor = info.rcMonitor;
-        rect.left <= monitor.left && rect.top <= monitor.top && rect.right >= monitor.right && rect.bottom >= monitor.bottom
+        // An app on another monitor leaves this island alone.
+        let here = MonitorFromPoint(POINT { x: point.0, y: point.1 }, MONITOR_DEFAULTTONEAREST);
+        Some(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST) == here)
     }
 }
 
 #[cfg(all(desktop, not(target_os = "windows")))]
-fn other_app_fills_screen(_point: (i32, i32)) -> bool {
-    false
+fn other_app_in_front(_point: (i32, i32)) -> Option<bool> {
+    Some(false)
 }
 
 /// While the island is shown, lets the window take the mouse only over the pill.
@@ -279,15 +301,16 @@ fn follow_pointer(app: AppHandle) {
                 continue;
             };
             ticks = ticks.wrapping_add(1);
-            if ticks % FULL_SCREEN_EVERY == 1 {
+            if ticks % FRONT_APP_EVERY == 1 {
                 // The island's own centre names its screen.
                 let centre = (origin.x + (FRAME.0 * scale / 2.0) as i32, origin.y + (TOP * scale) as i32);
-                let full = other_app_fills_screen(centre);
-                let mut island = lock();
-                if island.tucked != full {
-                    island.tucked = full;
-                    island.peeking = false;
-                    island.expanded = false;
+                if let Some(front) = other_app_in_front(centre) {
+                    let mut island = lock();
+                    if island.tucked != front {
+                        island.tucked = front;
+                        island.peeking = false;
+                        island.expanded = false;
+                    }
                 }
             }
             let over = over_pill((origin.x as f64, origin.y as f64), scale, place, (pointer.x, pointer.y));
@@ -336,7 +359,7 @@ pub async fn music_island_set(_app: AppHandle, _state: Option<Value>, _show: boo
 }
 
 /// From the island window: what to show now, and whether to tuck away
-/// because another app fills the screen.
+/// because another app is in front.
 #[tauri::command]
 pub fn music_island_state() -> Option<Value> {
     let island = lock();
@@ -433,7 +456,16 @@ mod tests {
     }
 
     #[test]
-    fn the_place_follows_full_screen_and_the_pointer() {
+    fn the_taskbar_and_start_leave_the_island_as_it_was() {
+        assert!(is_passing_shell_surface("Shell_TrayWnd"));
+        assert!(is_passing_shell_surface("Windows.UI.Core.CoreWindow"));
+        assert!(is_passing_shell_surface("XamlExplorerHostIslandWindow"));
+        assert!(!is_passing_shell_surface("Chrome_WidgetWin_1"));
+        assert!(!is_passing_shell_surface("SDL_app"));
+    }
+
+    #[test]
+    fn the_place_follows_the_app_in_front_and_the_pointer() {
         let island = |tucked, peeking, expanded| Island { state: None, shown: true, expanded, following: true, tucked, peeking };
         assert_eq!(pill_place(&island(false, false, false)), PillPlace::Resting);
         assert_eq!(pill_place(&island(false, false, true)), PillPlace::Open);
