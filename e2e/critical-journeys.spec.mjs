@@ -117,7 +117,7 @@ describe("critical Anime3rb renderer journeys", () => {
       await $(".watch-main video").waitForExist();
 
       await runStep("fullscreen expands the player surface across the viewport", async () => {
-        await $('button[aria-label="Fullscreen"]').click();
+        await $('button[aria-label="Fullscreen"], button[aria-label="Exit fullscreen"]').click();
         await browser.waitUntil(
           async () => (await $(".player").getAttribute("class")).includes("is-native-fullscreen"),
           {
@@ -188,7 +188,7 @@ describe("critical Anime3rb renderer journeys", () => {
         );
 
         // Leave fullscreen before testing the rest of the Watch-page navigation.
-        await $('button[aria-label="Fullscreen"]').click();
+        await $('button[aria-label="Fullscreen"], button[aria-label="Exit fullscreen"]').click();
         await browser.waitUntil(
           async () => browser.execute(() => document.fullscreenElement === null),
           { timeout: 5_000, interval: 100, timeoutMsg: "Expected the player to exit fullscreen." },

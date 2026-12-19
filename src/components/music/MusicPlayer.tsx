@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import {
   formatTime,
@@ -35,6 +35,7 @@ import {
 } from "../../lib/music-player";
 import { attachSheet, grabSheet, moveSheet, resetSheet, settleSheet, useMusicSheet, useSheetGestures } from "../../lib/music-sheet";
 import { prefersReducedMotion } from "../../lib/motion";
+import { useModalFocus } from "../../ui/focus";
 import {
   BACK_DISMISSAL_PRIORITY,
   dismissTopmostBackDismissal,
@@ -301,7 +302,7 @@ export function MiniPlayer() {
       {...gestures}
     >
       <Scrubber player={player} compact />
-      <button type="button" className="music-mini-now" onClick={() => open()} aria-label={`Open Now Playing: ${itemTitle(item)}`}>
+      <button id="music-mini-now" type="button" className="music-mini-now" onClick={() => open()} aria-label={`Open Now Playing: ${itemTitle(item)}`}>
         <MusicArt src={itemArtwork(item)} icon={item.kind === "station" ? "radio" : "music"} className="music-mini-art" />
         <span key={itemId(item)} className="music-mini-copy">
           <span className="music-mini-title" dir="auto">{itemTitle(item)}</span>
@@ -464,12 +465,22 @@ function Lyrics({ item, playing, duration }: { item: PlayableItem; playing: bool
             className={`${state}${line.rest ? " is-rest" : ""}`.trim() || undefined}
             style={{ "--distance": Math.min(distance, 6) } as CSSProperties}
             dir="auto"
+            role="button"
+            tabIndex={0}
+            aria-label={following
+              ? `Seek to ${formatTime((line.timeMs + shift) / 1000)}: ${line.text}`
+              : `Sync lyrics using ${line.text}`}
             onClick={() => {
               userScrolledAt.current = 0;
               // Synced, a line jumps the song there; not yet, the line being
               // sung is the one tapped, which sets the timing.
               if (following) seek((line.timeMs + shift) / 1000);
               else changeOffset(currentTime() * 1000 - line.timeMs + 250);
+            }}
+            onKeyDown={(event) => {
+              if ((event.key !== "Enter" && event.key !== " ") || event.repeat) return;
+              event.preventDefault();
+              event.currentTarget.click();
             }}
           >
             {index === active && line.words?.length
@@ -544,6 +555,12 @@ export function NowPlaying() {
   const closing = exit.closing && !held.held && !held.gone;
   const main = useGlide<HTMLDivElement>(Boolean(panel));
   const visible = Boolean(item) && shown;
+  const restoreMiniPlayerFocus = useCallback(() => {
+    const miniPlayer = document.getElementById("music-mini-now");
+    if (miniPlayer) miniPlayer.focus();
+    else document.getElementById("main-content")?.focus();
+  }, []);
+  useModalFocus(visible && !closing, sheet, restoreMiniPlayerFocus);
 
   useLayoutEffect(() => {
     if (!visible) return;
@@ -561,14 +578,13 @@ export function NowPlaying() {
 
   useEffect(() => {
     if (!player.expanded) return;
-    sheet.current?.focus();
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
         if (dismissTopmostBackDismissal()) {
           event.preventDefault();
           event.stopImmediatePropagation();
         }
-      } else if (event.key === " " && !(event.target instanceof HTMLInputElement) && !(event.target as HTMLElement)?.closest("button")) {
+      } else if (event.key === " " && !(event.target instanceof HTMLInputElement) && !(event.target as HTMLElement)?.closest("button, [role='button']")) {
         event.preventDefault();
         togglePlay();
       }
@@ -595,6 +611,7 @@ export function NowPlaying() {
       role="dialog"
       aria-modal={!closing}
       aria-hidden={closing || undefined}
+      inert={closing}
       aria-label="Now Playing"
       tabIndex={-1}
       style={style}

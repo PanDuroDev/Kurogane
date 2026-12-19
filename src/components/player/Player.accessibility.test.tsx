@@ -1,3 +1,4 @@
+import { fireEvent } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { Episode } from "../../lib/api";
 import { render, screen, userEvent, waitFor } from "../../test/test-utils";
@@ -112,4 +113,42 @@ it("replaces the WebView right-click menu with the app's short player menu", asy
   await user.click(screen.getByRole("menuitem", { name: "Play" }));
   expect(media.toggle).toHaveBeenCalled();
   expect(screen.queryByRole("menu", { name: "Player actions" })).toBeNull();
+});
+
+it("announces the fullscreen button's active state and available action", async () => {
+  const episode: Episode = {
+    number: 1,
+    name: "Episode 1",
+    url: "https://anime3rb.com/episode/fullscreen-accessibility/1",
+  };
+  const view = render(
+    <Player
+      url={episode.url}
+      animeName="Fullscreen accessibility"
+      animeImage=""
+      episode={episode}
+      onNext={vi.fn()}
+      onProgressSaved={vi.fn()}
+    />,
+  );
+  const player = screen.getByRole("region", { name: "Video player: Fullscreen accessibility, episode 1" });
+  const descriptor = Object.getOwnPropertyDescriptor(document, "fullscreenElement");
+
+  try {
+    const enter = screen.getByRole("button", { name: "Fullscreen" });
+    expect(enter.getAttribute("aria-pressed")).toBe("false");
+
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, value: player });
+    fireEvent(document, new Event("fullscreenchange"));
+    const exit = await screen.findByRole("button", { name: "Exit fullscreen" });
+    expect(exit.getAttribute("aria-pressed")).toBe("true");
+
+    Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
+    fireEvent(document, new Event("fullscreenchange"));
+    expect((await screen.findByRole("button", { name: "Fullscreen" })).getAttribute("aria-pressed")).toBe("false");
+  } finally {
+    if (descriptor) Object.defineProperty(document, "fullscreenElement", descriptor);
+    else Reflect.deleteProperty(document, "fullscreenElement");
+    view.unmount();
+  }
 });
