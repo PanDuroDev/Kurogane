@@ -657,66 +657,57 @@ html body .library-menu {
   color: var(--text);
 }
 /* The side menu is the wide window's sidebar slid over the page: the same
-   column and links (window-bars.css), 6px inside the window's top and bottom
-   edges with round corners, the window buttons left above it in its top
-   strip and its close button level with them. It is a flex child, so
-   margins (not offsets) size it inside the window.
+   column and links (window-bars.css), with the window buttons left above it
+   in its top strip and its close button level with them.
 
-   It melts into the window's start edge as the island melts into the
-   screen's (GooFilter): behind it, a copy of its shape and a strip just past
-   the edge are blurred together and cut back to solid, which fills the 6px
-   gap and curves concave corners into the edge, and grows as it slides in.
-   That melted shape is its glass, border and shadow; the menu itself only
-   blurs the page behind it, like the app's other menus. */
+   It is attached to the window's start edge like the island to the screen's:
+   8px clear of the top and bottom, flowing into the edge with concave
+   corners, its far corners round (EdgeGlass draws that shape). Its glass is
+   the app menus' own, one layer in that shape, so the blur, colour and
+   hairline border are the same everywhere, corners included. It slides out
+   of the edge (--drawer-x, motion.css). */
 html body .navigation-menu-layer {
-  --drawer-inset: 6px;
+  --drawer-inset: 8px;
   --drawer-width: min(232px, calc(100vw - 48px));
-  --drawer-radius: 16px;
 }
-html body .navigation-menu-drawer,
-html body .navigation-menu-goo-shape {
-  flex: 0 0 var(--drawer-width);
+/* Over the wide sidebar's own background and edge (window-bars.css), which
+   load later: it shares that class for its column and links. */
+html body .navigation-menu-layer .navigation-menu-drawer,
+:root[data-theme="light"] body .navigation-menu-layer .navigation-menu-drawer {
+  flex: 0 0 calc(var(--drawer-width) + var(--drawer-inset));
+  border: 0;
+  position: relative;
   align-self: stretch;
-  width: var(--drawer-width);
+  width: calc(var(--drawer-width) + var(--drawer-inset));
   height: auto;
-  margin: var(--drawer-inset);
-  margin-inline-end: 0;
-  border-radius: var(--drawer-radius);
+  margin: 0;
+  padding-top: calc(var(--topbar-height) + 6px);
+  padding-bottom: calc(var(--drawer-inset) + 10px);
+  padding-inline-start: calc(var(--drawer-inset) + 10px);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   transform: translateX(var(--drawer-x));
 }
-html body .navigation-menu-drawer {
-  position: relative;
-  padding-top: calc(var(--topbar-height) + 6px - var(--drawer-inset));
-  padding-bottom: 10px;
-  background: transparent;
-  -webkit-backdrop-filter: saturate(190%) blur(40px);
-  backdrop-filter: saturate(190%) blur(40px);
-  box-shadow: none;
-}
-.navigation-menu-goo {
+html body .navigation-menu-glass {
   position: absolute;
   inset: 0;
-  display: flex;
+  z-index: -1;
+  background: color-mix(in srgb, var(--panel) 62%, transparent);
+  -webkit-backdrop-filter: saturate(190%) blur(40px);
+  backdrop-filter: saturate(190%) blur(40px);
   pointer-events: none;
-  filter: url(#navigation-menu-goo);
 }
-/* The border's colour, read by the filter (GooFilter's ring). */
-.navigation-menu-layer .goo-filter {
+html body .navigation-menu-drawer { isolation: isolate; }
+.edge-glass-border {
   position: absolute;
-  width: 0;
-  height: 0;
-  color: color-mix(in srgb, var(--text) 18%, transparent);
+  inset: 0;
+  overflow: visible;
 }
-/* The glass colour of the app's other menus (made see-through by the filter). */
-.navigation-menu-goo-shape,
-.navigation-menu-goo-edge { background: var(--panel); }
-/* Wholly past the window's start edge: only its blur reaches in. */
-.navigation-menu-goo-edge {
-  position: absolute;
-  top: -40px;
-  bottom: -40px;
-  inset-inline-start: -40px;
-  width: 40px;
+.edge-glass-border path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 18%, transparent);
+  stroke-width: 1.5;
 }
 html body .navigation-menu-drawer .sidebar-groups { flex: 1 0 auto; }
 /* Settings, alone at the bottom, under a hairline. */
@@ -734,7 +725,7 @@ html body .navigation-menu-backdrop {
 html body .navigation-menu-close {
   position: absolute;
   /* Level with the window buttons, which sit in the window's top bar. */
-  top: calc((var(--topbar-height) - 26px) / 2 - var(--drawer-inset, 0px));
+  top: calc((var(--topbar-height) - 26px) / 2);
   inset-inline-end: 10px;
   width: 26px;
   height: 26px;

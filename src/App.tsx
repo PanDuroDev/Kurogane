@@ -62,7 +62,7 @@ import SleepOverlay from "./components/player/SleepOverlay";
 import { profileDetail, ProfileAvatarImage } from "./components/ProfileAvatar";
 import { Button } from "./ui/Button";
 import { EmptyState } from "./ui/EmptyState";
-import { GooFilter } from "./ui/GooFilter";
+import { EdgeGlass } from "./ui/EdgeGlass";
 import { keepTabInside, useMenu } from "./ui/focus";
 import appLogo from "../src-tauri/icons/128x128.png";
 import {
@@ -1374,14 +1374,6 @@ export default function App() {
                   tabIndex={-1}
                   onClick={() => closeNavigationMenu(true)}
                 />
-                {/* Its background: the menu's shape and a strip just past the
-                    window's edge, melted together (GooFilter), so the menu flows
-                    into the edge with concave corners as it slides in. */}
-                <GooFilter id="navigation-menu-goo" blur={6} alpha={0.62} shadow ring />
-                <div className="navigation-menu-goo" aria-hidden="true">
-                  <span className="navigation-menu-goo-edge" />
-                  <span className="navigation-menu-goo-shape" />
-                </div>
                 {/* The wide window's sidebar, slid over the page: the same column,
                     links and Settings at the bottom, under the window buttons. */}
                 <aside
@@ -1393,6 +1385,9 @@ export default function App() {
                   aria-label="App navigation"
                   tabIndex={-1}
                 >
+                  {/* Attached to the window's edge, flowing into it with concave
+                      corners: one glass layer in that shape (blur, colour, border). */}
+                  <EdgeGlass className="navigation-menu-glass" inset={8} radius={16} />
                   <button
                     className="navigation-menu-close"
                     type="button"

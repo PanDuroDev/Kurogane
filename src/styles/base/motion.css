@@ -7,8 +7,7 @@
    settling from a slight scale like the other menus; its rows follow a beat
    behind. The page behind dims softly, and both reverse when it closes (App
    keeps it mounted for NAVIGATION_MENU_LEAVE_MS for the exit). */
-/* --drawer-x is one animated value that the menu and the shape it melts
-   from (macos-finish.css) both read, so the two never drift apart. */
+/* It slides out of the window's edge it is attached to (macos-finish.css). */
 @property --drawer-x { syntax: "<length-percentage>"; inherits: true; initial-value: 0%; }
 .navigation-menu-layer {
   --drawer-from: calc(-100% - 16px);
