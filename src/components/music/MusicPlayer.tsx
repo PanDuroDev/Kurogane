@@ -611,6 +611,7 @@ export function NowPlaying() {
       role="dialog"
       aria-modal={!closing}
       aria-hidden={closing || undefined}
+      inert={closing}
       aria-label="Now Playing"
       tabIndex={-1}
       style={style}
