@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { musicLyrics, type PlayableItem } from "../../lib/music-api";
+import { focusable } from "../../ui/focus";
 
 vi.mock("../../lib/music-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/music-api")>()),
@@ -20,6 +21,7 @@ const song: PlayableItem = {
 let time = 0;
 
 beforeEach(() => {
+  time = 0;
   Element.prototype.scrollTo = () => undefined;
   vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(async function (this: HTMLMediaElement) {
     this.dispatchEvent(new Event("playing"));
@@ -68,7 +70,6 @@ it("holds lyrics timed to another cut until they are synced", async () => {
   localStorage.removeItem("music-lyrics-offsets-2");
 });
 
-
 it("dismisses a higher-priority player layer before Now Playing on Escape", async () => {
   const player = await import("../../lib/music-player");
   const { NowPlaying } = await import("./MusicPlayer");
@@ -102,7 +103,6 @@ it("dismisses a higher-priority player layer before Now Playing on Escape", asyn
   act(() => player.stopMusic());
 });
 
-
 it("traps focus in Now Playing and restores the mini-player trigger on Escape", async () => {
   const player = await import("../../lib/music-player");
   const { MiniPlayer, NowPlaying } = await import("./MusicPlayer");
@@ -118,10 +118,9 @@ it("traps focus in Now Playing and restores the mini-player trigger on Escape", 
     fireEvent.click(screen.getByRole("button", { name: /Open Now Playing/ }));
     const dialog = await screen.findByRole("dialog", { name: "Now Playing" });
     await waitFor(() => expect(main.hasAttribute("inert")).toBe(true));
+    expect(document.activeElement).toBe(dialog);
 
-    const stops = [...dialog.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    )];
+    const stops = focusable(dialog);
     expect(stops.length).toBeGreaterThan(1);
 
     stops[stops.length - 1].focus();
