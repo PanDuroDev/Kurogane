@@ -1147,7 +1147,7 @@ mod tests {
         let movie = parse_video("fixture", MOVIE).expect("movie fixture parses");
         assert_eq!(
             crate::providers::clean_provider_title(&movie.title),
-            "الكلاب السبعة (7 Dogs) 2026 كامل"
+            "الكلاب السبعة (7 Dogs) 2026"
         );
     }
 

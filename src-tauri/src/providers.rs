@@ -29,6 +29,13 @@ pub const ANIME3RB_PROVIDER_ID: &str = "anime3rb";
 /// Keep the raw value until parsers have finished grouping episode cards,
 /// since these labels are part of several site formats.
 pub(crate) fn clean_provider_title(title: &str) -> String {
+    fn is_year_and_full_label(pair: &[&str]) -> bool {
+        pair[0]
+            .parse::<u16>()
+            .is_ok_and(|year| (1900..=2099).contains(&year))
+            && matches!(pair[1], "كامل" | "كاملة")
+    }
+
     fn is_word(value: &str, expected: &str) -> bool {
         value
             .trim_matches(|character: char| {
@@ -71,15 +78,15 @@ pub(crate) fn clean_provider_title(title: &str) -> String {
     // HD is also a legitimate title token. Treat it as a quality suffix only
     // when the page has an episode label or the common "YEAR كامل HD" pattern.
     let has_episode_label = original.contains("الحلقة");
-    let has_year_and_full_label = words.windows(2).any(|pair| {
-        pair[0]
-            .parse::<u16>()
-            .is_ok_and(|year| (1900..=2099).contains(&year))
-            && matches!(pair[1], "كامل" | "كاملة")
-    });
+    let has_year_and_full_label = words.windows(2).any(is_year_and_full_label);
     if words.last().is_some_and(|word| is_word(word, "HD"))
         && (has_episode_label || has_year_and_full_label)
     {
+        words.pop();
+    }
+    // "كامل"/"كاملة" ("full") right after the year at the end is site wording
+    // too. Drop it only there, so a title that contains the word keeps it.
+    if words.len() >= 3 && is_year_and_full_label(&words[words.len() - 2..]) {
         words.pop();
     }
 
@@ -1146,13 +1153,21 @@ mod provider_title_tests {
         );
         assert_eq!(
             clean_provider_title("فيلم الكلاب السبعة (7 Dogs) 2026 كامل HD"),
-            "الكلاب السبعة (7 Dogs) 2026 كامل"
+            "الكلاب السبعة (7 Dogs) 2026"
+        );
+        assert_eq!(
+            clean_provider_title("فيلم الكلاب السبعة 2026 كاملة"),
+            "الكلاب السبعة 2026"
         );
         assert_eq!(
             clean_provider_title("فيلم Avengers: Doomsday 2026 مترجم اون لاين"),
             "Avengers: Doomsday 2026"
         );
         assert_eq!(clean_provider_title("مسلسل زهرة الثالوث"), "زهرة الثالوث");
+        // "كامل" outside the trailing "YEAR كامل" label is part of the title.
+        assert_eq!(clean_provider_title("فيلم القمر كامل 2024"), "القمر كامل 2024");
+        assert_eq!(clean_provider_title("فيلم كامل"), "كامل");
+        assert_eq!(clean_provider_title("2026 كامل"), "2026 كامل");
 
         assert_eq!(clean_provider_title("Movie HD"), "Movie HD");
         assert_eq!(clean_provider_title("The HD Movie"), "The HD Movie");
