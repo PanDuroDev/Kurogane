@@ -6,8 +6,9 @@
    drops its movement. "Always on" and "Off" override that.
 
    Glass is backdrop blur. A blur is redrawn on every frame something under it
-   moves, which slower phones feel. "Light" keeps every glass surface but with
-   a smaller, cheaper blur; "Auto" picks it on slower devices.
+   moves, which slower phones feel, and so does Linux, where WebKitGTK draws it
+   far more slowly than Windows' WebView. "Light" keeps every glass surface but
+   with a smaller, cheaper blur; "Auto" picks it on slower devices and Linux.
 
    Neither can be done with a class on <html> alone: the motion rules sit in
    `@media (prefers-reduced-motion: …)` blocks and the blurs in dozens of
@@ -68,10 +69,14 @@ export function motionReduced(): boolean {
 /**
  * A slower device, judged by what the WebView reports: up to 4 GB of memory
  * (Chromium rounds down, so a 6 GB phone reads 4) or up to 4 cores, on a
- * touch screen. Computers with as little are rare, and keep full glass.
+ * touch screen. Computers with as little are rare, and keep full glass, except
+ * on Linux: its WebView (WebKitGTK, "X11; Linux" in its user agent) draws blur
+ * slowly on any computer.
  */
 export function isSlowerDevice(): boolean {
   if (typeof navigator === "undefined") return false;
+  const agent = navigator.userAgent || "";
+  if (!/Android/i.test(agent) && /\bLinux\b|X11/.test(agent)) return true;
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
   const cores = navigator.hardwareConcurrency;
   const touch = Boolean(globalThis.window?.matchMedia?.("(pointer: coarse)").matches);

@@ -48,6 +48,7 @@ import { usePlayerMediaLifecycle } from "../../lib/use-player-media-lifecycle";
 import { EmbeddedPlayer } from "./EmbeddedPlayer";
 import { resolvePlaybackTarget } from "../../lib/embedded-player";
 import { YouTubeVideo, youTubeControlsStay } from "./YouTubeVideo";
+import { IS_LINUX_DESKTOP } from "../../lib/platform";
 
 import {
   IS_DESKTOP,
@@ -1291,6 +1292,19 @@ export default function Player({
       } catch (error) {
         console.error("Unable to read the native fullscreen state.", error);
       }
+    }
+
+    // On Linux, WebKitGTK's own fullscreen of the player (the DOM Fullscreen
+    // API) can take the app down. The player fills the window there instead
+    // and the window goes fullscreen, as in Theater mode; Escape still leaves.
+    if (IS_LINUX_DESKTOP && appWindow) {
+      try {
+        await setNativeFullscreen(true);
+      } catch (error) {
+        console.error("The app window rejected the fullscreen request.", error);
+        setFullscreenError("Fullscreen is unavailable. The app window rejected the fullscreen request.");
+      }
+      return;
     }
 
     // Primary path: call requestFullscreen before awaiting anything else so

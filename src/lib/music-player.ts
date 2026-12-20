@@ -17,6 +17,7 @@ import {
   seekYouTube,
   setYouTubeMuted,
   setYouTubeVolume,
+  youTubeEmbedPlays,
   youTubeReady,
 } from "./youtube-player";
 import { createFade } from "./fade";
@@ -505,7 +506,8 @@ async function load(index: number, autoplay = true) {
   }
   fade.set(1);
   if (item.kind === "track" && item.track.source === "youtube") {
-    if (soundReady(item.track.id) || (awayOnPhone() && soundAvailable())) {
+    // Where the embed can't play (the Linux and macOS apps), yt-dlp brings the song.
+    if (soundReady(item.track.id) || (awayOnPhone() && soundAvailable()) || !youTubeEmbedPlays()) {
       void loadDirectly(item, token, "YouTube couldn't play this song.");
     } else loadFromYouTube(item, token);
     return;

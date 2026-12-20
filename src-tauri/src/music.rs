@@ -295,11 +295,11 @@ pub fn music_youtube_names(videos: Vec<(String, String)>) -> Vec<(String, String
 /// A YouTube song, framed like cover art. On Android yt-dlp has already found
 /// its address; on a computer it is asked here.
 #[tauri::command]
-pub async fn music_youtube_audio(id: String, url: Option<String>) -> Result<tauri::ipc::Response, String> {
+pub async fn music_youtube_audio(id: String, url: Option<String>, opus: Option<bool>) -> Result<tauri::ipc::Response, String> {
     let video = id.strip_prefix("youtube:").filter(|id| youtube::valid_video_id(id)).ok_or_else(|| "Invalid track id".to_owned())?;
     let url = match url {
         Some(url) => url,
-        None => ytdlp::address(video).await?,
+        None => ytdlp::address(video, opus.unwrap_or(false)).await?,
     };
     let (mime, bytes) = ytdlp::audio(&url).await?;
     Ok(tauri::ipc::Response::new(frame_image_bytes(&mime, bytes)))

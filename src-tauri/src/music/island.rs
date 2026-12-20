@@ -121,9 +121,12 @@ fn window(app: &AppHandle) -> Result<WebviewWindow, String> {
         // Created visible: WebView2 doesn't start pages in windows created
         // hidden reliably (Tauri issue #15652). It is hidden right after.
         .visible(true);
-    #[cfg(target_os = "windows")]
+    // Linux: the window is the pill's size (TRANSPARENT is Windows only), but
+    // its corners must be see-through, or the round pill sits on a black
+    // rectangle. macOS needs a private API for this and stays black.
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     let builder = builder.transparent(true);
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     let builder = builder.background_color(tauri::window::Color(0, 0, 0, 255));
     let window = builder.build().map_err(|error| error.to_string())?;
     if TRANSPARENT {

@@ -4,6 +4,8 @@ mod disk_cache;
 mod episodes;
 // The profile's copy in its person's own Google Drive.
 mod google;
+#[cfg(target_os = "linux")]
+mod linux_desktop;
 mod navigation_guard;
 mod youtube_frame;
 pub mod installer;
@@ -21,7 +23,15 @@ mod test_scratch;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+    // Before GTK starts: the music island needs X11 to be placed (see linux_desktop).
+    #[cfg(target_os = "linux")]
+    linux_desktop::prefer_xwayland();
+    #[allow(unused_mut)]
+    let mut context: tauri::Context<tauri::Wry> = tauri::generate_context!();
+    // Tauri gives the windows the first PNG of the bundle icons, the 32px one,
+    // which Linux docks and window switchers then stretch or skip.
+    #[cfg(target_os = "linux")]
+    context.set_default_window_icon(Some(tauri::include_image!("./icons/128x128@2x.png")));
     let installer_mode = installer::launch_mode() != "app";
     if installer_mode {
         // The setup window must not make the app's data folder: the first
@@ -105,6 +115,9 @@ pub fn run() {
                     use tauri_plugin_deep_link::DeepLinkExt;
                     if let Err(error) = _app.deep_link().register_all() {
                         eprintln!("Unable to register kurogane:// links: {error}");
+                    }
+                    if let Ok(folder) = _app.path().data_dir() {
+                        linux_desktop::give_entry_an_icon(&folder);
                     }
                 }
                 _app.handle().plugin(tauri_plugin_process::init())?;
