@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { IS_MOBILE } from "./platform";
+import { missingDecoderHint } from "./linux-codecs";
 import Hls from "hls.js";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import hlsWorkerUrl from "hls.js/dist/hls.worker.js?url";
@@ -684,9 +685,9 @@ export function usePlayerMediaLifecycle({
       sourceFailureKindsRef.current,
       sourceRefreshAttemptedRef.current,
     );
-    setPlaybackMessage(sourceRefreshNeededRef.current
+    setPlaybackMessage(missingDecoderHint() ?? (sourceRefreshNeededRef.current
       ? "All video sources failed. Tap Play to refresh the source list."
-      : "Unable to play this video. Select another quality or tap Play to retry.");
+      : "Unable to play this video. Select another quality or tap Play to retry."));
   }, [reconnectProxiedFile]);
   failSourceRef.current = failSource;
 

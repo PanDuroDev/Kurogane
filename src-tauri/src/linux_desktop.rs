@@ -30,6 +30,21 @@ fn wants_xwayland(get: impl Fn(&str) -> Option<String>) -> bool {
     wayland && set("DISPLAY") && !set("GDK_BACKEND") && !set(WAYLAND_OPT_IN)
 }
 
+/// WebKitGTK's DMA-BUF renderer opens a blank white window, or a very slow
+/// one, on NVIDIA's own driver. Turning it off there costs little. Call
+/// first thing, before GTK starts; a value already set is left alone.
+pub fn avoid_blank_window_on_nvidia() {
+    let nvidia = Path::new("/proc/driver/nvidia/version").exists() || Path::new("/sys/module/nvidia").exists();
+    if wants_dmabuf_off(nvidia, |key| std::env::var(key).ok()) {
+        // SAFETY: called at the very start of run(), before any thread exists.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
+}
+
+fn wants_dmabuf_off(nvidia: bool, get: impl Fn(&str) -> Option<String>) -> bool {
+    nvidia && get("WEBKIT_DISABLE_DMABUF_RENDERER").is_none()
+}
+
 const ICON: &[u8] = include_bytes!("../icons/128x128@2x.png");
 
 /// Call after the links are registered, so the entry exists.
@@ -98,7 +113,14 @@ fn with_icon(text: &str, bin: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{wants_xwayland, with_icon};
+    use super::{wants_dmabuf_off, wants_xwayland, with_icon};
+
+    #[test]
+    fn turns_dmabuf_off_only_on_nvidia_and_only_if_unset() {
+        assert!(wants_dmabuf_off(true, |_| None));
+        assert!(!wants_dmabuf_off(false, |_| None));
+        assert!(!wants_dmabuf_off(true, |_| Some("0".to_owned())));
+    }
 
     fn session(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> + '_ {
         move |key| pairs.iter().find(|(k, _)| *k == key).map(|(_, v)| v.to_string())

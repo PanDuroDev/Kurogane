@@ -25,7 +25,10 @@ mod test_scratch;
 pub fn run() {
     // Before GTK starts: the music island needs X11 to be placed (see linux_desktop).
     #[cfg(target_os = "linux")]
-    linux_desktop::prefer_xwayland();
+    {
+        linux_desktop::prefer_xwayland();
+        linux_desktop::avoid_blank_window_on_nvidia();
+    }
     #[allow(unused_mut)]
     let mut context: tauri::Context<tauri::Wry> = tauri::generate_context!();
     // Tauri gives the windows the first PNG of the bundle icons, the 32px one,
