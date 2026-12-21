@@ -490,7 +490,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
         <div className="account-gate-mark"><span className="account-gate-icon"><Icon name="person-add" size={30} /></span></div>
         <h1 id="account-title">Create an account</h1>
         <p className="account-gate-intro">Profiles stay on this device.</p>
-        <form onSubmit={(event) => void submitSignUp(event)}>
+        <form noValidate onSubmit={(event) => void submitSignUp(event)}>
           <div className="settings-card">
             <AccountField label="Display name" autoComplete="nickname" maxLength={60} required={!email.trim()} value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
             <AccountField label="Email" type="email" placeholder="Optional" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />

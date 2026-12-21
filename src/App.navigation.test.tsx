@@ -1087,6 +1087,22 @@ it("replaces the profile picker and sign-in route after a profile is opened", as
   }
 });
 
+it("shows a new profile's recovery code before it goes Home", async () => {
+  configureRequests();
+  window.history.replaceState(null, "", "/signup");
+  const user = userEvent.setup();
+  render(<App />);
+  expect(await screen.findByRole("heading", { name: "Create an account" })).toBeTruthy();
+  await user.type(screen.getByLabelText("Display name"), "Coded");
+  await user.type(screen.getByLabelText("Password"), "long-password");
+  await user.type(screen.getByLabelText("Confirm password"), "long-password");
+  await user.click(screen.getByRole("button", { name: "Create account" }));
+  expect(await screen.findByRole("heading", { name: "Save your recovery code" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "I saved it" }));
+  expect(await screen.findByRole("heading", { name: "Latest Episodes" })).toBeTruthy();
+  expect(window.location.pathname).toBe("/");
+});
+
 it("replaces the profile picker with Home after account creation", async () => {
   configureRequests();
   setViewport(390, 844);

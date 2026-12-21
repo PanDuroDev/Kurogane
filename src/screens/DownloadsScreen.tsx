@@ -34,6 +34,8 @@ const SOURCES: readonly MusicSource[] = ["animethemes", "audius"];
 type Job = {
   key: string;
   title: string;
+  /** An episode's anime, and the line that tells its downloads apart. */
+  episode?: { anime: string; which: string };
   art: ReactNode;
   status: DownloadJob["status"] | EpisodeJob["status"];
   received: number;
@@ -57,6 +59,10 @@ const episodeJob = (job: EpisodeJob): Job => ({
   ...job,
   key: job.file,
   title: episodeLabel(job),
+  episode: {
+    anime: job.anime.name,
+    which: [...(job.anime.kind === "movie" ? [] : [`Episode ${job.episode.number}`]), qualityLabel(job.res)].join(" · "),
+  },
   art: <span className="downloads-job-art"><Img src={job.anime.image || undefined} /></span>,
   onRetry: () => void downloadEpisode(job.anime, job.episode, job.res),
   onCancel: () => cancelEpisode(job.file),
@@ -73,8 +79,13 @@ function jobDetail(job: Job): string {
 
 function Jobs({ jobs }: { jobs: Job[] }) {
   if (!jobs.length) return null;
+  const failed = jobs.filter((job) => job.status === "failed").length;
+  const active = jobs.length - failed;
   return (
-    <Section title="Downloading" note={countOf(jobs.length, "item")}>
+    <Section
+      title={active ? "Downloading" : "Failed downloads"}
+      note={active && failed ? `${countOf(active, "item")} · ${failed} failed` : countOf(jobs.length, "item")}
+    >
       <ul className="library-list downloads-jobs">
         {jobs.map((job) => {
           // An episode's size is the site's estimate, so it can pass 100.
@@ -83,7 +94,8 @@ function Jobs({ jobs }: { jobs: Job[] }) {
             <li key={job.key} className="library-row downloads-job">
               {job.art}
               <div className="library-row-copy">
-                <span className="library-row-title" dir="auto">{job.title}</span>
+                <span className="library-row-title" dir="auto">{job.episode?.anime ?? job.title}</span>
+                {job.episode && <span className="library-row-detail">{job.episode.which}</span>}
                 <span className={`library-row-detail${job.status === "failed" ? " is-error" : ""}`} role={job.status === "failed" ? "alert" : undefined} title={jobDetail(job)}>
                   {jobDetail(job)}
                 </span>

@@ -26,6 +26,18 @@
 /* Keep the open quality menu above nearby page content while it escapes the player. */
 .player.has-open-menu { z-index: 20; }
 
+/* While the controls show, subtitles move up out of their way. One the file
+   puts at the top stays there (Player.tsx sets the attribute). */
+.player:not(.hide, [data-top-cue]) video::-webkit-media-text-track-container { transform: translateY(-64px) !important; }
+
+/* A phone on its side: the whole video and its controls fit under the top bar. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .watch-page .player:not(.theater, .is-native-fullscreen, :fullscreen) {
+    width: min(100%, calc((100dvh - 68px) * 16 / 9));
+    margin-inline: auto;
+  }
+}
+
 /* Keep the video edge-to-edge in both inline playback and browser fullscreen. */
 .player:fullscreen,
 .player:-webkit-full-screen {
@@ -167,6 +179,9 @@ html[data-anime3rb-cinema="true"] .watch-details {
      element is not clipped by .app's overflow. */
   clip-path: inset(72px round var(--window-overlay-radius, 0px));
 }
+
+/* On a light page the same glow only looks like grey dirt under the text. */
+:root[data-theme="light"] .ambient-glow { opacity: .12; }
 
 /* Phones: the canvas is already blurred (Player.tsx), so the browser only
    scales a 32x18 image. No full-screen filter or clip to redo per frame. */
@@ -1016,6 +1031,9 @@ html[data-anime3rb-cinema="true"] .watch-details {
 .player .transcript-cue {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr);
+  /* A long line makes its row taller; the list scrolls instead of squeezing it. */
+  flex: 0 0 auto;
+  height: auto;
   align-items: start;
   white-space: normal;
   line-height: 1.45;

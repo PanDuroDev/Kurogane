@@ -27,6 +27,7 @@ import {
 import { playQueue, playShuffled } from "../lib/music-player";
 import { listenSections } from "../lib/music-sections";
 import { cleanSearchText } from "../lib/search-text";
+import { IS_MOBILE } from "../lib/platform";
 import { countOf, errorText } from "../lib/text";
 import type { PlayableItem } from "../lib/music-api";
 import { SelectionTools, useSelection } from "../ui/Selection";
@@ -337,7 +338,7 @@ function LocalFiles() {
       ) : tracks ? (
         <button type="button" className="music-dropzone" disabled={busy} onClick={() => input.current?.click()}>
           <Icon name="folder-music" size={28} />
-          <strong>{busy ? "Adding your songs…" : "Drop songs here or choose files"}</strong>
+          <strong>{busy ? "Adding your songs…" : IS_MOBILE ? "Choose songs from this device" : "Drop songs here or choose files"}</strong>
           <span>MP3, M4A, FLAC, WAV and OGG. Titles, artists and covers are read from the files.</span>
         </button>
       ) : null}

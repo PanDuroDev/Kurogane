@@ -119,10 +119,10 @@ html body .empty-state .primary {
   margin-top: 8px;
   border: 0;
   border-radius: var(--radius-pill);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
-html body .empty-state .primary:hover:not(:disabled) { background: var(--accent-hover, var(--accent)); color: #fff; }
+html body .empty-state .primary:hover:not(:disabled) { background: var(--accent-fill-hover); color: #fff; }
 /* Two choices look the same: one size, one colour. */
 html body .empty-state .empty-state-actions {
   display: flex;

@@ -656,13 +656,13 @@
   padding: var(--space-3) var(--space-5);
   border: 0;
   border-radius: var(--radius-control);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--accent-contrast);
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-semibold);
 }
 
-.primary:hover { background: var(--accent-hover); }
+.primary:hover { background: var(--accent-fill-hover); }
 .primary:disabled { opacity: 0.5; }
 
 .primary,

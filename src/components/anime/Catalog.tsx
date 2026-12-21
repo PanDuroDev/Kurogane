@@ -177,6 +177,7 @@ function CardContextMenu({
   isWatching = false,
   x,
   y,
+  onRemove,
   onClose,
 }: {
   item: Card;
@@ -185,6 +186,8 @@ function CardContextMenu({
   isWatching?: boolean;
   x: number;
   y: number;
+  /** Takes the card off Continue watching. */
+  onRemove?: () => void;
   onClose: () => void;
 }) {
   const library = usePersonalLibrary();
@@ -220,6 +223,7 @@ function CardContextMenu({
           onSelect: () => (watchlisted ? library.remove("watchlist", anime) : library.add("watchlist", anime)),
         },
         ...(opensVideo ? downloadItems : []),
+        ...(onRemove ? [{ label: "Remove from Continue watching", icon: "delete" as const, onSelect: onRemove }] : []),
       ]}
     />
   );
@@ -330,7 +334,7 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
         <FavoriteButton anime={savedAnime} className={shelf ? "rail-favorite" : "card-favorite"} />
       )}
       {menuAnime && menu && (
-        <CardContextMenu item={item} anime={menuAnime} isWatching={Boolean(watched)} x={menu.x} y={menu.y} onClose={closeMenu} />
+        <CardContextMenu item={item} anime={menuAnime} isWatching={Boolean(watched)} x={menu.x} y={menu.y} onRemove={onRemove} onClose={closeMenu} />
       )}
       {onRemove && (
         <button

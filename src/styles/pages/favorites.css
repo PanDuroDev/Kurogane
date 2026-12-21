@@ -297,13 +297,13 @@
 
 .anime-page .anime-actions > .primary {
   border-color: var(--accent);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--accent-contrast);
 }
 
 .anime-page .anime-actions > .primary:hover:not(:disabled) {
   border-color: var(--accent-hover);
-  background: var(--accent-hover);
+  background: var(--accent-fill-hover);
   color: var(--accent-contrast);
 }
 

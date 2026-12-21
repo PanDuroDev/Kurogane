@@ -185,6 +185,8 @@
   letter-spacing: .2em;
 }
 
+/* The name over a picture is white, so an empty poster is dark in light mode too. */
+:root[data-theme="light"] .poster .image-placeholder { --soft: #8e8e93; --skeleton-highlight: #a4a4a9; }
 .image-placeholder {
   display: block;
   overflow: hidden;
@@ -294,7 +296,7 @@
 .catalog-watchlist:hover,
 .rail-watchlist:hover {
   border-color: var(--accent);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: var(--accent-contrast);
 }
 @media (hover: none), (pointer: coarse) {

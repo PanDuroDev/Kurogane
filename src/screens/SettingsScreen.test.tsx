@@ -234,6 +234,7 @@ it("switches providers on and off for search, keeping at least one", async () =>
   expect(getExcludedSearchProviders()).toEqual(["provider-b"]);
   // The last provider in search cannot be switched off.
   expect(anime3rb.hasAttribute("disabled")).toBe(true);
+  expect(screen.getByText(/Search needs at least one provider/)).toBeTruthy();
 
   await user.click(providerB);
   expect(getExcludedSearchProviders()).toEqual([]);

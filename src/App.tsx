@@ -76,6 +76,7 @@ import {
   sweepOrphanAssets,
   sweepOrphanProfileKeys,
 } from "./lib/accounts";
+import { hasRecoveryStep } from "./components/account/recovery-step";
 import { startGoogleSync } from "./lib/google-sync";
 import { useBottomBarsHidden } from "./lib/bottom-bars";
 
@@ -663,7 +664,10 @@ export default function App() {
       stopMusic();
       setQuery("");
       const nextEntryId = nextEntryIdRef.current++;
-      const reset = createNavigationHistory<View>({ kind: "home" });
+      // A new profile's recovery code is shown on this page before it leaves.
+      const staying = hasRecoveryStep();
+      const { entries, index } = navigationRef.current;
+      const reset = createNavigationHistory<View>(staying ? entries[index] : { kind: "home" });
       navigationRef.current = reset;
       entryIdsRef.current = [nextEntryId];
       leftScrollRef.current.clear();
@@ -672,7 +676,7 @@ export default function App() {
       window.history.replaceState(
         stateWithNavigationId(window.history.state, nextEntryId),
         "",
-        "/",
+        staying ? window.location.href : "/",
       );
       setNavigation(reset);
     }
@@ -1429,7 +1433,7 @@ export default function App() {
         )}
         {view.kind === "not-found" && (
           <EmptyState error level={1} icon="search" title="Page not found" actions={<Button variant="primary" onClick={() => go({ kind: "home" })}>Go home</Button>}>
-            This URL is invalid or is not supported by Kurogane.
+            This page doesn't exist, or this version of Kurogane can't open it.
           </EmptyState>
         )}
         {view.kind === "home" && (

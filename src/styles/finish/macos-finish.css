@@ -319,7 +319,7 @@ html body :is(.rail-item, .catalog-card):not(#__overlay) :is(.rail-watchlist, .c
   transform: scale(.94);
 }
 html body :is(.rail-item, .catalog-card):not(#__overlay) :is(.rail-watchlist, .catalog-watchlist)[aria-pressed="true"] {
-  background: var(--accent);
+  background: var(--accent-fill);
   box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
   color: #fff;
 }
@@ -490,7 +490,7 @@ html body :is(.browse-page, .settings-page, .anime-page) .browse-select-indicato
   width: 22px;
   height: 22px;
   border-radius: var(--radius-badge);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 html body :is(.browse-page, .settings-page, .anime-page) .browse-select-trigger[aria-expanded="true"] > svg,
@@ -532,7 +532,7 @@ html body :is(.browse-page, .settings-page, .anime-page) .browse-select-option[a
 html body :is(.browse-page, .settings-page, .anime-page) .browse-select-option:hover,
 html body :is(.browse-page, .settings-page, .anime-page) .browse-select-option:focus-visible {
   outline: none;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 html body :is(.browse-page, .settings-page, .anime-page) .browse-select-check {
@@ -920,6 +920,9 @@ html body .search-provider-menu {
 html body .account-menu-popover {
   top: calc(100% + 6px);
   width: min(248px, calc(100vw - 24px));
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 76px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   animation: macos-menu-in var(--motion-menu) var(--spring);
 }
 html body .account-menu-popover .account-menu-current {
@@ -968,7 +971,7 @@ html body .account-menu-popover button[role="menuitem"]:hover,
 html body .account-menu-popover button[role="menuitem"]:focus-visible {
   outline: none;
   border: 0;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 html body .account-menu-popover button[role="menuitem"]:is(:hover, :focus-visible) svg { color: #fff; }
@@ -1026,7 +1029,7 @@ html body .card-context-menu > button {
 html body .card-context-menu > button svg { flex: 0 0 auto; color: var(--muted); }
 html body .card-context-menu > button:is(:hover, :focus-visible, :active) {
   outline: none;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 html body .card-context-menu > button:is(:hover, :focus-visible, :active) svg { color: #fff; }
@@ -1035,6 +1038,12 @@ html body .card-context-menu > button:is(:hover, :focus-visible, :active) svg { 
   html body .card-context-menu { min-width: 230px; border-radius: var(--radius-surface); }
   html body .card-context-menu > button { min-height: 44px; padding: 8px 12px; font-size: var(--font-size-callout); border-radius: 9px; }
   html body .account-menu-popover button[role="menuitem"] { min-height: 44px; font-size: var(--font-size-callout); }
+}
+/* A phone on its side fits the whole menu, Sign in included. */
+@media (max-height: 480px) {
+  html body .account-menu-popover button[role="menuitem"] { min-height: 38px; }
+  html body .account-menu-popover .account-menu-current { padding-block: 2px 4px; }
+  html body .account-menu-popover .account-menu-separator { margin-block: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html body .card-context-menu,
@@ -1421,7 +1430,7 @@ html body .search-suggestions {
 }
 .search-suggestion.is-highlighted,
 .search-suggestion:active {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 .search-suggestion-icon {
@@ -1550,7 +1559,7 @@ html body .searchbox button.search-provider-option {
 }
 html body .searchbox button.search-provider-option:hover,
 html body .searchbox button.search-provider-option:focus-visible {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
   outline: none;
 }
@@ -1584,7 +1593,7 @@ html body .card-sources button.card-source.is-primary {
 }
 html body .card-sources button.card-source:is(:hover, :focus-visible) {
   border-color: var(--accent);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
   outline: none;
 }

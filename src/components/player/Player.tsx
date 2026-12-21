@@ -506,6 +506,19 @@ export default function Player({
     return () => nativeTrack.removeEventListener("cuechange", updateTranscript);
   }, [nativeTextTracks, selectedSubtitleChoice, selectHlsSubtitleTrack, trackListVersion]);
 
+  // Subtitles rise above the controls; one written for the top must not leave the picture.
+  useEffect(() => {
+    const tracks = Array.from(video.current?.textTracks ?? []);
+    const mark = () => wrap.current?.toggleAttribute("data-top-cue", tracks.some((track) =>
+      track.mode === "showing" && Array.from(track.activeCues ?? []).some((cue) => {
+        const { line, snapToLines } = cue as VTTCue;
+        return typeof line === "number" && line >= 0 && (snapToLines || line < 50);
+      })));
+    tracks.forEach((track) => track.addEventListener("cuechange", mark));
+    mark();
+    return () => tracks.forEach((track) => track.removeEventListener("cuechange", mark));
+  }, [trackListVersion]);
+
   useEffect(() => {
     if (!selectedAudioChoice) return;
     if (selectedAudioChoice.source === "hls") {

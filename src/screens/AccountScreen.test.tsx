@@ -105,6 +105,12 @@ it("creates a profile with only a name, and takes the guest's data along", async
   expect(localStorage.getItem("a3:account:guest:music-liked")).toBeNull();
 });
 
+it("asks for a name in the page itself", async () => {
+  render(<AccountScreen page="signup" onNavigate={vi.fn()} />);
+  await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Enter a display name.");
+});
+
 it("shows the recovery code of a profile made with a password once, then goes home", async () => {
   const onNavigate = vi.fn();
   render(<AccountScreen page="signup" onNavigate={onNavigate} />);

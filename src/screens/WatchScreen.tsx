@@ -138,7 +138,7 @@ export default function WatchScreen({
   if (mediaId) {
     const movie = data.kind === "movie" && data.id === mediaId ? data.playbackItem : null;
     if (!movie) {
-      return <div className="watch-page">{backBar}<p className="notice" role="status">Movie playback is unavailable.</p></div>;
+      return <div className="watch-page">{backBar}<ErrorState message="This movie has no video to play right now." onRetry={retry} /></div>;
     }
     const playbackEpisode: Episode = {
       id: movie.id,

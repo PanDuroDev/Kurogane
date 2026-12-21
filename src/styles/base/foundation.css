@@ -39,6 +39,9 @@
   --font-weight-bold: 700;
   --accent: #0a84ff;
   --accent-hover: #409cff;
+  /* Behind white text: a little darker than the accent, so the text reads. */
+  --accent-fill: #0071e3;
+  --accent-fill-hover: #0062cc;
   --accent-tint: rgba(10, 132, 255, .16);
   --accent-tint-strong: rgba(10, 132, 255, .28);
   --accent-soft-text: #bdbdc1;
@@ -326,6 +329,8 @@ input { font: inherit; }
 .player,
 :root[data-theme="light"] .player {
   --accent: #0a84ff;
+  --accent-fill: var(--accent);
+  --accent-fill-hover: var(--accent);
   --accent-contrast: #ffffff;
   --accent-tint: rgba(10, 132, 255, .16);
   --accent-tint-strong: rgba(10, 132, 255, .28);
