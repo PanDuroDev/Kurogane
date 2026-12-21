@@ -61,15 +61,35 @@ describe("bottom bar CSS", () => {
     expect(css).toMatch(/transition: translate var\(--motion-menu\) var\(--ease-sheet\)/);
   });
 
-  it("grows a glass edge from the phone viewport while the tab bar is hidden", () => {
-    expect(css).toMatch(/\.app\[data-shell="phone"\]::after/);
-    expect(css).toMatch(/data-bars="hidden"[^}]*::after/);
-    expect(css).toMatch(/backdrop-filter: saturate\(180%\) blur\(24px\)/);
+  const ruleBody = (selector: RegExp) => css.match(selector)?.[1] ?? "";
+  const edgeRule = ruleBody(/\.app\[data-shell="phone"\]::after\s*\{([^}]*)\}/);
+  const hiddenEdgeRule = ruleBody(
+    /\.app\[data-shell="phone"\]\[data-phone-nav="true"\]\[data-bars="hidden"\]:not\(:has\(\.bottom-nav:focus-within\)\)::after\s*\{([^}]*)\}/,
+  );
+  const hiddenItemsRule = ruleBody(
+    /\.app\[data-shell="phone"\]\[data-phone-nav="true"\]\[data-bars="hidden"\]:not\(:has\(\.bottom-nav:focus-within\)\) \.bottom-nav-item\s*\{([^}]*)\}/,
+  );
+
+  it("shows a glass edge only while the phone tab bar is tucked away", () => {
+    expect(edgeRule).toContain("height: calc(28px + env(safe-area-inset-bottom, 0px));");
+    expect(edgeRule).toContain("backdrop-filter: saturate(180%) blur(24px);");
+    expect(hiddenEdgeRule).toContain("opacity: 1;");
+    expect(hiddenEdgeRule).toContain("transform: scaleY(1);");
+    expect(hiddenEdgeRule).toContain("pointer-events: none;");
   });
 
-  it("fades tab contents without distorting them and respects reduced motion", () => {
-    expect(css).toMatch(/opacity: 0;\s*filter: blur\(3px\);\s*translate: 0 7px;/);
-    expect(css).toMatch(/prefers-reduced-motion: reduce/);
-    expect(css).toMatch(/translate: none !important/);
+  it("fades the tab contents without distorting them", () => {
+    expect(hiddenItemsRule).toContain("opacity: 0;");
+    expect(hiddenItemsRule).toContain("filter: blur(3px);");
+    expect(hiddenItemsRule).toContain("translate: 0 7px;");
+    expect(hiddenItemsRule).toContain("pointer-events: none;");
+  });
+
+  it("disables the lip, bar and item transitions when reduced motion is preferred", () => {
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.app\[data-shell="phone"\] \.bottom-nav\s*\{\s*transition: none !important;/,
+    );
+    expect(css).toMatch(/\.app\[data-shell="phone"\] \.bottom-nav-item\s*\{[^}]*translate: none !important;/);
+    expect(css).toMatch(/\.app\[data-shell="phone"\]::after\s*,/);
   });
 });
