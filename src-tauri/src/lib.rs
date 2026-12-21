@@ -147,6 +147,7 @@ pub fn run() {
             music::island::music_island_set,
             music::island::music_island_state,
             music::island::music_island_command,
+            music::island::music_island_shape,
             music::music_search,
             music::music_youtube_request,
             music::music_youtube_names,

@@ -17,6 +17,8 @@ mod animethemes;
 mod audius;
 pub mod download;
 pub mod island;
+#[cfg(target_os = "windows")]
+mod island_glass;
 mod lyrics;
 pub(crate) mod playlist;
 mod radio;

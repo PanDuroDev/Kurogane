@@ -28,10 +28,11 @@ body.island-body {
 /* The pill. Its two sizes match COMPACT and EXPANDED in music/island.rs. */
 .island-stage {
   /* The card menus' dark grey (--panel in foundation.css, which this window
-     doesn't load). Less see-through than there: the blur reaches only this
-     page, so the desktop shows behind the words as it is. */
+     doesn't load). Solid until Windows blurs the desktop behind it: a
+     backdrop-filter reaches only this page, and words over a sharp desktop
+     are hard to read. */
   --panel: #3a3a3c;
-  --goo-fill: color-mix(in srgb, var(--panel) 84%, transparent);
+  --goo-fill: var(--panel);
   --goo-line: rgba(255, 255, 255, .18);
   --compact-w: 230px;
   --compact-h: 32px;
@@ -51,6 +52,9 @@ body.island-body {
   box-sizing: border-box;
   padding-top: var(--gap);
 }
+/* As see-through as the card menus, over the same blur (island_glass.rs). */
+.island-stage.is-blurred { --goo-fill: color-mix(in srgb, var(--panel) 58%, transparent); }
+.island-stage .goo-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .island-stage.is-fill { padding-top: 0; }
 
 /* How far the pill has risen. Registered, so it can be animated.
