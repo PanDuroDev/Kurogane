@@ -472,9 +472,12 @@
   transition: translate var(--motion-menu) var(--ease-sheet);
 }
 
-/* The bar itself goes all the way out, shadow and safe area included. */
+/* The bar itself sinks all the way out, shadow and safe area included, slowly
+   enough to see it melt into the screen's edge (ui/Goo.tsx) on the way. */
 .app[data-shell="phone"][data-phone-nav="true"][data-bars="hidden"]:not(:has(.bottom-nav:focus-within)) .bottom-nav {
   translate: 0 calc(100% + 10px + env(safe-area-inset-bottom) + 28px);
+  transition-duration: .7s;
+  transition-timing-function: cubic-bezier(.45, 0, .3, 1);
 }
 
 /* Keep floating menus and update notices clear of the lifted navigation. */

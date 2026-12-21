@@ -131,11 +131,13 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
 
 /* iOS tab bar: selection is shown with the tint color, not a filled pill. */
 .app[data-shell="phone"] .bottom-nav {
-  border-color: var(--line);
+  isolation: isolate;
+  /* Fuller than the menus' glass: small labels sit right over the posters. */
+  --goo-fill: color-mix(in srgb, var(--panel) 72%, transparent);
+  /* Its glass (ui/Goo.tsx) has the border. */
+  padding: 7px;
+  border: 0;
   border-radius: 22px;
-  background: color-mix(in srgb, var(--surface) 72%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
 }
 
 .app[data-shell="phone"] .bottom-nav-item.is-active {
@@ -179,37 +181,7 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
 }
 
 
-/* ---------- Phone tab bar: glass edge morph ---------- */
-
-/* When the tab bar tucks below the viewport, a shallow glass lip grows from
-   the bottom edge. It belongs to the shell, not to individual tab buttons:
-   the bar can leave as one surface without bending or stretching its icons. */
-.app[data-shell="phone"]::after {
-  position: fixed;
-  inset-inline: 0;
-  inset-block-end: 0;
-  z-index: 39;
-  height: calc(28px + env(safe-area-inset-bottom, 0px));
-  border-block-start: 1px solid color-mix(in srgb, var(--line-strong) 65%, transparent);
-  border-start-start-radius: 20px;
-  border-start-end-radius: 20px;
-  background: color-mix(in srgb, var(--surface) 66%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
-  content: "";
-  opacity: 0;
-  pointer-events: none;
-  transform: scaleY(.16);
-  transform-origin: bottom;
-  transition:
-    opacity .22s ease,
-    transform .38s cubic-bezier(.2, .8, .2, 1);
-}
-
-.app[data-shell="phone"][data-phone-nav="true"][data-bars="hidden"]:not(:has(.bottom-nav:focus-within))::after {
-  opacity: 1;
-  transform: scaleY(1);
-}
+/* ---------- Phone tab bar tucking away ---------- */
 
 /* Keep the controls crisp while they leave; only fade and drift them slightly.
    The selected tint is retained underneath the fade for a coherent return. */
@@ -226,14 +198,7 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
   pointer-events: none;
 }
 
-/* The lip and tab contents settle together without leaving a glass remnant
-   on screens where the navigation is not present. */
-.app[data-shell="phone"][data-phone-nav="false"]::after {
-  display: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .app[data-shell="phone"]::after,
   .app[data-shell="phone"] .bottom-nav,
   .app[data-shell="phone"] .bottom-nav-item {
     transition: none !important;
