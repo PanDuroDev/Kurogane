@@ -985,6 +985,8 @@ html:has(.now-playing) #main-content { scrollbar-width: none; }
   .music-row .music-row-album,
   .music-row .music-row-time { display: none; }
   .music-hero-title h1 { font-size: 28px; }
+  /* The same place as every other page's title. */
+  .app[data-shell="phone"] .music-hero { min-height: 44px; padding-block: 0; margin-top: 8px; }
 }
 
 /* Arabic and English titles share the page's alignment, as in Music. */

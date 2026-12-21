@@ -42,7 +42,7 @@ export default function FavoriteButton({
         {labelled ? (
           <>
             <Icon name="heart" size={16} />
-            {isFavorite ? "Remove from Favorites" : "Add to Favorites"}
+            <span><span className="action-verb">{isFavorite ? "Remove from " : "Add to "}</span>Favorites</span>
           </>
         ) : (
           <Icon name="heart" size={20} />

@@ -79,6 +79,21 @@ html body .search-page > .section-head .count {
   line-height: 1.4;
 }
 
+/* On phones the title sits at one height on every page, Music included. */
+html body .app[data-shell="phone"] :is(.catalog-page-heading, .library-section-head, .settings-intro, .search-page > .section-head) {
+  min-height: 44px;
+  margin: 8px 0 12px;
+}
+html body .app[data-shell="phone"] .library-heading-copy { align-content: center; min-height: 44px; }
+
+/* On a phone on its side the title gives its space to the page. */
+@media (max-height: 480px) {
+  html body .app:not([data-shell="phone"]) :is(.catalog-page-heading, .library-section-head, .settings-intro, .search-page > .section-head) {
+    min-height: 40px;
+    margin: 4px 0 8px;
+  }
+}
+
 /* Pages line up with Home's left edge instead of floating in the middle. */
 html body .settings-page,
 html body .schedule-page {

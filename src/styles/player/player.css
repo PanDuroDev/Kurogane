@@ -266,6 +266,8 @@ html[data-anime3rb-cinema="true"] .watch-details {
 
 .player-message {
   z-index: 2;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
   align-items: end;
   padding-bottom: 76px;
 }

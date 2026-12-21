@@ -51,3 +51,9 @@ html body .app .episode-page-arrow.episode-page-arrow:disabled { opacity: .3; }
 }
 
 html body .music-pill.is-icon { --icon-button: 32px; align-self: center; width: var(--icon-button); height: var(--icon-button); min-height: var(--icon-button); }
+@media (hover: none), (pointer: coarse) {
+  html body .music-pill { position: relative; min-height: 36px; }
+  html body .music-pill.is-icon { --icon-button: 36px; }
+  html body .music-pill::after,
+  html body .rail-item .rail-remove::after { content: ""; position: absolute; inset: -4px; }
+}

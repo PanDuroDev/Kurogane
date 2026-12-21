@@ -51,6 +51,12 @@ it("prefills the sign-in step for a picked profile", async () => {
   expect(screen.queryByLabelText("Email")).toBeNull();
 });
 
+it("shows the guest's name in its field", () => {
+  render(<AccountScreen page="account" onNavigate={vi.fn()} />);
+  expect(screen.getByLabelText<HTMLInputElement>("Display name").value).toBe("Guest");
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
 it("opens an empty sign-up form while another profile is signed in", async () => {
   await createAccount({
     displayName: "Already Here",

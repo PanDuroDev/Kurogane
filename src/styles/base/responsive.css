@@ -176,12 +176,12 @@
 
 
 
-/* Short phone players: show playback messages above the centered Play button
-   instead of letting the two overlap. */
+/* Short phone players: show playback messages in the clear strip between the
+   centered Play button and the time, away from the lock and settings icons. */
 @media (max-width: 600px) {
   .player .player-message {
-    align-items: start;
-    padding: 26px 16px 0;
+    align-items: end;
+    padding: 0 16px 62px;
     font-size: var(--font-size-xs);
     line-height: 1.3;
   }

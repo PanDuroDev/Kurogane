@@ -116,7 +116,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
   useEffect(() => {
     // Every page starts clean: a new account must not open with the signed-in
     // profile's name and email, nor keep a password typed on another page.
-    setDisplayName(page === "account" && current?.kind === "account" ? current.displayName : "");
+    setDisplayName((page === "account" && current?.displayName) || "");
     setEmail((page === "account" ? current : selectedProfile)?.email ?? "");
     setPassword("");
     setConfirmPassword("");
