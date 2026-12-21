@@ -80,7 +80,7 @@ describe("bottom bar CSS", () => {
 
   it("fades the tab contents without distorting them", () => {
     expect(hiddenItemsRule).toContain("opacity: 0;");
-    expect(hiddenItemsRule).toContain("filter: blur(3px);");
+    expect(hiddenItemsRule).not.toContain("filter:");
     expect(hiddenItemsRule).toContain("translate: 0 7px;");
     expect(hiddenItemsRule).toContain("pointer-events: none;");
   });
