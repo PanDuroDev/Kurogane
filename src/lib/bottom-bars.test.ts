@@ -68,7 +68,7 @@ describe("bottom bar CSS", () => {
   });
 
   it("fades tab contents without distorting them and respects reduced motion", () => {
-    expect(css).toMatch(/\.bottom-nav-item\s*\{[^}]*opacity: 0;[^}]*filter: blur\(3px\)/s);
+    expect(css).toMatch(/opacity: 0;\s*filter: blur\(3px\);\s*translate: 0 7px;/);
     expect(css).toMatch(/prefers-reduced-motion: reduce/);
     expect(css).toMatch(/translate: none !important/);
   });
