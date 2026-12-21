@@ -35,10 +35,44 @@ describe("nextBars", () => {
     const hidden = scrollThrough([100, 300, ROOM]);
     expect(scrollThrough([ROOM + 60, ROOM + 20, ROOM], ROOM, hidden).hidden).toBe(true);
   });
+
+  it("preserves the scroll-state invariants across generated traces", () => {
+    // Deterministic property-style coverage: every transition must keep a
+    // finite, clamped scroll position and must not hide bars when there is
+    // too little page content to make hiding useful.
+    const rooms = [0, 1, BARS_MIN_ROOM - 1, BARS_MIN_ROOM, 320, ROOM];
+    const positions = [-120, 0, 1, 32, 63, 64, 65, 120, 280, 640, ROOM - 1, ROOM, ROOM + 120];
+
+    for (const room of rooms) {
+      let state = BARS_SHOWN;
+      for (const requestedTop of positions) {
+        state = nextBars(state, requestedTop, room);
+
+        expect(Number.isFinite(state.top)).toBe(true);
+        expect(Number.isFinite(state.travel)).toBe(true);
+        expect(state.top).toBeGreaterThanOrEqual(0);
+        expect(state.top).toBeLessThanOrEqual(room);
+        if (room < BARS_MIN_ROOM) expect(state.hidden).toBe(false);
+        if (state.top < BARS_REVEAL_TOP) expect(state.hidden).toBe(false);
+      }
+    }
+  });
+
+  it("keeps the result independent of overscroll distance beyond either edge", () => {
+    const atTop = nextBars(BARS_SHOWN, -500, ROOM);
+    expect(atTop.top).toBe(0);
+    expect(atTop.hidden).toBe(false);
+
+    const atEnd = scrollThrough([100, 300, ROOM]);
+    const modestBounce = nextBars(atEnd, ROOM + 20, ROOM);
+    const largeBounce = nextBars(atEnd, ROOM + 500, ROOM);
+    expect(largeBounce).toEqual(modestBounce);
+    expect(largeBounce.hidden).toBe(true);
+  });
 });
 
 describe("bottom bar CSS", () => {
-  const css = ["src/styles/shell/layout.css", "src/styles/pages/music.css", "src/styles/finish/macos-finish.css"]
+  const css = ["src/styles/shell/layout.css", "src/styles/pages/music.css", "src/styles/finish/macos-finish.css", "src/styles/finish/platform-polish.css"]
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");
   const moving = css.match(/:is\(([^)]*)\)\s*\{\s*translate: 0 var\(--bottom-bars-drop\)/);
@@ -59,5 +93,37 @@ describe("bottom bar CSS", () => {
 
   it("slides with translate so entrances and swipes keep their transforms", () => {
     expect(css).toMatch(/transition: translate var\(--motion-menu\) var\(--ease-sheet\)/);
+  });
+
+  const ruleBody = (selector: RegExp) => css.match(selector)?.[1] ?? "";
+  const edgeRule = ruleBody(/\.app\[data-shell="phone"\]::after\s*\{([^}]*)\}/);
+  const hiddenEdgeRule = ruleBody(
+    /\.app\[data-shell="phone"\]\[data-phone-nav="true"\]\[data-bars="hidden"\]:not\(:has\(\.bottom-nav:focus-within\)\)::after\s*\{([^}]*)\}/,
+  );
+  const hiddenItemsRule = ruleBody(
+    /\.app\[data-shell="phone"\]\[data-phone-nav="true"\]\[data-bars="hidden"\]:not\(:has\(\.bottom-nav:focus-within\)\) \.bottom-nav-item\s*\{([^}]*)\}/,
+  );
+
+  it("shows a glass edge only while the phone tab bar is tucked away", () => {
+    expect(edgeRule).toContain("height: calc(28px + env(safe-area-inset-bottom, 0px));");
+    expect(edgeRule).toContain("backdrop-filter: saturate(180%) blur(24px);");
+    expect(hiddenEdgeRule).toContain("opacity: 1;");
+    expect(hiddenEdgeRule).toContain("transform: scaleY(1);");
+    expect(edgeRule).toContain("pointer-events: none;");
+  });
+
+  it("fades the tab contents without distorting them", () => {
+    expect(hiddenItemsRule).toContain("opacity: 0;");
+    expect(hiddenItemsRule).not.toContain("filter:");
+    expect(hiddenItemsRule).toContain("translate: 0 7px;");
+    expect(hiddenItemsRule).toContain("pointer-events: none;");
+  });
+
+  it("disables the lip, bar and item transitions when reduced motion is preferred", () => {
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.app\[data-shell="phone"\]::after,\s*\.app\[data-shell="phone"\] \.bottom-nav,\s*\.app\[data-shell="phone"\] \.bottom-nav-item\s*\{\s*transition: none !important;/,
+    );
+    expect(css).toMatch(/\.app\[data-shell="phone"\] \.bottom-nav-item\s*\{[^}]*translate: none !important;/);
+    expect(css).toMatch(/\.app\[data-shell="phone"\]::after\s*,/);
   });
 });
