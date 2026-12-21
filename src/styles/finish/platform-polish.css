@@ -217,13 +217,11 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
   transition:
     color var(--transition-fast),
     opacity .16s ease,
-    filter .16s ease,
     translate .3s cubic-bezier(.2, .8, .2, 1);
 }
 
 .app[data-shell="phone"][data-phone-nav="true"][data-bars="hidden"]:not(:has(.bottom-nav:focus-within)) .bottom-nav-item {
   opacity: 0;
-  filter: blur(3px);
   translate: 0 7px;
   pointer-events: none;
 }
@@ -241,7 +239,6 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
     transition: none !important;
   }
   .app[data-shell="phone"] .bottom-nav-item {
-    filter: none !important;
     translate: none !important;
   }
 }
