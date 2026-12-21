@@ -181,26 +181,27 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
 
 /* ---------- Phone tab bar: glass edge morph ---------- */
 
-/* When the tab bar tucks below the viewport, a shallow glass lip grows from
-   the bottom edge. It belongs to the shell, not to individual tab buttons:
-   the bar can leave as one surface without bending or stretching its icons. */
+/* When the tab bar tucks below the viewport, a floating glass surface remains
+   in its place. Keeping all four rounded edges visible makes the treatment
+   read as the same complete glass object as the tab bar. */
 .app[data-shell="phone"]::after {
   position: fixed;
-  inset-inline: 0;
-  inset-block-end: 0;
+  inset-inline: 12px;
+  inset-block-end: calc(10px + env(safe-area-inset-bottom, 0px));
   z-index: 39;
-  height: calc(28px + env(safe-area-inset-bottom, 0px));
-  border-block-start: 1px solid color-mix(in srgb, var(--line-strong) 65%, transparent);
-  border-start-start-radius: 20px;
-  border-start-end-radius: 20px;
+  height: var(--bottom-nav-height, 68px);
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 65%, transparent);
+  border-radius: 22px;
   background: color-mix(in srgb, var(--surface) 66%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(24px);
   backdrop-filter: saturate(180%) blur(24px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .18), 0 1px 3px rgba(0, 0, 0, .10);
   content: "";
   opacity: 0;
   pointer-events: none;
-  transform: scaleY(.16);
-  transform-origin: bottom;
+  transform: translateY(12px) scale(.96);
+  transform-origin: center;
   transition:
     opacity .22s ease,
     transform .38s cubic-bezier(.2, .8, .2, 1);
@@ -208,7 +209,7 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
 
 .app[data-shell="phone"][data-phone-nav="true"][data-bars="hidden"]:not(:has(.bottom-nav:focus-within))::after {
   opacity: 1;
-  transform: scaleY(1);
+  transform: translateY(0) scale(1);
 }
 
 /* Keep the controls crisp while they leave; only fade and drift them slightly.
@@ -226,8 +227,8 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
   pointer-events: none;
 }
 
-/* The lip and tab contents settle together without leaving a glass remnant
-   on screens where the navigation is not present. */
+/* The glass surface and tab contents settle together without leaving a
+   remnant on screens where the navigation is not present. */
 .app[data-shell="phone"][data-phone-nav="false"]::after {
   display: none;
 }

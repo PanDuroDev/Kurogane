@@ -105,10 +105,12 @@ describe("bottom bar CSS", () => {
   );
 
   it("shows a glass edge only while the phone tab bar is tucked away", () => {
-    expect(edgeRule).toContain("height: calc(28px + env(safe-area-inset-bottom, 0px));");
+    expect(edgeRule).toContain("height: var(--bottom-nav-height, 68px);");
+    expect(edgeRule).toContain("border: 1px solid color-mix(in srgb, var(--line-strong) 65%, transparent);");
+    expect(edgeRule).toContain("border-radius: 22px;");
     expect(edgeRule).toContain("backdrop-filter: saturate(180%) blur(24px);");
     expect(hiddenEdgeRule).toContain("opacity: 1;");
-    expect(hiddenEdgeRule).toContain("transform: scaleY(1);");
+    expect(hiddenEdgeRule).toContain("transform: translateY(0) scale(1);");
     expect(edgeRule).toContain("pointer-events: none;");
   });
 

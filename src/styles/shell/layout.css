@@ -474,7 +474,10 @@
 
 /* The bar itself goes all the way out, shadow and safe area included. */
 .app[data-shell="phone"][data-phone-nav="true"][data-bars="hidden"]:not(:has(.bottom-nav:focus-within)) .bottom-nav {
-  translate: 0 calc(100% + 10px + env(safe-area-inset-bottom) + 28px);
+  /* Move beyond the viewport as well as the bar's own height. The extra
+     viewport distance keeps the whole surface clear on devices whose fixed
+     positioning area differs from the visual viewport. */
+  translate: 0 calc(100% + 100vh + 10px + env(safe-area-inset-bottom, 0px));
 }
 
 /* Keep floating menus and update notices clear of the lifted navigation. */
