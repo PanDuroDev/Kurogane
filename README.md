@@ -369,12 +369,11 @@ npm run tauri android dev
 
 ## License
 
-Copyright © 2026 PanDuroDev. The source is public, but this is not open source. It is under the
-[PolyForm Noncommercial License 1.0.0](LICENSE.md):
+Copyright © 2026 PanDuroDev. Kurogane is open source under the [MIT License](LICENSE.md):
 
-- You may use, change and share the app for personal and other noncommercial purposes.
-- You may not sell it or use it commercially.
-- Anyone you give a copy to, changed or not, must also get the license and its copyright notice.
+- You may use, change, share and sell it, for any purpose.
+- Copies, changed or not, must keep the license and its copyright notice.
+- It comes without warranty.
 
 This summary does not replace the license. The license covers the app's own code. Third-party libraries,
 artwork, data and videos stay under their owners' terms.
