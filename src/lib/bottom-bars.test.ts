@@ -75,7 +75,7 @@ describe("bottom bar CSS", () => {
     expect(edgeRule).toContain("backdrop-filter: saturate(180%) blur(24px);");
     expect(hiddenEdgeRule).toContain("opacity: 1;");
     expect(hiddenEdgeRule).toContain("transform: scaleY(1);");
-    expect(hiddenEdgeRule).toContain("pointer-events: none;");
+    expect(edgeRule).toContain("pointer-events: none;");
   });
 
   it("fades the tab contents without distorting them", () => {
