@@ -2,6 +2,7 @@
 name = "kurogane-app"
 version = "1.6.3"
 description = "Kurogane desktop and mobile client"
+license = "MIT"
 authors = ["you"]
 edition = "2024"
 
