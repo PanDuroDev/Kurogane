@@ -35,6 +35,40 @@ describe("nextBars", () => {
     const hidden = scrollThrough([100, 300, ROOM]);
     expect(scrollThrough([ROOM + 60, ROOM + 20, ROOM], ROOM, hidden).hidden).toBe(true);
   });
+
+  it("preserves the scroll-state invariants across generated traces", () => {
+    // Deterministic property-style coverage: every transition must keep a
+    // finite, clamped scroll position and must not hide bars when there is
+    // too little page content to make hiding useful.
+    const rooms = [0, 1, BARS_MIN_ROOM - 1, BARS_MIN_ROOM, 320, ROOM];
+    const positions = [-120, 0, 1, 32, 63, 64, 65, 120, 280, 640, ROOM - 1, ROOM, ROOM + 120];
+
+    for (const room of rooms) {
+      let state = BARS_SHOWN;
+      for (const requestedTop of positions) {
+        state = nextBars(state, requestedTop, room);
+
+        expect(Number.isFinite(state.top)).toBe(true);
+        expect(Number.isFinite(state.travel)).toBe(true);
+        expect(state.top).toBeGreaterThanOrEqual(0);
+        expect(state.top).toBeLessThanOrEqual(room);
+        if (room < BARS_MIN_ROOM) expect(state.hidden).toBe(false);
+        if (state.top < BARS_REVEAL_TOP) expect(state.hidden).toBe(false);
+      }
+    }
+  });
+
+  it("keeps the result independent of overscroll distance beyond either edge", () => {
+    const atTop = nextBars(BARS_SHOWN, -500, ROOM);
+    expect(atTop.top).toBe(0);
+    expect(atTop.hidden).toBe(false);
+
+    const atEnd = scrollThrough([100, 300, ROOM]);
+    const modestBounce = nextBars(atEnd, ROOM + 20, ROOM);
+    const largeBounce = nextBars(atEnd, ROOM + 500, ROOM);
+    expect(largeBounce).toEqual(modestBounce);
+    expect(largeBounce.hidden).toBe(true);
+  });
 });
 
 describe("bottom bar CSS", () => {
