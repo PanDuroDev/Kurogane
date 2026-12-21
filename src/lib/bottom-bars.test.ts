@@ -72,7 +72,7 @@ describe("nextBars", () => {
 });
 
 describe("bottom bar CSS", () => {
-  const css = ["src/styles/shell/layout.css", "src/styles/pages/music.css", "src/styles/finish/macos-finish.css", "src/styles/finish/platform-polish.css"]
+  const css = ["src/App.tsx", "src/styles/shell/layout.css", "src/styles/pages/music.css", "src/styles/finish/macos-finish.css", "src/styles/finish/platform-polish.css"]
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");
   const moving = css.match(/:is\(([^)]*)\)\s*\{\s*translate: 0 var\(--bottom-bars-drop\)/);
@@ -96,22 +96,21 @@ describe("bottom bar CSS", () => {
   });
 
   const ruleBody = (selector: RegExp) => css.match(selector)?.[1] ?? "";
-  const edgeRule = ruleBody(/\.app\[data-shell="phone"\]::after\s*\{([^}]*)\}/);
+  const edgeRule = ruleBody(/\.app\[data-shell="phone"\] \.bottom-nav-edge-glass\s*\{([^}]*)\}/);
   const hiddenEdgeRule = ruleBody(
-    /\.app\[data-shell="phone"\]\[data-phone-nav="true"\]\[data-bars="hidden"\]:not\(:has\(\.bottom-nav:focus-within\)\)::after\s*\{([^}]*)\}/,
+    /\.app\[data-shell="phone"\]\[data-phone-nav="true"\]\[data-bars="hidden"\]:not\(:has\(\.bottom-nav:focus-within\)\) \.bottom-nav-edge-glass\s*\{([^}]*)\}/,
   );
   const hiddenItemsRule = ruleBody(
     /\.app\[data-shell="phone"\]\[data-phone-nav="true"\]\[data-bars="hidden"\]:not\(:has\(\.bottom-nav:focus-within\)\) \.bottom-nav-item\s*\{([^}]*)\}/,
   );
 
   it("shows a glass edge only while the phone tab bar is tucked away", () => {
-    expect(edgeRule).toContain("height: var(--bottom-nav-height, 68px);");
-    expect(edgeRule).toContain("border: 1px solid color-mix(in srgb, var(--line-strong) 65%, transparent);");
-    expect(edgeRule).toContain("border-radius: 22px;");
+    expect(edgeRule).toContain("height: calc(var(--bottom-nav-height, 68px) + 10px + env(safe-area-inset-bottom, 0px));");
     expect(edgeRule).toContain("backdrop-filter: saturate(180%) blur(24px);");
     expect(hiddenEdgeRule).toContain("opacity: 1;");
     expect(hiddenEdgeRule).toContain("transform: translateY(0) scale(1);");
     expect(edgeRule).toContain("pointer-events: none;");
+    expect(css).toContain("edge=\"bottom\" inset={20} radius={22}");
   });
 
   it("fades the tab contents without distorting them", () => {
@@ -121,11 +120,11 @@ describe("bottom bar CSS", () => {
     expect(hiddenItemsRule).toContain("pointer-events: none;");
   });
 
-  it("disables the lip, bar and item transitions when reduced motion is preferred", () => {
+  it("disables the edge surface, bar and item transitions when reduced motion is preferred", () => {
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.app\[data-shell="phone"\]::after,\s*\.app\[data-shell="phone"\] \.bottom-nav,\s*\.app\[data-shell="phone"\] \.bottom-nav-item\s*\{\s*transition: none !important;/,
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.app\[data-shell="phone"\] \.bottom-nav-edge-glass,\s*\.app\[data-shell="phone"\] \.bottom-nav,\s*\.app\[data-shell="phone"\] \.bottom-nav-item\s*\{\s*transition: none !important;/,
     );
     expect(css).toMatch(/\.app\[data-shell="phone"\] \.bottom-nav-item\s*\{[^}]*translate: none !important;/);
-    expect(css).toMatch(/\.app\[data-shell="phone"\]::after\s*,/);
+    expect(css).toMatch(/\.app\[data-shell="phone"\] \.bottom-nav-edge-glass\s*,/);
   });
 });

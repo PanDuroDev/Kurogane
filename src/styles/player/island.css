@@ -1,4 +1,4 @@
-/* The Dynamic Island: a black pill, alone in its own window on computers.
+/* The Dynamic Island: a glass pill, alone in its own window on computers.
    Android draws its own (FloatingIsland.kt).
    --cover is the cover's own colour (set by MusicIsland); registered, so it
    fades from one song's colour to the next. */
@@ -27,6 +27,7 @@ body.island-body {
 
 /* The pill. Its two sizes match COMPACT and EXPANDED in music/island.rs. */
 .island-stage {
+  --island-glass: color-mix(in srgb, var(--cover, #ff6482) 12%, rgba(44, 44, 46, .62));
   --compact-w: 230px;
   --compact-h: 32px;
   --open-w: 360px;
@@ -118,7 +119,7 @@ body.island-body {
   right: -40px;
   left: -40px;
   height: 40px;
-  background: #000;
+  background: var(--island-glass);
 }
 .island-goo-shell {
   display: flex;
@@ -130,7 +131,7 @@ body.island-body {
   width: var(--compact-w);
   height: var(--compact-h);
   border-radius: calc(var(--compact-h) / 2);
-  background: #000;
+  background: var(--island-glass);
   animation: island-in .55s var(--spring);
   transition: width .42s var(--settle), height .42s var(--settle), border-radius .42s var(--settle);
 }
@@ -145,14 +146,18 @@ body.island-body {
 .island {
   position: relative;
   flex: 0 0 auto;
+  box-sizing: border-box;
   width: var(--compact-w);
   height: var(--compact-h);
   overflow: hidden;
   border-radius: calc(var(--compact-h) / 2);
-  background: #000;
+  border: 1px solid color-mix(in srgb, white 20%, transparent);
+  background: var(--island-glass);
+  -webkit-backdrop-filter: saturate(190%) blur(40px);
+  backdrop-filter: saturate(190%) blur(40px);
   /* Shadows stay well inside the window (FRAME in music/island.rs), which
      would otherwise cut them off. */
-  box-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 4px 12px rgba(0, 0, 0, .25);
+  box-shadow: 0 0 0 .5px color-mix(in srgb, white 14%, transparent), 0 4px 12px rgba(0, 0, 0, .25), inset 0 1px 0 color-mix(in srgb, white 12%, transparent);
   animation: island-in .55s var(--spring);
   /* Closing settles without overshoot; opening springs (below). */
   transition:
@@ -166,7 +171,8 @@ body.island-body {
   width: var(--open-w);
   height: var(--open-h);
   border-radius: 30px;
-  box-shadow: 0 0 0 .5px color-mix(in srgb, var(--cover) 28%, rgba(255, 255, 255, .12)), 0 8px 22px rgba(0, 0, 0, .38);
+  background: color-mix(in srgb, var(--cover, #ff6482) 20%, rgba(58, 58, 60, .62));
+  box-shadow: 0 0 0 .5px color-mix(in srgb, var(--cover, #ff6482) 28%, rgba(255, 255, 255, .12)), 0 8px 22px rgba(0, 0, 0, .38), inset 0 1px 0 color-mix(in srgb, white 16%, transparent);
   transition:
     width .62s var(--spring),
     height .62s var(--spring),
@@ -190,8 +196,7 @@ body.island-body {
   cursor: pointer;
 }
 
-/* The cover's colour, lit from behind the artwork. Only when open: at rest
-   the pill is plain black, like the hardware it imitates. */
+/* The cover's colour, lit through the glass from behind the artwork. */
 .island-glow {
   position: absolute;
   inset: 0;

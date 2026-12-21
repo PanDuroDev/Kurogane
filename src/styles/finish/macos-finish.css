@@ -693,9 +693,17 @@ html body .navigation-menu-glass {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: color-mix(in srgb, var(--panel) 62%, transparent);
+  background:
+    linear-gradient(135deg,
+      color-mix(in srgb, white 10%, transparent),
+      transparent 34%,
+      transparent 67%,
+      color-mix(in srgb, black 7%, transparent)),
+    color-mix(in srgb, var(--panel) 62%, transparent);
   -webkit-backdrop-filter: saturate(190%) blur(40px);
   backdrop-filter: saturate(190%) blur(40px);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 14%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, white 10%, transparent);
   pointer-events: none;
 }
 html body .navigation-menu-drawer { isolation: isolate; }

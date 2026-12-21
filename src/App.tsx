@@ -1683,6 +1683,7 @@ export default function App() {
                 <span>Library</span>
               </button>
             </nav>
+            <EdgeGlass className="bottom-nav-edge-glass" edge="bottom" inset={20} radius={22} />
           </>
         )}
       </div>

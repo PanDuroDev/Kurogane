@@ -133,7 +133,7 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
 .app[data-shell="phone"] .bottom-nav {
   border-color: var(--line);
   border-radius: 22px;
-  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  background: color-mix(in srgb, var(--surface) 62%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(24px);
   backdrop-filter: saturate(180%) blur(24px);
 }
@@ -181,33 +181,31 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
 
 /* ---------- Phone tab bar: glass edge morph ---------- */
 
-/* When the tab bar tucks below the viewport, a floating glass surface remains
-   in its place. Keeping all four rounded edges visible makes the treatment
-   read as the same complete glass object as the tab bar. */
-.app[data-shell="phone"]::after {
+/* When the tab bar tucks away, a glass surface grows from the screen edge.
+   The outer side and top edges stay rounded, while both bottom corners flow
+   concavely into the screen edge. */
+.app[data-shell="phone"] .bottom-nav-edge-glass {
   position: fixed;
   inset-inline: 12px;
-  inset-block-end: calc(10px + env(safe-area-inset-bottom, 0px));
+  inset-block-end: 0;
   z-index: 39;
-  height: var(--bottom-nav-height, 68px);
+  height: calc(var(--bottom-nav-height, 68px) + 10px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, var(--line-strong) 65%, transparent);
-  border-radius: 22px;
+  display: block;
   background: color-mix(in srgb, var(--surface) 66%, transparent);
   -webkit-backdrop-filter: saturate(180%) blur(24px);
   backdrop-filter: saturate(180%) blur(24px);
   box-shadow: 0 8px 28px rgba(0, 0, 0, .18), 0 1px 3px rgba(0, 0, 0, .10);
-  content: "";
   opacity: 0;
   pointer-events: none;
-  transform: translateY(12px) scale(.96);
-  transform-origin: center;
+  transform: translateY(18px) scale(.98);
+  transform-origin: bottom center;
   transition:
     opacity .22s ease,
     transform .38s cubic-bezier(.2, .8, .2, 1);
 }
 
-.app[data-shell="phone"][data-phone-nav="true"][data-bars="hidden"]:not(:has(.bottom-nav:focus-within))::after {
+.app[data-shell="phone"][data-phone-nav="true"][data-bars="hidden"]:not(:has(.bottom-nav:focus-within)) .bottom-nav-edge-glass {
   opacity: 1;
   transform: translateY(0) scale(1);
 }
@@ -227,14 +225,8 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
   pointer-events: none;
 }
 
-/* The glass surface and tab contents settle together without leaving a
-   remnant on screens where the navigation is not present. */
-.app[data-shell="phone"][data-phone-nav="false"]::after {
-  display: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .app[data-shell="phone"]::after,
+  .app[data-shell="phone"] .bottom-nav-edge-glass,
   .app[data-shell="phone"] .bottom-nav,
   .app[data-shell="phone"] .bottom-nav-item {
     transition: none !important;

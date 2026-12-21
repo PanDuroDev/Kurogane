@@ -257,7 +257,10 @@ function IslandPill({ state, stage, send, onState }: {
   };
 
   return (
-    <div className={`${stage}${state.tucked ? " is-tucked" : ""}${tuck.hidden ? " is-away" : ""}`}>
+    <div
+      className={`${stage}${state.tucked ? " is-tucked" : ""}${tuck.hidden ? " is-away" : ""}`}
+      style={(accent ? { "--cover": accent } : {}) as CSSProperties}
+    >
       {/* Blurred, then cut back to solid where it is dense: the pill's silhouette
           and the screen's edge melt together as they near (island.css). */}
       <GooFilter id="island-goo" blur={GOO_BLUR} />
@@ -271,7 +274,6 @@ function IslandPill({ state, stage, send, onState }: {
       <div className="island-shell" onPointerEnter={onEnter} onPointerLeave={onLeave}>
         <div
           className={`island${open ? " is-open" : ""}${playing ? " is-playing" : ""}`}
-          style={(accent ? { "--cover": accent } : {}) as CSSProperties}
         >
           <span className="island-glow" aria-hidden="true" />
           {/* At rest: the cover and the level bars, like a Live Activity. */}
