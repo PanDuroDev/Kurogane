@@ -236,6 +236,7 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
 
 @media (prefers-reduced-motion: reduce) {
   .app[data-shell="phone"]::after,
+  .app[data-shell="phone"] .bottom-nav,
   .app[data-shell="phone"] .bottom-nav-item {
     transition: none !important;
   }
