@@ -87,7 +87,7 @@ describe("bottom bar CSS", () => {
 
   it("disables the lip, bar and item transitions when reduced motion is preferred", () => {
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.app\[data-shell="phone"\] \.bottom-nav\s*\{\s*transition: none !important;/,
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.app\[data-shell="phone"\]::after,\s*\.app\[data-shell="phone"\] \.bottom-nav,\s*\.app\[data-shell="phone"\] \.bottom-nav-item\s*\{\s*transition: none !important;/,
     );
     expect(css).toMatch(/\.app\[data-shell="phone"\] \.bottom-nav-item\s*\{[^}]*translate: none !important;/);
     expect(css).toMatch(/\.app\[data-shell="phone"\]::after\s*,/);
