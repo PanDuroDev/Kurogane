@@ -8,6 +8,7 @@ import {
 import { lyricRows, lyricsOffset, sungLine, type LyricRow } from "../../lib/lyrics-timing";
 import { songLyrics } from "../../lib/music-downloads";
 import { formatTime, type MusicLyrics } from "../../lib/music-api";
+import { followWithBlur } from "../../lib/island-glass";
 import { IS_WINDOWS } from "../../lib/platform";
 import { Goo } from "../../ui/Goo";
 import { Icon } from "../../ui/Icon";
@@ -73,7 +74,7 @@ function useHeldArt(src: string | null): { src: string | null; url: string } | n
 }
 
 /**
- * The desktop Dynamic Island: a black pill at the top of the screen, outside
+ * The desktop Dynamic Island: a glass pill at the top of the screen, outside
  * the app. Compact, it shows the artwork, the song and a level meter; hovered,
  * it opens to the controls and the song's progress.
  */
@@ -96,7 +97,7 @@ export default function MusicIsland() {
           if (!heard) traceIsland(`island got the song: ${next.title}`);
           heard = true;
           // Only a change re-renders (the time moves on its own between).
-          const key = `${next.title}|${next.subtitle}|${next.artwork}|${next.status}|${Math.round(next.position)}|${next.duration}|${next.shuffle}|${next.repeat}|${next.tucked}`;
+          const key = `${next.title}|${next.subtitle}|${next.artwork}|${next.status}|${Math.round(next.position)}|${next.duration}|${next.shuffle}|${next.repeat}|${next.tucked}|${next.blurred}`;
           if (key === last) return;
           last = key;
           setState(next);
@@ -171,6 +172,8 @@ function IslandPill({ state, stage, send, onState }: {
   const closeTimer = useRef<number | undefined>(undefined);
   const hovered = useRef(false);
   const tuck = useTucked(Boolean(state.tucked), send);
+  const blurred = Boolean(state.blurred);
+  const onMove = useMemo(() => (blurred ? followWithBlur() : undefined), [blurred]);
   const art = useHeldArt(state.artwork);
   const accent = useArtworkAccent(art?.url ?? null);
   const found = useIslandLyrics(state.track);
@@ -253,7 +256,7 @@ function IslandPill({ state, stage, send, onState }: {
   };
 
   return (
-    <div className={`${stage}${state.tucked ? " is-tucked" : ""}${tuck.hidden ? " is-away" : ""}`}>
+    <div className={`${stage}${state.tucked ? " is-tucked" : ""}${tuck.hidden ? " is-away" : ""}${blurred ? " is-blurred" : ""}`}>
       {/* The shell moves the pill up and down. */}
       <div
         className={`island-shell${open ? " is-open" : ""}`}
@@ -263,7 +266,7 @@ function IslandPill({ state, stage, send, onState }: {
       >
         {/* The pill's glass. Where the window is the pill itself, its edges
             aren't the screen's and there is nothing to melt into. */}
-        {IS_WINDOWS && <Goo reach={GOO_REACH} />}
+        {IS_WINDOWS && <Goo reach={GOO_REACH} onMove={onMove} />}
         <div className={`island${open ? " is-open" : ""}${playing ? " is-playing" : ""}`}>
           <span className="island-glow" aria-hidden="true" />
           {/* At rest: the cover and the level bars, like a Live Activity. */}

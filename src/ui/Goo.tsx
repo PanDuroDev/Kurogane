@@ -11,7 +11,7 @@ import { gooShape, type GooBox } from "../lib/goo-shape";
  * again once they rest.
  */
 
-type Item = { box: HTMLElement; glass: HTMLElement; line: SVGPathElement; reach: number };
+type Item = { box: HTMLElement; glass: HTMLElement; line: SVGPathElement; reach: number; onMove?: (box: GooBox) => void };
 
 const items = new Set<Item>();
 /** Frames without movement before the loop sleeps; a spring pauses for a few as it turns. */
@@ -31,6 +31,7 @@ function draw() {
     const radius = parseFloat(getComputedStyle(item.box).borderBottomLeftRadius) || 0;
     return { item, scale, at: { left, top, right, bottom, radius } };
   });
+  for (const { item, scale, at } of boxes) item.onMove?.({ ...at, radius: at.radius * scale });
   const now = `${start} ${end} ${height} ${boxes.map(({ at }) => `${at.left.toFixed(2)} ${at.top.toFixed(2)} ${at.right.toFixed(2)} ${at.bottom.toFixed(2)} ${at.radius}`).join("|")}`;
   if (now === drawn) return false;
   drawn = now;
@@ -93,12 +94,13 @@ function follow(item: Item) {
  * The gooey glass of the element it is in. It fills that element, takes its
  * corner radius, and starts to melt `reach` px away from an edge: keep
  * `reach` at or under the element's gap to the edge, so it rests apart.
+ * `onMove` hears where it is on every frame it may have moved, and a few after.
  */
-export function Goo({ reach, className = "" }: { reach: number; className?: string }) {
+export function Goo({ reach, className = "", onMove }: { reach: number; className?: string; onMove?: (box: GooBox) => void }) {
   const box = useRef<HTMLSpanElement>(null);
   const glass = useRef<HTMLSpanElement>(null);
   const line = useRef<SVGPathElement>(null);
-  useLayoutEffect(() => follow({ box: box.current!, glass: glass.current!, line: line.current!, reach }), [reach]);
+  useLayoutEffect(() => follow({ box: box.current!, glass: glass.current!, line: line.current!, reach, onMove }), [reach, onMove]);
   // Drawn before it is first seen, and again when its owner changes: with
   // animations off, a move starts no transition to hear of.
   useLayoutEffect(() => {

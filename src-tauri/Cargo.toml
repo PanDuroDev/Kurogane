@@ -48,6 +48,11 @@ tokio = { version = "1", features = ["process"] }
 # The music island moves out of the way while a game or another app fills the screen.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# The blur behind the island (music/island_glass.rs). Tauri's own versions; the
+# effect it defines names windows-core and windows-numerics directly.
+windows = { version = "0.62", features = ["Foundation", "Graphics_Effects", "System", "UI_Composition_Desktop", "UI_ViewManagement", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_WinRT_Composition", "Win32_System_WinRT_Graphics_Direct2D"] }
+windows-core = "0.62"
+windows-numerics = "0.3"
 
 
 
