@@ -38,7 +38,7 @@ describe("nextBars", () => {
 });
 
 describe("bottom bar CSS", () => {
-  const css = ["src/styles/shell/layout.css", "src/styles/pages/music.css", "src/styles/finish/macos-finish.css"]
+  const css = ["src/styles/shell/layout.css", "src/styles/pages/music.css", "src/styles/finish/macos-finish.css", "src/styles/finish/platform-polish.css"]
     .map((file) => readFileSync(file, "utf8"))
     .join("\n");
   const moving = css.match(/:is\(([^)]*)\)\s*\{\s*translate: 0 var\(--bottom-bars-drop\)/);
@@ -59,5 +59,17 @@ describe("bottom bar CSS", () => {
 
   it("slides with translate so entrances and swipes keep their transforms", () => {
     expect(css).toMatch(/transition: translate var\(--motion-menu\) var\(--ease-sheet\)/);
+  });
+
+  it("grows a glass edge from the phone viewport while the tab bar is hidden", () => {
+    expect(css).toMatch(/\\.app\\[data-shell="phone"\\]::after/);
+    expect(css).toMatch(/data-bars="hidden"[^}]*::after/);
+    expect(css).toMatch(/backdrop-filter: saturate\\(180%\\) blur\\(24px\\)/);
+  });
+
+  it("fades tab contents without distorting them and respects reduced motion", () => {
+    expect(css).toMatch(/\\.bottom-nav-item\\s*\\{[^}]*opacity: 0;[^}]*filter: blur\\(3px\\)/s);
+    expect(css).toMatch(/prefers-reduced-motion: reduce/);
+    expect(css).toMatch(/translate: none !important/);
   });
 });
