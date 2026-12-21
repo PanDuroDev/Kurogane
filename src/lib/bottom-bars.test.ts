@@ -62,13 +62,13 @@ describe("bottom bar CSS", () => {
   });
 
   it("grows a glass edge from the phone viewport while the tab bar is hidden", () => {
-    expect(css).toMatch(/\\.app\\[data-shell="phone"\\]::after/);
+    expect(css).toMatch(/\.app\[data-shell="phone"\]::after/);
     expect(css).toMatch(/data-bars="hidden"[^}]*::after/);
-    expect(css).toMatch(/backdrop-filter: saturate\\(180%\\) blur\\(24px\\)/);
+    expect(css).toMatch(/backdrop-filter: saturate\(180%\) blur\(24px\)/);
   });
 
   it("fades tab contents without distorting them and respects reduced motion", () => {
-    expect(css).toMatch(/\\.bottom-nav-item\\s*\\{[^}]*opacity: 0;[^}]*filter: blur\\(3px\\)/s);
+    expect(css).toMatch(/\.bottom-nav-item\s*\{[^}]*opacity: 0;[^}]*filter: blur\(3px\)/s);
     expect(css).toMatch(/prefers-reduced-motion: reduce/);
     expect(css).toMatch(/translate: none !important/);
   });
