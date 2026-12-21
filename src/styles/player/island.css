@@ -1,4 +1,4 @@
-/* The Dynamic Island: a black pill, alone in its own window on computers.
+/* The Dynamic Island: a glass pill, alone in its own window on computers.
    Android draws its own (FloatingIsland.kt).
    --cover is the cover's own colour (set by MusicIsland); registered, so it
    fades from one song's colour to the next. */
@@ -27,6 +27,12 @@ body.island-body {
 
 /* The pill. Its two sizes match COMPACT and EXPANDED in music/island.rs. */
 .island-stage {
+  /* The card menus' dark grey (--panel in foundation.css, which this window
+     doesn't load). Less see-through than there: the blur reaches only this
+     page, so the desktop shows behind the words as it is. */
+  --panel: #3a3a3c;
+  --goo-fill: color-mix(in srgb, var(--panel) 84%, transparent);
+  --goo-line: rgba(255, 255, 255, .18);
   --compact-w: 230px;
   --compact-h: 32px;
   --open-w: 360px;
@@ -47,8 +53,7 @@ body.island-body {
 }
 .island-stage.is-fill { padding-top: 0; }
 
-/* How far the pill has risen. Registered, so it is one animated value that
-   the pill and its silhouette (below) both read, and they never drift apart.
+/* How far the pill has risen. Registered, so it can be animated.
    Away (another app in front), the pill rises until only its lower edge
    shows, and stops there; touched, it drops back. The rise is a little slower. */
 @property --lift { syntax: "<length>"; inherits: true; initial-value: 0px; }
@@ -61,13 +66,28 @@ body.island-body {
   transition: --lift .75s var(--spring);
 }
 
+/* The shell has the pill's outline and shadow; the glass (ui/Goo.tsx) lies
+   under the pill's contents and melts into the screen's edge as it nears. */
 .island-shell {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex: 0 0 auto;
+  border-radius: calc(var(--compact-h) / 2);
+  /* Shadows stay well inside the window (FRAME in music/island.rs), which
+     would otherwise cut them off. */
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .25);
   transform: translateY(var(--lift));
+  animation: island-in .55s var(--spring);
+  transition: border-radius .42s var(--settle), box-shadow .42s var(--settle), --cover .7s ease;
 }
-.island-stage.is-fill .island-shell { width: 100%; height: 100%; transform: none; }
+.island-shell.is-open {
+  --goo-line: color-mix(in srgb, var(--cover) 28%, rgba(255, 255, 255, .18));
+  border-radius: 30px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .38);
+  transition: border-radius .62s var(--spring), box-shadow .4s ease, --cover .7s ease;
+}
+.island-stage.is-fill .island-shell { width: 100%; height: 100%; transform: none; animation: none; background: var(--panel); }
 /* Brought down, the pill sits below the screen's edge, where the pointer came
    from: this strip keeps that gap part of it (as over_pill does in Rust). */
 .island-stage.is-tucked .island-shell::before {
@@ -78,10 +98,8 @@ body.island-body {
   left: 0;
   height: var(--gap);
 }
-/* No light outline while it can melt into the edge: it would draw a line at the joint. */
-.island-stage.is-tucked .island:not(.is-open) { box-shadow: 0 4px 12px rgba(0, 0, 0, .25); }
-/* Against the edge the pill's top is flat, so it reads as part of the screen's frame. */
-.island-stage.is-away .island:not(.is-open) { border-radius: 0 0 11px 11px; }
+/* A tighter curve for the little that still shows. */
+.island-stage.is-away .island-shell:not(.is-open) { border-radius: 11px; }
 
 /* Only the pill's lower edge shows, so its contents fade while it is away
    instead of showing cut in half, and come back as it drops. */
@@ -90,94 +108,30 @@ body.island-body {
   transition: opacity .18s ease;
 }
 
-/* The pill melts into the screen's edge, like two metaballs: a black
-   silhouette of the pill and a black bar just above the screen are blurred
-   together and cut back to solid where they are dense (#island-goo in
-   MusicIsland). Apart, each keeps its own shape; as the pill nears the edge,
-   their blurs add up between them and a bridge with concave sides grows,
-   widening as they meet and stretching thin as they part. It follows the
-   pill on every frame, since it is drawn from the pill's own position. The
-   real pill lies on top, so its contents stay sharp. */
-.island-goo {
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: var(--gap);
-  pointer-events: none;
-  filter: url(#island-goo);
-}
-.island-stage.is-fill .island-goo { display: none; }
-.island-stage .goo-filter { position: absolute; width: 0; height: 0; }
-/* Wholly above the screen: only its blur reaches down to meet the pill. */
-.island-goo-edge {
-  position: absolute;
-  top: -40px;
-  right: -40px;
-  left: -40px;
-  height: 40px;
-  background: #000;
-}
-.island-goo-shell {
-  display: flex;
-  flex: 0 0 auto;
-  transform: translateY(var(--lift));
-}
-/* The pill's shape, with the same sizes and timing as .island. */
-.island-goo-pill {
-  width: var(--compact-w);
-  height: var(--compact-h);
-  border-radius: calc(var(--compact-h) / 2);
-  background: #000;
-  animation: island-in .55s var(--spring);
-  transition: width .42s var(--settle), height .42s var(--settle), border-radius .42s var(--settle);
-}
-.island-goo-pill.is-open {
-  width: var(--open-w);
-  height: var(--open-h);
-  border-radius: 30px;
-  transition: width .62s var(--spring), height .62s var(--spring), border-radius .62s var(--spring);
-}
-.island-stage.is-away .island-goo-pill:not(.is-open) { border-radius: 0 0 11px 11px; }
-
 .island {
   position: relative;
   flex: 0 0 auto;
   width: var(--compact-w);
   height: var(--compact-h);
   overflow: hidden;
-  border-radius: calc(var(--compact-h) / 2);
-  background: #000;
-  /* Shadows stay well inside the window (FRAME in music/island.rs), which
-     would otherwise cut them off. */
-  box-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 4px 12px rgba(0, 0, 0, .25);
-  animation: island-in .55s var(--spring);
+  border-radius: inherit;
   /* Closing settles without overshoot; opening springs (below). */
   transition:
     width .42s var(--settle),
-    height .42s var(--settle),
-    border-radius .42s var(--settle),
-    box-shadow .42s var(--settle),
-    --cover .7s ease;
+    height .42s var(--settle);
 }
 .island.is-open {
   width: var(--open-w);
   height: var(--open-h);
-  border-radius: 30px;
-  box-shadow: 0 0 0 .5px color-mix(in srgb, var(--cover) 28%, rgba(255, 255, 255, .12)), 0 8px 22px rgba(0, 0, 0, .38);
   transition:
     width .62s var(--spring),
-    height .62s var(--spring),
-    border-radius .62s var(--spring),
-    box-shadow .4s ease,
-    --cover .7s ease;
+    height .62s var(--spring);
 }
 /* Without a transparent window, the window is the pill and takes its size. */
 .island-stage.is-fill .island,
-.island-stage.is-fill .island.is-open { width: 100%; height: 100%; animation: none; transition: border-radius .3s; }
-@keyframes island-in { from { transform: scale(.4, .6); opacity: 0; } to { transform: none; opacity: 1; } }
+.island-stage.is-fill .island.is-open { width: 100%; height: 100%; transition: none; }
+/* `scale`, since the shell's transform is its lift. */
+@keyframes island-in { from { scale: .4 .6; opacity: 0; } to { scale: none; opacity: 1; } }
 
 .island button {
   display: inline-grid;
@@ -191,7 +145,7 @@ body.island-body {
 }
 
 /* The cover's colour, lit from behind the artwork. Only when open: at rest
-   the pill is plain black, like the hardware it imitates. */
+   the pill is plain glass. */
 .island-glow {
   position: absolute;
   inset: 0;
@@ -445,7 +399,7 @@ body.island-body {
 
 @media (prefers-reduced-motion: reduce) {
   .island.island, .island *, .island-stage .island.is-open .island-expanded > *,
-  .island-stage.island-stage, .island-stage .island-goo-pill { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; }
+  .island-stage.island-stage, .island-stage .island-shell { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; }
   .island-meter span { transform: scaleY(.6); }
   .island-meter span:nth-child(even) { transform: none; }
 }

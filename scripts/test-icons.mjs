@@ -16,10 +16,9 @@ const components = readdirSync(new URL("src", root), { recursive: true })
 
 assert.deepEqual(
   components.filter(({ source }) => source.includes("<svg")).map(({ file }) => file).sort(),
-  // ProfileAvatar draws profile pictures, which are illustrations; GooFilter
-  // defines the filter that melts the island into the screen's edge, and
-  // EdgeGlass the border of the side menu's shape. Neither draws an icon.
-  ["src/components/ProfileAvatar.tsx", "src/ui/EdgeGlass.tsx", "src/ui/GooFilter.tsx", "src/ui/Icon.tsx"],
+  // ProfileAvatar draws profile pictures, which are illustrations; Goo
+  // draws the border of the gooey glass. Neither draws an icon.
+  ["src/components/ProfileAvatar.tsx", "src/ui/Goo.tsx", "src/ui/Icon.tsx"],
   "icons are drawn only by <Icon>",
 );
 

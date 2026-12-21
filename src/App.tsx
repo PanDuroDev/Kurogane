@@ -62,7 +62,7 @@ import SleepOverlay from "./components/player/SleepOverlay";
 import { profileDetail, ProfileAvatarImage } from "./components/ProfileAvatar";
 import { Button } from "./ui/Button";
 import { EmptyState } from "./ui/EmptyState";
-import { EdgeGlass } from "./ui/EdgeGlass";
+import { Goo } from "./ui/Goo";
 import { keepTabInside, useMenu } from "./ui/focus";
 import appLogo from "../src-tauri/icons/128x128.png";
 import {
@@ -1385,9 +1385,8 @@ export default function App() {
                   aria-label="App navigation"
                   tabIndex={-1}
                 >
-                  {/* Attached to the window's edge, flowing into it with concave
-                      corners: one glass layer in that shape (blur, colour, border). */}
-                  <EdgeGlass className="navigation-menu-glass" inset={8} radius={16} />
+                  {/* Attached to the window's edge, it melts into it. */}
+                  <Goo className="navigation-menu-glass" reach={8} />
                   <button
                     className="navigation-menu-close"
                     type="button"
@@ -1654,6 +1653,7 @@ export default function App() {
               </div>
             )}
             <nav className="bottom-nav" aria-label="Primary">
+              <Goo reach={10} />
               {PHONE_NAV_ITEMS.map((item) => (
                 <button
                   key={item.destination}

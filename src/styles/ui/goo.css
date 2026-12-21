@@ -1,0 +1,29 @@
+/* The gooey glass (ui/Goo.tsx), shared by the music island, the side menu and
+   the phone's menu bar: the card menus' own material, cut to the melted shape.
+   An owner changes only what differs, through --goo-fill and --goo-line. */
+.goo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.goo-glass {
+  position: absolute;
+  background: var(--goo-fill, color-mix(in srgb, var(--panel) 58%, transparent));
+  -webkit-backdrop-filter: saturate(190%) blur(40px);
+  backdrop-filter: saturate(190%) blur(40px);
+}
+.goo-line {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+/* Centred on the outline: the shape keeps its inner half, a hairline. */
+.goo-line path {
+  fill: none;
+  stroke: var(--goo-line, color-mix(in srgb, var(--text) 18%, transparent));
+  stroke-width: 1.5;
+}

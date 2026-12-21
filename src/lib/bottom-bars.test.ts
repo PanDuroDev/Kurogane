@@ -96,20 +96,16 @@ describe("bottom bar CSS", () => {
   });
 
   const ruleBody = (selector: RegExp) => css.match(selector)?.[1] ?? "";
-  const edgeRule = ruleBody(/\.app\[data-shell="phone"\]::after\s*\{([^}]*)\}/);
-  const hiddenEdgeRule = ruleBody(
-    /\.app\[data-shell="phone"\]\[data-phone-nav="true"\]\[data-bars="hidden"\]:not\(:has\(\.bottom-nav:focus-within\)\)::after\s*\{([^}]*)\}/,
+  const hiddenBarRule = ruleBody(
+    /\.app\[data-shell="phone"\]\[data-phone-nav="true"\]\[data-bars="hidden"\]:not\(:has\(\.bottom-nav:focus-within\)\) \.bottom-nav\s*\{([^}]*)\}/,
   );
   const hiddenItemsRule = ruleBody(
     /\.app\[data-shell="phone"\]\[data-phone-nav="true"\]\[data-bars="hidden"\]:not\(:has\(\.bottom-nav:focus-within\)\) \.bottom-nav-item\s*\{([^}]*)\}/,
   );
 
-  it("shows a glass edge only while the phone tab bar is tucked away", () => {
-    expect(edgeRule).toContain("height: calc(28px + env(safe-area-inset-bottom, 0px));");
-    expect(edgeRule).toContain("backdrop-filter: saturate(180%) blur(24px);");
-    expect(hiddenEdgeRule).toContain("opacity: 1;");
-    expect(hiddenEdgeRule).toContain("transform: scaleY(1);");
-    expect(edgeRule).toContain("pointer-events: none;");
+  it("sinks the whole bar out of sight and leaves nothing at the edge", () => {
+    expect(hiddenBarRule).toContain("translate: 0 calc(100% + 10px + env(safe-area-inset-bottom) + 28px);");
+    expect(css).not.toMatch(/\.app\[data-shell="phone"\]::after/);
   });
 
   it("fades the tab contents without distorting them", () => {
@@ -119,11 +115,10 @@ describe("bottom bar CSS", () => {
     expect(hiddenItemsRule).toContain("pointer-events: none;");
   });
 
-  it("disables the lip, bar and item transitions when reduced motion is preferred", () => {
+  it("disables the bar and item transitions when reduced motion is preferred", () => {
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.app\[data-shell="phone"\]::after,\s*\.app\[data-shell="phone"\] \.bottom-nav,\s*\.app\[data-shell="phone"\] \.bottom-nav-item\s*\{\s*transition: none !important;/,
+      /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.app\[data-shell="phone"\] \.bottom-nav,\s*\.app\[data-shell="phone"\] \.bottom-nav-item\s*\{\s*transition: none !important;/,
     );
     expect(css).toMatch(/\.app\[data-shell="phone"\] \.bottom-nav-item\s*\{[^}]*translate: none !important;/);
-    expect(css).toMatch(/\.app\[data-shell="phone"\]::after\s*,/);
   });
 });

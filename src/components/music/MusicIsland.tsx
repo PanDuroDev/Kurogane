@@ -9,7 +9,7 @@ import { lyricRows, lyricsOffset, sungLine, type LyricRow } from "../../lib/lyri
 import { songLyrics } from "../../lib/music-downloads";
 import { formatTime, type MusicLyrics } from "../../lib/music-api";
 import { IS_WINDOWS } from "../../lib/platform";
-import { GooFilter } from "../../ui/GooFilter";
+import { Goo } from "../../ui/Goo";
 import { Icon } from "../../ui/Icon";
 import { isLetterboxed, useArtworkAccent, useMusicArt } from "./MusicArt";
 import { SungWords } from "./SungWords";
@@ -116,12 +116,8 @@ export default function MusicIsland() {
   return <IslandPill state={state} stage={stage} send={send} onState={setState} />;
 }
 
-/**
- * The melt's reach, in px: the pill and the screen's edge start to join when
- * about this far apart, and their joint curves about this much. Below the
- * pill's resting gap (8px), so a pill at rest stays apart.
- */
-const GOO_BLUR = 4.5;
+/** How near the screen's edge the pill starts to melt into it: its gap at rest (--gap in island.css). */
+const GOO_REACH = 8;
 
 /** How long a pill brought down over another app stays after the pointer leaves. */
 const PEEK_LINGER_MS = 700;
@@ -258,21 +254,17 @@ function IslandPill({ state, stage, send, onState }: {
 
   return (
     <div className={`${stage}${state.tucked ? " is-tucked" : ""}${tuck.hidden ? " is-away" : ""}`}>
-      {/* Blurred, then cut back to solid where it is dense: the pill's silhouette
-          and the screen's edge melt together as they near (island.css). */}
-      <GooFilter id="island-goo" blur={GOO_BLUR} />
-      <div className="island-goo" aria-hidden="true">
-        <span className="island-goo-edge" />
-        <span className="island-goo-shell">
-          <span className={`island-goo-pill${open ? " is-open" : ""}`} />
-        </span>
-      </div>
       {/* The shell moves the pill up and down. */}
-      <div className="island-shell" onPointerEnter={onEnter} onPointerLeave={onLeave}>
-        <div
-          className={`island${open ? " is-open" : ""}${playing ? " is-playing" : ""}`}
-          style={(accent ? { "--cover": accent } : {}) as CSSProperties}
-        >
+      <div
+        className={`island-shell${open ? " is-open" : ""}`}
+        style={(accent ? { "--cover": accent } : {}) as CSSProperties}
+        onPointerEnter={onEnter}
+        onPointerLeave={onLeave}
+      >
+        {/* The pill's glass. Where the window is the pill itself, its edges
+            aren't the screen's and there is nothing to melt into. */}
+        {IS_WINDOWS && <Goo reach={GOO_REACH} />}
+        <div className={`island${open ? " is-open" : ""}${playing ? " is-playing" : ""}`}>
           <span className="island-glow" aria-hidden="true" />
           {/* At rest: the cover and the level bars, like a Live Activity. */}
           <div className="island-compact" aria-hidden={open}>
