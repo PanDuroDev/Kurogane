@@ -1,9 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { GooBox } from "./goo-shape";
+import { gooShape, type GooBounds, type GooBox } from "./goo-shape";
 
 /*
  * On Windows the blur behind the island is drawn by Rust under this page
- * (music/island_glass.rs), so it has to be told where the pill is.
+ * (music/island_glass.rs), so it has to be sent the pill's outline.
  */
 
 /** How many frames the blur arrives after the page has drawn the pill. */
@@ -25,17 +25,27 @@ export function blurBox(before: GooBox, now: GooBox): GooBox {
   };
 }
 
+/** The outlines of a box melted into the edges, as points on the page: the same shape <Goo> draws. */
+export function blurOutlines(box: GooBox, bounds: GooBounds, reach: number): Array<Array<[number, number]>> {
+  if (box.right - box.left < 1 || box.bottom - box.top < 1) return [];
+  const place = (value: number, from: number) => +(value + from - reach).toFixed(2);
+  return gooShape(box, bounds, [], reach).fill.split("Z").filter(Boolean).map((outline) =>
+    outline.slice(1).split("L").map((point): [number, number] => {
+      const [x, y] = point.split(" ").map(Number);
+      return [place(x, box.left), place(y, box.top)];
+    }));
+}
+
 /** Follows the pill: call it with the pill's box on every frame it may have moved. */
-export function followWithBlur(): (box: GooBox) => void {
+export function followWithBlur(reach: number): (box: GooBox, bounds: GooBounds) => void {
   let before: GooBox | null = null;
   let sent = "";
-  return (box) => {
-    const { left, top, right, bottom, radius } = blurBox(before ?? box, box);
+  return (box, bounds) => {
+    const next = blurBox(before ?? box, box);
     before = box;
-    const shape = { left, top, width: Math.max(0, right - left), height: Math.max(0, bottom - top), radius };
-    const key = JSON.stringify(shape);
+    const key = JSON.stringify([next, bounds]);
     if (key === sent) return;
     sent = key;
-    void invoke("music_island_shape", { shape }).catch(() => {});
+    void invoke("music_island_shape", { outlines: blurOutlines(next, bounds, reach) }).catch(() => {});
   };
 }

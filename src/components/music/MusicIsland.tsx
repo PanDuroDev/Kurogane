@@ -173,7 +173,7 @@ function IslandPill({ state, stage, send, onState }: {
   const hovered = useRef(false);
   const tuck = useTucked(Boolean(state.tucked), send);
   const blurred = Boolean(state.blurred);
-  const onMove = useMemo(() => (blurred ? followWithBlur() : undefined), [blurred]);
+  const onMove = useMemo(() => (blurred ? followWithBlur(GOO_REACH) : undefined), [blurred]);
   const art = useHeldArt(state.artwork);
   const accent = useArtworkAccent(art?.url ?? null);
   const found = useIslandLyrics(state.track);

@@ -5,8 +5,8 @@
 //! None of Windows' acrylic look (its tint, its grain) is used; the colour
 //! over it is the page's (island.css).
 //!
-//! The page tells where the pill is on every frame it moves, and the blur is
-//! cut to that rounded box, under the page. Where Windows can't do it (before
+//! The page sends the pill's outline on every frame it moves, melted into the
+//! screen's edge (goo-shape.ts), and the blur is cut to it, under the page. Where Windows can't do it (before
 //! Windows 11, or with transparency effects off) the page is told, and the
 //! pill is solid instead.
 //!
@@ -16,20 +16,26 @@ use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, WebviewWindow};
 use windows::Foundation::{IPropertyValue, PropertyValue};
+use windows::Graphics::{IGeometrySource2D, IGeometrySource2D_Impl};
 use windows::Graphics::Effects::{
     IGraphicsEffect, IGraphicsEffectSource, IGraphicsEffectSource_Impl, IGraphicsEffect_Impl,
 };
 use windows::System::{DispatcherQueue, DispatcherQueueController};
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    CompositionEffectSourceParameter, CompositionRoundedRectangleGeometry, Compositor, SpriteVisual,
+    CompositionEffectSourceParameter, CompositionPath, CompositionPathGeometry, Compositor, SpriteVisual,
 };
 use windows::UI::ViewManagement::UISettings;
-use windows::Win32::Foundation::{E_BOUNDS, E_INVALIDARG};
+use windows::Win32::Foundation::{E_BOUNDS, E_INVALIDARG, E_NOTIMPL};
+use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_END_CLOSED};
+use windows::Win32::Graphics::Direct2D::{
+    D2D1CreateFactory, ID2D1Factory, ID2D1Geometry, D2D1_FACTORY_TYPE_MULTI_THREADED,
+};
 use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_HOSTBACKDROPBRUSH};
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::System::WinRT::Graphics::Direct2D::{
-    IGraphicsEffectD2D1Interop, IGraphicsEffectD2D1Interop_Impl, GRAPHICS_EFFECT_PROPERTY_MAPPING,
+    IGeometrySource2DInterop, IGeometrySource2DInterop_Impl, IGraphicsEffectD2D1Interop,
+    IGraphicsEffectD2D1Interop_Impl, GRAPHICS_EFFECT_PROPERTY_MAPPING,
 };
 use windows::Win32::System::WinRT::{
     CreateDispatcherQueueController, DispatcherQueueOptions, DQTAT_COM_NONE, DQTYPE_THREAD_CURRENT,
@@ -53,19 +59,13 @@ static ATTACHED: AtomicBool = AtomicBool::new(false);
 /// "Transparency effects" in Windows' settings; energy saver turns them off too.
 static EFFECTS_ON: AtomicBool = AtomicBool::new(true);
 
-/// The pill, in CSS pixels from the window's corner.
-#[derive(Clone, Copy, Debug, serde::Deserialize)]
-pub struct Shape {
-    left: f32,
-    top: f32,
-    width: f32,
-    height: f32,
-    radius: f32,
-}
+/// The pill's closed outlines, as points in CSS pixels from the window's corner.
+pub type Outlines = Vec<Vec<(f32, f32)>>;
 
 struct Glass {
     visual: SpriteVisual,
-    outline: CompositionRoundedRectangleGeometry,
+    outline: CompositionPathGeometry,
+    shapes: ID2D1Factory,
     // Dropping these would take the picture off the window.
     _target: DesktopWindowTarget,
     _compositor: Compositor,
@@ -108,24 +108,45 @@ pub fn check_effects(app: &AppHandle) {
 }
 
 /// Moves the blur to the pill. `frame` is the window's size in CSS pixels.
-pub fn follow(app: &AppHandle, shape: Shape, frame: (f64, f64), scale: f64) {
+pub fn follow(app: &AppHandle, outlines: Outlines, frame: (f64, f64), scale: f64) {
     let scale = scale as f32;
     let size = Vector2 { X: frame.0 as f32 * scale, Y: frame.1 as f32 * scale };
     let _ = app.run_on_main_thread(move || {
         GLASS.with(|slot| {
             if let Some(glass) = slot.borrow().as_ref() {
-                let _ = place(glass, shape, size, scale);
+                let _ = place(glass, &outlines, size, scale);
             }
         });
     });
 }
 
-fn place(glass: &Glass, shape: Shape, size: Vector2, scale: f32) -> Result<()> {
-    let radius = shape.radius * scale;
+fn place(glass: &Glass, outlines: &Outlines, size: Vector2, scale: f32) -> Result<()> {
     glass.visual.SetSize(size)?;
-    glass.outline.SetOffset(Vector2 { X: shape.left * scale, Y: shape.top * scale })?;
-    glass.outline.SetSize(Vector2 { X: shape.width.max(0.0) * scale, Y: shape.height.max(0.0) * scale })?;
-    glass.outline.SetCornerRadius(Vector2 { X: radius, Y: radius })
+    glass.outline.SetPath(&path(&glass.shapes, outlines, scale)?)
+}
+
+/// The outlines as a path the compositor can cut with, in physical pixels.
+fn path(shapes: &ID2D1Factory, outlines: &Outlines, scale: f32) -> Result<CompositionPath> {
+    let source: IGeometrySource2D = Geometry { geometry: drawn(shapes, outlines, scale)? }.into();
+    CompositionPath::Create(&source)
+}
+
+fn drawn(shapes: &ID2D1Factory, outlines: &Outlines, scale: f32) -> Result<ID2D1Geometry> {
+    // SAFETY: the path is filled and closed here, before anything reads it.
+    unsafe {
+        let geometry = shapes.CreatePathGeometry()?;
+        let sink = geometry.Open()?;
+        for outline in outlines {
+            let points: Vec<Vector2> = outline.iter().map(|&(x, y)| Vector2 { X: x * scale, Y: y * scale }).collect();
+            if let Some((first, rest)) = points.split_first() {
+                sink.BeginFigure(*first, D2D1_FIGURE_BEGIN_FILLED);
+                sink.AddLines(rest);
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            }
+        }
+        sink.Close()?;
+        geometry.cast()
+    }
 }
 
 fn build(window: &WebviewWindow) -> Result<Glass> {
@@ -170,15 +191,17 @@ fn build(window: &WebviewWindow) -> Result<Glass> {
     let brush = compositor.CreateEffectFactory(&finished)?.CreateBrush()?;
     brush.SetSourceParameter(&behind, &compositor.CreateHostBackdropBrush()?)?;
 
+    // SAFETY: a plain call. Multithreaded: the compositor reads the paths on its own thread.
+    let shapes: ID2D1Factory = unsafe { D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, None)? };
     // Empty until the page says where the pill is.
-    let outline = compositor.CreateRoundedRectangleGeometry()?;
+    let outline = compositor.CreatePathGeometryWithPath(&path(&shapes, &Vec::new(), 1.0)?)?;
     let visual = compositor.CreateSpriteVisual()?;
     visual.SetBrush(&brush)?;
     visual.SetClip(&compositor.CreateGeometricClipWithGeometry(&outline)?)?;
     visual.SetIsVisible(EFFECTS_ON.load(Ordering::Relaxed))?;
     target.SetRoot(&visual)?;
 
-    Ok(Glass { visual, outline, _target: target, _compositor: compositor, _queue: queue })
+    Ok(Glass { visual, outline, shapes, _target: target, _compositor: compositor, _queue: queue })
 }
 
 /// What to add to the blur Windows gives, to reach the menus' own.
@@ -200,6 +223,25 @@ fn color_matrix(saturation: f32, brightness: f32) -> [f32; 20] {
     }
     matrix[15] = 1.0; // Alpha stays.
     matrix
+}
+
+/// A Direct2D path, handed over the way the compositor reads it.
+#[implement(IGeometrySource2D, IGeometrySource2DInterop)]
+struct Geometry {
+    geometry: ID2D1Geometry,
+}
+
+impl IGeometrySource2D_Impl for Geometry_Impl {}
+
+impl IGeometrySource2DInterop_Impl for Geometry_Impl {
+    fn GetGeometry(&self) -> Result<ID2D1Geometry> {
+        Ok(self.geometry.clone())
+    }
+
+    // The compositor falls back to the one above.
+    fn TryGetGeometryUsingFactory(&self, _factory: windows_core::Ref<ID2D1Factory>) -> Result<ID2D1Geometry> {
+        Err(E_NOTIMPL.into())
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -314,6 +356,18 @@ mod tests {
             assert!((remaining_blur(scale).hypot(GIVEN_BLUR) - BLUR * scale).abs() < 0.01);
         }
         assert_eq!(remaining_blur(0.5), 0.0, "never less than Windows gives");
+    }
+
+    #[test]
+    fn an_outline_becomes_a_path_in_physical_pixels() {
+        // SAFETY: plain calls on objects made here.
+        unsafe {
+            let shapes: ID2D1Factory = D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, None).unwrap();
+            let square = vec![vec![(10.0, 0.0), (30.0, 0.0), (30.0, 20.0), (10.0, 20.0)]];
+            let bounds = drawn(&shapes, &square, 1.5).unwrap().GetBounds(None).unwrap();
+            assert_eq!((bounds.left, bounds.top, bounds.right, bounds.bottom), (15.0, 0.0, 45.0, 30.0));
+            assert!(path(&shapes, &Vec::new(), 1.0).is_ok(), "nothing to show yet");
+        }
     }
 
     /// Asks Windows for the effect itself, as building the glass does.

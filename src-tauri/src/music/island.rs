@@ -378,19 +378,19 @@ pub fn music_island_state() -> Option<Value> {
     Some(state)
 }
 
-/// From the island window: where the pill is, on each frame it moves, for
+/// From the island window: the pill's outlines on each frame it moves, for
 /// the blur behind it.
 #[cfg(target_os = "windows")]
 #[tauri::command]
-pub fn music_island_shape(app: AppHandle, shape: super::island_glass::Shape) {
+pub fn music_island_shape(app: AppHandle, outlines: super::island_glass::Outlines) {
     if let Some(window) = app.get_webview_window(LABEL) {
-        super::island_glass::follow(&app, shape, FRAME, window.scale_factor().unwrap_or(1.0));
+        super::island_glass::follow(&app, outlines, FRAME, window.scale_factor().unwrap_or(1.0));
     }
 }
 
 #[cfg(not(target_os = "windows"))]
 #[tauri::command]
-pub fn music_island_shape(_shape: Value) {}
+pub fn music_island_shape(_outlines: Value) {}
 
 /// From the island window: a button was used. Opening and closing the pill
 /// is handled here; the rest goes to the main window, which plays the music.
