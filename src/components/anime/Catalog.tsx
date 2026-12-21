@@ -223,7 +223,7 @@ function CardContextMenu({
           onSelect: () => (watchlisted ? library.remove("watchlist", anime) : library.add("watchlist", anime)),
         },
         ...(opensVideo ? downloadItems : []),
-        ...(onRemove ? [{ label: "Remove from Continue watching", icon: "delete" as const, onSelect: onRemove }] : []),
+        ...(onRemove ? [{ label: "Remove from Continue watching", icon: "delete" as const, destructive: true, onSelect: onRemove }] : []),
       ]}
     />
   );

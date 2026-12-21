@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes } from "react";
-import { Icon, type IconName } from "../ui/Icon";
+import { Icon } from "../ui/Icon";
 import { trackItems, stationItems, TrackRows, Shelf, Section, PlayAll, Unavailable, SkeletonShelf, MusicNote, ErrorNote } from "../components/music/MusicLists";
 import { MUSIC_SEARCH_SOURCES } from "../components/music/MusicSearchBox";
 import {
@@ -425,9 +425,9 @@ export default function MusicScreen({
   onNavigate: (tab: MusicTab, query?: string, source?: MusicSearchSource | "all", replace?: boolean) => void;
 }) {
   // Searching happens in the top bar's field; its results page has no tab.
-  const tabs: { value: MusicTab; label: string; icon: IconName }[] = [
-    { value: "listen", label: "Listen Now", icon: "play" },
-    { value: "library", label: "Library", icon: "heart" },
+  const tabs: { value: MusicTab; label: string }[] = [
+    { value: "listen", label: "Listen Now" },
+    { value: "library", label: "Library" },
   ];
 
   const highlight = useTabHighlight(tab);
@@ -447,7 +447,7 @@ export default function MusicScreen({
               aria-current={tab === item.value ? "page" : undefined}
               onClick={() => onNavigate(item.value)}
             >
-              <Icon name={item.icon} size={14} /> <span>{item.label}</span>
+              <span>{item.label}</span>
             </button>
           ))}
         </nav>

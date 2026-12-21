@@ -74,7 +74,7 @@ function ItemMenu({ item, at, onClose, onRemove }: {
         focusItem="Delete"
         onClose={onClose}
         items={[
-          { label: "Delete", icon: "delete", onSelect: onRemove },
+          { label: "Delete", icon: "delete", destructive: true, onSelect: onRemove },
           { label: "Cancel", icon: "close", keepOpen: true, onSelect: () => setStep("back") },
         ]}
       />
@@ -97,7 +97,7 @@ function ItemMenu({ item, at, onClose, onRemove }: {
           ? [{ label: download === "failed" ? "Try the download again" : "Download", icon: "download" as const, onSelect: () => { void downloadSong(track); } }]
           : []),
         ...(track && download === "saved" && !onRemove
-          ? [{ label: "Remove download", icon: "delete" as const, onSelect: () => { void removeDownload(track.id); } }]
+          ? [{ label: "Remove download", icon: "delete" as const, destructive: true, onSelect: () => { void removeDownload(track.id); } }]
           : []),
         ...(onRemove ? [{ label: REMOVE_LABEL, icon: "delete" as const, keepOpen: true, onSelect: () => setStep("confirm") }] : []),
       ]}

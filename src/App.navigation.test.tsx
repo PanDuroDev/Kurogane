@@ -840,7 +840,7 @@ it("preserves the current route and focus while resizing across shell thresholds
   }
 });
 
-it("keeps phone primary entries to Home, Browse, Music, Schedule, and a non-navigating Library group", async () => {
+it("opens Library as a page on phones, and its lists lead back to it", async () => {
   configureRequests();
   setViewport(390, 844);
   const user = userEvent.setup();
@@ -848,28 +848,24 @@ it("keeps phone primary entries to Home, Browse, Music, Schedule, and a non-navi
 
   await screen.findByRole("heading", { name: "Latest Episodes" });
   expect((document.querySelector(".app") as HTMLElement).dataset.phoneNav).toBe("true");
-  const bottomNav = screen.getByRole("navigation", { name: "Primary" });
-  expect(within(bottomNav).getAllByRole("button").map((button) => button.textContent))
+  const tabs = () => within(screen.getByRole("navigation", { name: "Primary" }));
+  expect(tabs().getAllByRole("button").map((button) => button.textContent))
     .toEqual(["Home", "Browse", "Music", "Schedule", "Library"]);
 
-  const historyLength = window.history.length;
-  await user.click(within(bottomNav).getByRole("button", { name: "Library" }));
+  await user.click(tabs().getByRole("button", { name: "Library" }));
+  const library = (await screen.findByRole("heading", { name: "Library" })).closest("section")!;
+  expect(window.location.pathname).toBe("/library");
+  expect(within(library).getAllByRole("button").map((button) => button.textContent))
+    .toEqual(["History", "Favorites", "Watchlist", "Downloads"]);
 
-  const libraryMenu = screen.getByRole("menu", { name: "Library" });
-  expect(window.location.pathname).toBe("/");
-  expect(window.history.length).toBe(historyLength);
-  expect(screen.getByRole("heading", { name: "Latest Episodes" })).toBeTruthy();
-  expect(document.activeElement).toBe(within(libraryMenu).getByRole("menuitem", { name: "History" }));
-
-  await user.click(within(libraryMenu).getByRole("menuitem", { name: "History" }));
+  await user.click(within(library).getByRole("button", { name: "History" }));
   expect(await screen.findByRole("heading", { name: "Watch history" })).toBeTruthy();
   expect(window.location.pathname).toBe("/history");
-  expect(screen.queryByRole("menu", { name: "Library" })).toBeNull();
-  expect(
-    within(screen.getByRole("navigation", { name: "Primary" }))
-      .getByRole("button", { name: "Library" })
-      .getAttribute("aria-current"),
-  ).toBe("page");
+  expect(tabs().getByRole("button", { name: "Library" }).getAttribute("aria-current")).toBe("page");
+
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  expect(await screen.findByRole("heading", { name: "Library" })).toBeTruthy();
+  expect(window.location.pathname).toBe("/library");
 });
 
 it("keeps Settings reachable from the phone account menu", async () => {

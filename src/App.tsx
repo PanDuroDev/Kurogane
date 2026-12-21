@@ -45,6 +45,7 @@ const SearchScreen = lazy(() => import("./screens/SearchScreen"));
 const BrowseScreen = lazy(() => import("./screens/BrowseScreen"));
 const AnimeScreen = lazy(() => import("./screens/AnimeScreen"));
 const WatchScreen = lazy(() => import("./screens/WatchScreen"));
+const LibraryScreen = lazy(() => import("./screens/LibraryScreen"));
 const HistoryScreen = lazy(() => import("./screens/HistoryScreen"));
 const WatchlistScreen = lazy(() => import("./screens/WatchlistScreen"));
 const ScheduleScreen = lazy(() => import("./screens/ScheduleScreen"));
@@ -88,6 +89,7 @@ type View =
   | { kind: "watch"; url: string; number: number; seasonNumber?: number; providerId?: string; mediaId?: string }
   | { kind: "watch-media"; url: string; mediaId: string; providerId?: string }
   | { kind: "provider-not-found"; providerId: string; path: string }
+  | { kind: "library" }
   | { kind: "history" }
   | { kind: "music"; tab: "listen" | "search" | "library"; query?: string; source?: MusicRouteSource }
   | { kind: "watchlist" }
@@ -173,7 +175,7 @@ function shellModeFor(width: number, height: number): ShellMode {
 }
 
 function isNavigationDestination(kind: View["kind"]): boolean {
-  return NAVIGATION_GROUPS.some((group) => group.items.some((item) => item.destination === kind));
+  return kind === "library" || NAVIGATION_GROUPS.some((group) => group.items.some((item) => item.destination === kind));
 }
 
 function isLibraryDestination(kind: View["kind"]): boolean {
@@ -243,6 +245,8 @@ function viewFromRoute(route: AppRoute): View {
         sort: route.sort ?? null,
         ...(route.ascending !== undefined ? { ascending: route.ascending } : {}),
       };
+    case "library":
+      return { kind: "library" };
     case "history":
       return { kind: "history" };
     case "watchlist":
@@ -370,6 +374,8 @@ function routeFromView(view: View): AppRoute {
         ...(view.sort ? { sort: view.sort } : {}),
         ...(view.ascending !== undefined ? { ascending: view.ascending } : {}),
       };
+    case "library":
+      return { kind: "library" };
     case "history":
       return { kind: "history" };
     case "watchlist":
@@ -514,14 +520,6 @@ export default function App() {
   const navigationMenuToggleRef = useRef<HTMLButtonElement>(null);
   const navigationMenuDialogRef = useRef<HTMLElement>(null);
   const restoreNavigationMenuFocusRef = useRef(true);
-  const [libraryMenuOpen, setLibraryMenuOpen] = useState(false);
-  const libraryMenuToggleRef = useRef<HTMLButtonElement>(null);
-  const libraryMenuRef = useRef<HTMLDivElement>(null);
-  const attachLibraryMenu = useCallback((node: HTMLDivElement | null) => {
-    libraryMenuRef.current = node;
-    const leave = exits.sink(node);
-    return () => { libraryMenuRef.current = null; leave?.(); };
-  }, []);
   const view = currentNavigation(navigation);
   const fullScreenTask = phonePlaceOf(view.kind) === "task";
   const windowShell = shellModeFor(viewportSize.width, viewportSize.height);
@@ -532,6 +530,7 @@ export default function App() {
   const gate = fullScreenTask && !isWatchKind(view.kind);
   const phonePlace = shellMode === "phone" ? phonePlaceOf(view.kind) : null;
   const phoneNavVisible = phonePlace === "tab";
+  const inLibrary = view.kind === "library" || isLibraryDestination(view.kind);
   // Narrow desktop windows keep the bar: it holds the window buttons and moves the window.
   const topbarVisible = !(gate || phonePlace === "task") || IS_DESKTOP;
   const mainRef = useRef<HTMLElement>(null);
@@ -558,7 +557,7 @@ export default function App() {
   // Only the page: the window stays, so music and downloads carry on.
   const [pageRevision, setPageRevision] = useState(0);
   const canRefreshRef = useRef(false);
-  canRefreshRef.current = REFRESHABLE_PAGES.has(view.kind) && !accountMenuOpen && !libraryMenuOpen && !navigationMenuOpen;
+  canRefreshRef.current = REFRESHABLE_PAGES.has(view.kind) && !accountMenuOpen && !navigationMenuOpen;
   useEffect(() => startPullRefresh({
     canPull: () => canRefreshRef.current,
     refresh: async () => {
@@ -577,7 +576,9 @@ export default function App() {
     lastSidebarLinkRef.current = link;
   }, [view.kind]);
   useEffect(() => () => window.clearTimeout(navigationMenuLeaveTimerRef.current), []);
-  const activeViewKey = view.kind === "watchlist"
+  const activeViewKey = view.kind === "library"
+    ? "library"
+    : view.kind === "watchlist"
     ? "watchlist"
     : view.kind === "downloads"
     ? "downloads"
@@ -697,7 +698,6 @@ export default function App() {
   }, [activeViewKey]);
 
   useMenu(accountMenuOpen, accountMenuRef, accountMenuToggleRef, () => setAccountMenuOpen(false));
-  useMenu(libraryMenuOpen, libraryMenuRef, libraryMenuToggleRef, () => setLibraryMenuOpen(false));
 
   useEffect(() => {
     if (!accountMenuOpen) return;
@@ -706,14 +706,6 @@ export default function App() {
       accountMenuToggleRef.current?.focus();
     }, BACK_DISMISSAL_PRIORITY.accountMenu);
   }, [accountMenuOpen]);
-
-  useEffect(() => {
-    if (!libraryMenuOpen) return;
-    return registerBackDismissal(() => {
-      setLibraryMenuOpen(false);
-      libraryMenuToggleRef.current?.focus();
-    }, BACK_DISMISSAL_PRIORITY.libraryMenu);
-  }, [libraryMenuOpen]);
 
   const closeNavigationMenu = useCallback((restoreFocus = true) => {
     restoreNavigationMenuFocusRef.current = restoreFocus;
@@ -820,7 +812,8 @@ export default function App() {
       window.history.replaceState(state, "", path ?? window.location.href);
     }
 
-    commitNavigation(updated, isNavigationDestination(next.kind) ? "tab" : "forward");
+    const fromLibrary = operation === "push" && currentNavigation(navigationRef.current).kind === "library";
+    commitNavigation(updated, isNavigationDestination(next.kind) && !fromLibrary ? "tab" : "forward");
   }, [commitNavigation]);
 
   const navigateTo = useCallback((
@@ -888,15 +881,10 @@ export default function App() {
     if (previousShellModeRef.current === shellMode) return;
     previousShellModeRef.current = shellMode;
     if (navigationMenuOpenRef.current) closeNavigationMenu(false);
-    setLibraryMenuOpen(false);
   }, [shellMode, closeNavigationMenu]);
 
-  useEffect(() => {
-    if (!phoneNavVisible) setLibraryMenuOpen(false);
-  }, [phoneNavVisible]);
-
   // A page opened from a link has nothing behind it, so Back leads Home.
-  const leavePage = () => { if (!back()) go({ kind: "home" }, "replace"); };
+  const leavePage = () => { if (!back()) go({ kind: isLibraryDestination(view.kind) ? "library" : "home" }, "replace"); };
 
   const openAccountRoute = useCallback((kind: "signin" | "signup" | "profiles" | "account", accountId?: string) => {
     setAccountMenuOpen(false);
@@ -917,12 +905,6 @@ export default function App() {
       accountMenuToggleRef.current?.focus();
       return true;
     }
-    if (libraryMenuOpen) {
-      setLibraryMenuOpen(false);
-      libraryMenuToggleRef.current?.focus();
-      return true;
-    }
-
     if (navigationMenuOpenRef.current) {
       closeNavigationMenu(true);
       return true;
@@ -977,7 +959,7 @@ export default function App() {
     commitNavigation(updated, "back");
     exitRequested.current = false;
     return true;
-  }, [commitNavigation, closeNavigationMenu, libraryMenuOpen, accountMenuOpen]);
+  }, [commitNavigation, closeNavigationMenu, accountMenuOpen]);
 
   useEffect(() => {
     const current = currentNavigation(navigationRef.current);
@@ -1178,9 +1160,10 @@ export default function App() {
   const musicPlayer = useMusicPlayer();
   const musicLoaded = musicPlayer.index >= 0;
   // Scrolling down tucks the phone menu bar away; menus and Now Playing keep it.
+  // The mini player takes the tab bar's place while reading down; alone, the tab bar stays.
   const bottomBarsHidden = useBottomBarsHidden(
-    phoneNavVisible,
-    accountMenuOpen || libraryMenuOpen || navigationMenuOpen || musicPlayer.expanded,
+    phoneNavVisible && musicLoaded,
+    accountMenuOpen || navigationMenuOpen || musicPlayer.expanded,
     pageKey,
     mainRef,
   );
@@ -1285,14 +1268,14 @@ export default function App() {
                     <Icon name="menu" size={18} />
                   </button>
                 )}
-                {phonePlace === "page" ? (
+                {/* On phones the saved lists open from the Library tab, so they lead back to it. */}
+                {phonePlace === "page" || (phonePlace === "tab" && isLibraryDestination(view.kind)) ? (
                   <button className="topbar-back" type="button" aria-label="Back" onClick={leavePage}>
                     <Icon name="chevron-left" size={22} />
                   </button>
                 ) : phonePlace !== "task" && !gate && (
                   <button className="brand" type="button" aria-label="Kurogane home" onClick={() => go({ kind: "home" })}>
                     <img className="brand-logo" src={appLogo} alt="" aria-hidden="true" />
-                    <span className="brand-name">Kuro<b>gane</b></span>
                   </button>
                 )}
               </div>
@@ -1458,6 +1441,7 @@ export default function App() {
             }}
           />
         )}
+        {view.kind === "library" && <LibraryScreen items={LIBRARY_DESTINATIONS} onOpen={(destination) => navigateTo(destination as NavigationDestination)} />}
         {view.kind === "history" && (
           <HistoryScreen
             onOpenTitle={openCard}
@@ -1635,27 +1619,6 @@ export default function App() {
 
         {phoneNavVisible && (
           <>
-            {libraryMenuOpen && (
-              <div id="library-menu" className="library-menu" role="menu" aria-label="Library" ref={attachLibraryMenu}>
-                <p className="library-menu-label" aria-hidden="true">Library</p>
-                {LIBRARY_DESTINATIONS.map((item) => (
-                  <button
-                    key={item.destination}
-                    type="button"
-                    role="menuitem"
-                    className={view.kind === item.destination ? "is-active" : undefined}
-                    aria-current={view.kind === item.destination ? "page" : undefined}
-                    onClick={() => {
-                      setLibraryMenuOpen(false);
-                      navigateTo(item.destination);
-                    }}
-                  >
-                    <Icon name={item.icon} size={20} />
-                    <span>{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            )}
             <nav className="bottom-nav" aria-label="Primary">
               <Goo reach={10} />
               {PHONE_NAV_ITEMS.map((item) => (
@@ -1664,24 +1627,20 @@ export default function App() {
                   type="button"
                   className={`bottom-nav-item${view.kind === item.destination ? " is-active" : ""}`}
                   aria-current={view.kind === item.destination ? "page" : undefined}
-                  onClick={() => {
-                    setLibraryMenuOpen(false);
-                    navigateTo(item.destination, true);
-                  }}
+                  onClick={() => navigateTo(item.destination, true)}
                 >
                   <Icon name={item.icon} size={22} />
                   <span>{item.label}</span>
                 </button>
               ))}
               <button
-                ref={libraryMenuToggleRef}
                 type="button"
-                className={`bottom-nav-item${isLibraryDestination(view.kind) ? " is-active" : ""}`}
-                aria-current={isLibraryDestination(view.kind) ? "page" : undefined}
-                aria-haspopup="menu"
-                aria-expanded={libraryMenuOpen}
-                aria-controls="library-menu"
-                onClick={() => setLibraryMenuOpen((open) => !open)}
+                className={`bottom-nav-item${inLibrary ? " is-active" : ""}`}
+                aria-current={inLibrary ? "page" : undefined}
+                onClick={() => {
+                  if (view.kind === "library") scrollPageToTop(true);
+                  else go({ kind: "library" }, "replace");
+                }}
               >
                 <Icon name="bookmark" size={22} />
                 <span>Library</span>

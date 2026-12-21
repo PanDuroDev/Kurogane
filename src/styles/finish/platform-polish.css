@@ -20,8 +20,7 @@ body {
 
 /* ---------- Vibrancy chrome ---------- */
 
-.account-menu-popover,
-.library-menu {
+.account-menu-popover {
   border-color: var(--line);
 }
 
@@ -142,11 +141,8 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
 
 .app[data-shell="phone"] .bottom-nav-item.is-active {
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
 }
-/* While the Library menu is open, only Library is lit. */
-.app[data-shell="phone"] .bottom-nav-item[aria-expanded="true"] { color: var(--accent); }
-.app[data-shell="phone"] .bottom-nav:has([aria-expanded="true"]) .bottom-nav-item.is-active:not([aria-expanded="true"]) { color: var(--muted); }
 
 /* Browse filters: genre and type side by side, so results start sooner. */
 @media (max-width: 600px) {

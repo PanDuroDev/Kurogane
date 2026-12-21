@@ -61,7 +61,8 @@ html body .search-page > .section-head h1 {
   color: var(--text);
   font-size: var(--font-size-page);
   font-weight: 700;
-  line-height: 1.2;
+  /* Room for the tails of g and y, which the ellipsis would cut off. */
+  line-height: 1.3;
   letter-spacing: -0.03em;
   text-overflow: ellipsis;
   white-space: nowrap;

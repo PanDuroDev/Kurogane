@@ -7,6 +7,8 @@ export type ContextMenuItem = {
   label: string;
   icon: IconName;
   onSelect: () => void;
+  /** Takes something away: red, and last in the menu. */
+  destructive?: boolean;
   /** Leaves the menu up, for an item that changes what the menu shows. */
   keepOpen?: boolean;
 };
@@ -114,7 +116,7 @@ export function ContextMenu({
         {title && <p className="card-context-title" dir="auto" aria-hidden="true">{title}</p>}
         {note && <p className="card-context-note" role="status">{note}</p>}
         {items.map((item) => (
-          <button key={item.label} type="button" role="menuitem" onClick={() => { if (!item.keepOpen) onClose(); item.onSelect(); }}>
+          <button key={item.label} type="button" role="menuitem" className={item.destructive ? "is-destructive" : undefined} onClick={() => { if (!item.keepOpen) onClose(); item.onSelect(); }}>
             <span>{item.label}</span>
             <Icon name={item.icon} size={16} />
           </button>

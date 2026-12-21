@@ -631,10 +631,10 @@ export function NowPlaying() {
         </button>
         <div className="now-playing-tabs" role="group" aria-label="Side panel">
           <button type="button" aria-pressed={panel === "lyrics"} disabled={item.kind === "station"} onClick={() => setPanel(panel === "lyrics" ? null : "lyrics")}>
-            <Icon name="lyrics" size={16} /> <span>Lyrics</span>
+            <span>Lyrics</span>
           </button>
           <button type="button" aria-pressed={panel === "queue"} onClick={() => setPanel(panel === "queue" ? null : "queue")}>
-            <Icon name="queue" size={16} /> <span>Up next</span>
+            <span>Up next</span>
           </button>
         </div>
       </header>

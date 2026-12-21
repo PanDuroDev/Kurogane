@@ -455,7 +455,7 @@
 
 /* Scrolling down tucks the menu bar below the screen, like YouTube, and
    scrolling up brings it back (lib/bottom-bars.ts sets data-bars). Everything
-   stacked over the bar (the mini player, notices, the Library menu) drops by
+   stacked over the bar (the mini player, notices) drops by
    the same --bottom-bars-drop, so nothing floats over the gap it leaves.
    `translate`, not `transform`: their entrances and swipes keep working, and
    nothing is laid out again. Keyboard focus in the bar brings it back. */
@@ -467,7 +467,7 @@
   --bottom-bars-drop: calc(var(--bottom-nav-height) + 8px);
 }
 
-.app[data-shell="phone"] :is(.bottom-nav, .music-mini, .update-banner, .storage-full-notice, .library-menu) {
+.app[data-shell="phone"] :is(.bottom-nav, .music-mini, .update-banner, .storage-full-notice) {
   translate: 0 var(--bottom-bars-drop);
   transition: translate var(--motion-menu) var(--ease-sheet);
 }
@@ -478,30 +478,6 @@
   translate: 0 calc(100% + 10px + env(safe-area-inset-bottom) + 28px);
   transition-duration: .7s;
   transition-timing-function: cubic-bezier(.45, 0, .3, 1);
-}
-
-/* Keep floating menus and update notices clear of the lifted navigation. */
-.app[data-shell="phone"] .library-menu {
-  bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 20px);
-}
-
-.library-menu {
-  position: fixed;
-  inset-inline: var(--space-2);
-  bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--space-2));
-  z-index: 70;
-  display: grid;
-  gap: 2px;
-}
-
-.library-menu button {
-  text-align: start;
-}
-
-.library-menu button:hover,
-.library-menu button:focus-visible {
-  border-color: var(--line);
-  background: var(--soft);
 }
 
 /* ---------- Phone top bar ---------- */
@@ -547,7 +523,6 @@
   .navigation-menu-close,
   .searchbox button,
   .bottom-nav-item,
-  .library-menu button,
   .account-menu-popover button[role="menuitem"] {
     min-width: var(--hit-touch);
     min-height: var(--hit-touch);

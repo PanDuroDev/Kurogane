@@ -37,20 +37,20 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
-  --accent: #0a84ff;
-  --accent-hover: #409cff;
+  --accent: #0091ff;
+  --accent-hover: #4db2ff;
   /* Behind white text: a little darker than the accent, so the text reads. */
   --accent-fill: #0071e3;
   --accent-fill-hover: #0062cc;
-  --accent-tint: rgba(10, 132, 255, .16);
-  --accent-tint-strong: rgba(10, 132, 255, .28);
+  --accent-tint: rgba(0, 145, 255, .16);
+  --accent-tint-strong: rgba(0, 145, 255, .28);
   --accent-soft-text: #bdbdc1;
-  --accent-text: #409cff;
+  --accent-text: #4db2ff;
   --accent-contrast: #ffffff;
   --accent-surface: #3a3a3c;
   --selection-surface: #3a3a3c;
   --selection-text: #f5f5f7;
-  --focus-ring: #409cff;
+  --focus-ring: #4db2ff;
   --white: #ffffff;
   --black: #000000;
   --status-success-fg: #a4e6b6;
@@ -59,7 +59,7 @@
   --status-warning-bg: #352a12;
   --status-error-fg: #ff9b9b;
   --status-error-bg: #381c1c;
-  --progress-fill: #0a84ff;
+  --progress-fill: #0091ff;
   --progress-track: #555557;
   --artwork-scrim: rgba(0, 0, 0, .82);
   --skeleton-highlight: #48484a;
@@ -68,7 +68,7 @@
   --topbar-bg: rgba(28, 28, 30, .92);
   --topbar-solid: #1c1c1e;
   --window-control-inactive: #5c5c5e;
-  --accent-glow: rgba(10, 132, 255, .14);
+  --accent-glow: rgba(0, 145, 255, .14);
 
   /* Shared 4px spacing scale, control sizing and shape/elevation contract.
      Corners follow macOS/iOS: 8px controls, 12px cards, 14px grouped surfaces. */
@@ -141,17 +141,17 @@
   --muted: #68686d;
   --placeholder: #68686d;
   --disabled: #68686d;
-  --accent: #007aff;
+  --accent: #0088ff;
   --accent-hover: #0062cc;
-  --accent-tint: rgba(0, 122, 255, .10);
-  --accent-tint-strong: rgba(0, 122, 255, .18);
+  --accent-tint: rgba(0, 136, 255, .10);
+  --accent-tint-strong: rgba(0, 136, 255, .18);
   --accent-soft-text: #68686d;
   --accent-text: #0062cc;
   --accent-contrast: #ffffff;
   --accent-surface: #e5e5ea;
   --selection-surface: #e5e5ea;
   --selection-text: #1d1d1f;
-  --focus-ring: #007aff;
+  --focus-ring: #0088ff;
   --white: #ffffff;
   --black: #000000;
   --status-success-fg: #176b3a;
@@ -160,7 +160,7 @@
   --status-warning-bg: #fff4d9;
   --status-error-fg: #b42318;
   --status-error-bg: #fdedea;
-  --progress-fill: #007aff;
+  --progress-fill: #0088ff;
   --progress-track: #d4d4d4;
   --artwork-scrim: rgba(0, 0, 0, .82);
   --skeleton-highlight: #e9e9ef;
@@ -169,7 +169,7 @@
   --topbar-bg: rgba(249, 249, 251, .92);
   --topbar-solid: #f9f9fb;
   --window-control-inactive: #d1d1d6;
-  --accent-glow: rgba(0, 122, 255, .10);
+  --accent-glow: rgba(0, 136, 255, .10);
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, .12);
   --shadow-dialog: 0 12px 32px rgba(0, 0, 0, .16);
 }

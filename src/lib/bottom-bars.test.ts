@@ -87,7 +87,7 @@ describe("bottom bar CSS", () => {
         stacked.add(`.${match[1]}`);
       }
     }
-    expect([...stacked].sort()).toEqual([".library-menu", ".music-mini", ".storage-full-notice", ".update-banner"]);
+    expect([...stacked].sort()).toEqual([".music-mini", ".storage-full-notice", ".update-banner"]);
     for (const selector of stacked) expect(together).toContain(selector);
   });
 

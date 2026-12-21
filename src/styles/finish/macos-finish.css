@@ -649,13 +649,6 @@ body:has(.player.is-native-fullscreen) .app[data-tauri-windows="true"]::after {
    Same translucent sidebar material, sentence-case group labels, white
    labels with accent icons and a soft pill for the current page. Rows stay
    44px tall on touch screens. */
-html body .library-menu {
-  border: 0;
-  background: color-mix(in srgb, var(--bg-deep) 82%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
-  color: var(--text);
-}
 /* The side menu is the wide window's sidebar slid over the page: the same
    column and links (window-bars.css), with the window buttons left above it
    in its top strip and its close button level with them.
@@ -705,7 +698,7 @@ html body .navigation-menu-drawer .sidebar-groups {
   padding: 5px;
   overflow: hidden auto;
 }
-/* Settings, alone at the bottom, under a hairline. */
+/* Settings, after the lists, under a hairline. */
 html body .navigation-menu-drawer .sidebar-group:last-child {
   margin-inline: 4px;
   padding-top: 8px;
@@ -735,49 +728,6 @@ html body .navigation-menu-close {
 html body .navigation-menu-close:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 html body .navigation-menu-close:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 html body .navigation-menu-close > svg { width: 14px; height: 14px; }
-html body .library-menu-label {
-  margin: 0 0 4px;
-  padding: 6px 12px 0;
-  color: var(--muted);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-html body .library-menu button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text);
-  font-size: var(--font-size-callout);
-  font-weight: 500;
-}
-html body .library-menu button > svg {
-  color: var(--accent);
-}
-html body .library-menu button:hover {
-  border: 0;
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--text);
-}
-html body .library-menu button.is-active {
-  border: 0;
-  background: color-mix(in srgb, var(--text) 13%, transparent);
-  color: var(--text);
-}
-html body .library-menu {
-  padding: 8px;
-  border-radius: 16px;
-  box-shadow:
-    inset 0 0 0 .5px color-mix(in srgb, var(--text) 16%, transparent),
-    0 18px 48px rgba(0, 0, 0, .4);
-}
-html body .library-menu button { width: 100%; }
 
 /* ---------- Watch page: toolbar ----------
    A macOS toolbar: round back chevron, and Previous / Next as one capsule
@@ -1027,12 +977,15 @@ html body .card-context-menu > button {
   cursor: pointer;
 }
 html body .card-context-menu > button svg { flex: 0 0 auto; color: var(--muted); }
+html body .card-context-menu > button.is-destructive,
+html body .card-context-menu > button.is-destructive svg { color: var(--destructive); }
 html body .card-context-menu > button:is(:hover, :focus-visible, :active) {
   outline: none;
   background: var(--accent-fill);
   color: #fff;
 }
 html body .card-context-menu > button:is(:hover, :focus-visible, :active) svg { color: #fff; }
+html body .card-context-menu > button.is-destructive:is(:hover, :focus-visible, :active) { background: #d70015; }
 /* Touch: iOS-size rows. */
 @media (hover: none), (pointer: coarse) {
   html body .card-context-menu { min-width: 230px; border-radius: var(--radius-surface); }

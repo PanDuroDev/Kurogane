@@ -36,7 +36,7 @@ export function useDownloadItems(url: string, onChoose: () => void): ContextMenu
   if (!ready || !canDownloadEpisode(url)) return [];
   const kept = saved.find((entry) => entry.episode.url === url);
   // A file that can't be deleted stays on the Downloads page, where it can be tried again.
-  if (kept) return [{ label: "Remove download", icon: "delete", onSelect: () => void removeEpisode(kept).catch(() => undefined) }];
+  if (kept) return [{ label: "Remove download", icon: "delete", destructive: true, onSelect: () => void removeEpisode(kept).catch(() => undefined) }];
   const job = jobs.find((entry) => entry.episode.url === url);
   if (!job) return [{ label: "Download", icon: "download", keepOpen: true, onSelect: onChoose }];
   if (job.status !== "failed") return [];

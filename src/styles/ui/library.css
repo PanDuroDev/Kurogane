@@ -7,6 +7,13 @@
 .schedule-page { min-width: 0; padding-bottom: 48px; }
 .history-page { margin-top: 8px; }
 
+/* The Library tab: one row for each list. */
+.library-links { --row-art: 24px; }
+.library-links .library-row-button { min-height: 52px; }
+.library-links svg:first-child { justify-self: center; color: var(--accent); }
+.library-links svg:last-child { color: var(--muted); }
+.library-links .library-row-title { font-weight: 500; }
+
 /* ---------- Grouped list ---------- */
 .library-group + .library-group { margin-top: 26px; }
 .library-group-title {
