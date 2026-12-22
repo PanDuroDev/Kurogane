@@ -4,7 +4,7 @@
    into a G, a light crosses the glass, and it all fades away.
    src/lib/splash.ts adds it, starts it (.is-playing) and removes it. The
    styles live here because the CSP blocks \3c style> inside the SVG. */
-.splash {
+.splash, .app-mark {
   --splash-tone-1: #c4ecff;
   --splash-tone-2: #5cc0ff;
   --splash-tone-3: #2a6bff;
@@ -12,6 +12,8 @@
   --splash-tone-5: #6d45fb;
   --splash-edge-1: #fff;
   --splash-edge-2: #9fc4ff;
+}
+.splash {
   position: fixed;
   inset: 0;
   z-index: 2147483001;
@@ -19,7 +21,7 @@
   place-items: center;
   background: var(--bg);
 }
-:root[data-theme="light"] .splash {
+:root[data-theme="light"] :is(.splash, .app-mark) {
   /* Deeper, or the glass fades into the light page. */
   --splash-tone-1: #63c1ff;
   --splash-tone-2: #2492ff;

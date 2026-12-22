@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { anime as fetchAnime, browse, browseFilters, home as fetchHome, keptAnswers, readProgress, removeProgress } from "../lib/api";
 import type { BrowseFilterOptions, BrowseResult, BrowseSelection, Card, Home, Progress } from "../lib/api";
 import {
@@ -54,6 +54,17 @@ type CatalogueActions = {
   /** Opens Browse with a genre or type, for a shelf's "See all". */
   browseTo?: (selection: BrowseSelection, provider: string) => void;
 };
+
+/** One of the provider's own shelves, with its "See all". */
+const DiscoverShelf = memo(function DiscoverShelf({ entry, provider, open, browseTo }: {
+  entry: DiscoverSection;
+  provider: string;
+  open: (item: Card) => void;
+  browseTo?: CatalogueActions["browseTo"];
+}) {
+  const seeAll = useCallback(() => browseTo?.(entry.seeAll as BrowseSelection, provider), [browseTo, entry.seeAll, provider]);
+  return <Rail title={entry.title} items={entry.items} open={open} onSeeAll={entry.seeAll && browseTo ? seeAll : undefined} />;
+});
 
 function Shelves({ section, provider, open, resume, browseTo }: {
   section: ProviderSection;
@@ -198,7 +209,7 @@ function Shelves({ section, provider, open, resume, browseTo }: {
     return () => { live = false; };
   }, [lastWatchedAnimeUrl, filters, lastWatched?.name]);
 
-  const libraryShelf = (list: "watchlist" | "favorites"): Card[] =>
+  const libraryShelf = useCallback((list: "watchlist" | "favorites"): Card[] =>
     library.entries
       .filter((entry) => entry.lists.includes(list) && providerSection(entry.providerId) === section)
       .sort((left, right) => right.updatedAt - left.updatedAt)
@@ -210,9 +221,12 @@ function Shelves({ section, provider, open, resume, browseTo }: {
         providerId: entry.providerId,
         mediaId: entry.mediaId,
         canonicalWorkId: entry.canonicalWorkId,
-      }));
-  const watchlist = libraryShelf("watchlist");
-  const favorites = libraryShelf("favorites");
+      })), [library.entries, section]);
+  const watchlist = useMemo(() => libraryShelf("watchlist"), [libraryShelf]);
+  const favorites = useMemo(() => libraryShelf("favorites"), [libraryShelf]);
+  // The same functions each time: shelves arrive one by one, and one that
+  // arrives must not draw every other shelf again.
+  const openCard = useCallback((item: Card) => open(item.url), [open]);
 
   const discovered = (key: string) => discover.find((entry) => entry.key === key);
   const shown = state.status === "success" ? state.data : kept;
@@ -221,17 +235,11 @@ function Shelves({ section, provider, open, resume, browseTo }: {
   if (spotlightReady && newest.length) spotlightItems.current ??= newest;
   const spotlight = spotlightReady ? spotlightPick(spotlightItems.current ?? []) : null;
   const shelf = (entry: DiscoverSection | undefined) => entry && (
-    <Rail
-      key={entry.key}
-      title={entry.title}
-      items={entry.items}
-      open={(item) => open(item.url)}
-      onSeeAll={entry.seeAll && browseTo ? () => browseTo(entry.seeAll as BrowseSelection, provider) : undefined}
-    />
+    <DiscoverShelf key={entry.key} entry={entry} provider={provider} open={openCard} browseTo={browseTo} />
   );
   const remoteRail = (title: string) => {
     const rail = shown?.rails.find((entry) => entry.title === title);
-    return rail ? <Rail key={rail.title} title={rail.title} items={rail.items} open={(item) => open(item.url)} /> : null;
+    return rail ? <Rail key={rail.title} title={rail.title} items={rail.items} open={openCard} /> : null;
   };
   const otherRemoteRails = shown?.rails.filter(
     (rail) => rail.title !== "Latest episodes" && rail.title !== "Recently added",
@@ -279,7 +287,7 @@ function Shelves({ section, provider, open, resume, browseTo }: {
           ) : null}
           {remoteRail("Latest episodes")}
           {watchlist.length > 0 && (
-            <Rail title="Your Watchlist" items={watchlist} open={(item) => open(item.url)} />
+            <Rail title="Your Watchlist" items={watchlist} open={openCard} />
           )}
           {because && (
             <Rail
@@ -292,13 +300,13 @@ function Shelves({ section, provider, open, resume, browseTo }: {
           {shown && shelf(discovered("new-releases"))}
           {shown && shelf(discovered("top-rated"))}
           {favorites.length > 0 && (
-            <Rail title="Your Favorites" items={favorites} open={(item) => open(item.url)} />
+            <Rail title="Your Favorites" items={favorites} open={openCard} />
           )}
           {shown && (
             <>
               {remoteRail("Recently added")}
               {otherRemoteRails.map((rail) => (
-                <Rail key={rail.title} title={rail.title} items={rail.items} open={(item) => open(item.url)} />
+                <Rail key={rail.title} title={rail.title} items={rail.items} open={openCard} />
               ))}
               {shelf(discovered("movies"))}
               {/* "Because you watched" already shows its genre. */}

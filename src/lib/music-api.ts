@@ -257,7 +257,6 @@ export function unframe(answer: ArrayBuffer, kind: "image" | "audio"): Blob {
 }
 
 export const musicImageBlob = async (url: string) => unframe(await invoke<ArrayBuffer>("music_image", { url }), "image");
-export const musicImage = async (url: string) => URL.createObjectURL(await musicImageBlob(url));
 
 export type DownloadProgress = { received: number; total: number | null };
 

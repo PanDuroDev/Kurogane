@@ -642,8 +642,21 @@ export function serializeRoute(route: AppRoute): string | null {
   }
 }
 
+/** Asked for on every render of every card, about the same addresses. */
+const animeSlugs = new Map<string, string | null>();
+const ANIME_SLUGS_KEPT = 5000;
+
 /** Extract an anime slug only from the canonical, trusted Anime3rb title URL shape. */
 export function animeSlugFromUrl(value: string): string | null {
+  const known = animeSlugs.get(value);
+  if (known !== undefined) return known;
+  if (animeSlugs.size >= ANIME_SLUGS_KEPT) animeSlugs.clear();
+  const slug = readAnimeSlug(value);
+  animeSlugs.set(value, slug);
+  return slug;
+}
+
+function readAnimeSlug(value: string): string | null {
   try {
     const url = new URL(value);
     if (

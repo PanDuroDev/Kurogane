@@ -298,11 +298,11 @@ assert.ok(
   "the profile picker no longer covers the whole window as a fixed layer",
 );
 
-assert.ok(!/round_corners/.test(appRust + installerRust), "the implementation no longer relies on the system-defined DWM radius");
+assert.ok(!/round_corners/.test(appRust), "the implementation no longer relies on the system-defined DWM radius");
 assert.match(
   installerRust,
-  /pub fn style_window[\s\S]*?window\.set_shadow\(true\)[\s\S]*?square_corners\(&window\)/,
-  "the installer restores its native shadow and square-corner treatment",
+  /pub fn style_window[\s\S]*?window\.set_shadow\(true\)[\s\S]*?round_corners\(&window\)/,
+  "the installer restores its native shadow and takes Windows' own rounded corners",
 );
 
 // Round icon buttons: every side takes the same size, and rows never squeeze them.

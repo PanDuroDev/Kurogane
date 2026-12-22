@@ -6,7 +6,7 @@ import { openRing, roomResponse } from "./sound-room";
 vi.mock("./music-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./music-api")>()),
   musicStream: vi.fn(async ({ id }: { id: string }) => ({ url: `https://cdn.example/${id}.mp3`, fullLength: true })),
-  musicImage: vi.fn(async () => "blob:art"),
+  musicImageBlob: vi.fn(async () => new Blob(["art"])),
 }));
 vi.mock("./music-downloads", () => ({ downloadedFile: async () => null }));
 vi.mock("./music-library", () => ({ localTrackFile: vi.fn(), musicArtUrl: async () => "blob:art", rememberPlayed: vi.fn() }));

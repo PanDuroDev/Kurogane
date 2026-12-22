@@ -40,19 +40,19 @@ async function start(): Promise<void> {
   await waitForE2EHarness();
   installNativeContextMenuGuard();
   startTooltips();
-  const installer = installerInfo();
-  await replayJournal();
+  // Side by side: the splash shows while the journal is still being read.
+  const journal = replayJournal();
+  const info = await installerInfo();
+  const installerMode = info && info.mode !== "app" ? info.mode : null;
+  // The installer uses this page too, and the e2e journeys click right away.
+  const playSplash = installerMode || import.meta.env.MODE === "e2e" ? null : showSplash();
+
+  await journal;
   lockProfileForNewSession();
   splitSharedProfileData();
 
   const root = document.getElementById("root");
   if (!root) throw new Error("The application root element is missing.");
-
-  const info = await installer;
-  const installerMode = info && info.mode !== "app" ? info.mode : null;
-
-  // The installer uses this page too, and the e2e journeys click right away.
-  const playSplash = installerMode || import.meta.env.MODE === "e2e" ? null : showSplash();
 
   ReactDOM.createRoot(root).render(
     <React.StrictMode>

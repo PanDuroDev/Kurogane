@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   addPersonalLibraryRecord,
   findPersonalLibraryRecord,
@@ -39,30 +39,54 @@ function includesList(
   return Boolean(findPersonalLibraryRecord(entries, target)?.lists.includes(collection));
 }
 
+/*
+ * One reading of the saved lists, shared by everything on screen. Every card
+ * has a heart that asks for them, and each used to read and copy them all.
+ */
+let shared: PersonalLibraryRecord[] | null = null;
+const listeners = new Set<() => void>();
+let stopWatching: (() => void) | null = null;
+
+function readShared(): PersonalLibraryRecord[] {
+  stopWatching ??= watch();
+  return (shared ??= readPersonalLibrary());
+}
+
+function reread() {
+  shared = null;
+  for (const listener of listeners) listener();
+}
+
+function watch(): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === PERSONAL_LIBRARY_STORAGE_KEY) reread();
+  };
+  const unsubscribeAccounts = subscribeAccounts(reread);
+  window.addEventListener(CHANGE_EVENT, reread);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    unsubscribeAccounts();
+    window.removeEventListener(CHANGE_EVENT, reread);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
+    // The next page to ask reads the device again.
+    stopWatching?.();
+    stopWatching = null;
+    shared = null;
+  };
+}
+
 export function usePersonalLibrary() {
-  const [entries, setEntries] = useState<PersonalLibraryRecord[]>(readPersonalLibrary);
-  const refresh = useCallback(() => setEntries(readPersonalLibrary()), []);
+  const entries = useSyncExternalStore(subscribe, readShared);
 
-  useEffect(() => {
-    const onChange = () => refresh();
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== PERSONAL_LIBRARY_STORAGE_KEY) return;
-      refresh();
-    };
-    const unsubscribeAccounts = subscribeAccounts(onChange);
-    window.addEventListener(CHANGE_EVENT, onChange);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      unsubscribeAccounts();
-      window.removeEventListener(CHANGE_EVENT, onChange);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, [refresh]);
-
-  const publish = useCallback(() => {
-    refresh();
-    window.dispatchEvent(new Event(CHANGE_EVENT));
-  }, [refresh]);
+  const publish = useCallback(() => window.dispatchEvent(new Event(CHANGE_EVENT)), []);
 
   const add = useCallback((
     collection: PersonalLibraryList,

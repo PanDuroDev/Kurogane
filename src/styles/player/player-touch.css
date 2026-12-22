@@ -50,8 +50,8 @@
     right: var(--right);
     bottom: var(--base);
   }
-  .player .controls .transport { padding: 0; }
-  .player .controls :is(.play-toggle, .next-toggle, .volume-wrap) { display: none; }
+  .player .controls .row-end { margin: 0; }
+  .player .controls :is(.play-toggle, .next-toggle, .volume-wrap, .clock) { display: none; }
   .player:is(.is-native-fullscreen, .theater) .controls .next-toggle { display: grid; }
   .player:fullscreen .controls .next-toggle { display: grid; }
   /* Near the end the Next pill takes its place. */
@@ -154,7 +154,7 @@
   .player .controls .transport { margin-inline-start: auto; }
   .player:not(.hide, [data-top-cue], :fullscreen, .theater, .is-native-fullscreen) video::-webkit-media-text-track-container { transform: translateY(-78px) !important; }
   .player .controls .next-toggle { display: grid; }
-  .player .controls .volume-wrap { display: flex; }
+  .player .controls .volume-wrap { display: flex; order: -1; }
   .player .controls .next-toggle,
   .player .controls .fullscreen-toggle,
   .player .controls .volume-wrap .btn,

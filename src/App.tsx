@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { exit, onBackButtonPress } from "@tauri-apps/api/app";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -27,7 +27,7 @@ import {
 } from "./lib/navigation-history";
 import { parseRoute, providerUrlFromMediaId, serializeRoute, type AppRoute, type MusicRouteSource } from "./lib/routes";
 import { MiniPlayer, NowPlaying } from "./components/music/MusicPlayer";
-import { pauseMusic, stopMusic, setExpanded as setMusicExpanded, useMusicPlayer } from "./lib/music-player";
+import { pauseMusic, stopMusic, setExpanded as setMusicExpanded, useMusicValue } from "./lib/music-player";
 import { setYouTubeHidden } from "./lib/youtube-player";
 import { startMusicIsland } from "./lib/music-island";
 import { startAndroidMusic } from "./lib/android-music";
@@ -175,6 +175,8 @@ function shellModeFor(width: number, height: number): ShellMode {
   return "tablet";
 }
 
+const currentShellMode = () => shellModeFor(window.innerWidth, window.innerHeight);
+
 function isNavigationDestination(kind: View["kind"]): boolean {
   return kind === "library" || NAVIGATION_GROUPS.some((group) => group.items.some((item) => item.destination === kind));
 }
@@ -218,17 +220,15 @@ function showsSearch(kind: View["kind"], phone: boolean): boolean {
   return phonePlaceOf(kind) !== "task" && !["account", "provider-not-found", "not-found"].includes(kind);
 }
 
-/** The catalogue page a view belongs to, when it belongs to one. */
+/** The catalogue page a view belongs to; none for Browse, which shows them all. */
 function sectionOf(view: View): ProviderSection | undefined {
   switch (view.kind) {
     case "home":
       return "anime";
     case "movies":
       return "movies";
-    case "browse":
-      return providerSection(view.provider);
     case "search":
-      return view.section ?? providerSection(view.provider);
+      return view.section ?? (view.provider ? providerSection(view.provider) : undefined);
     case "anime":
     case "watch":
     case "watch-media":
@@ -240,9 +240,12 @@ function sectionOf(view: View): ProviderSection | undefined {
 
 /**
  * Whose providers a search looks in: the page's own, or, on Library, Schedule
- * and the like, those of the catalogue page seen last. Never both at once.
+ * and the like, those of the catalogue page seen last. Browse, and results of a
+ * search made there, have no section: every provider is asked.
  */
-function searchSectionOf({ entries, index }: NavigationHistory<View>): ProviderSection {
+function searchSectionOf({ entries, index }: NavigationHistory<View>): ProviderSection | undefined {
+  const { kind } = entries[index];
+  if (kind === "browse" || kind === "search") return sectionOf(entries[index]);
   for (let at = index; at >= 0; at--) {
     const section = sectionOf(entries[at]);
     if (section) return section;
@@ -538,10 +541,8 @@ export default function App() {
   const nextEntryIdRef = useRef(initialNavigationId + 1);
   const exitRequested = useRef(false);
   const [query, setQuery] = useState("");
-  const [viewportSize, setViewportSize] = useState(() => ({
-    width: typeof window === "undefined" ? 1280 : window.innerWidth,
-    height: typeof window === "undefined" ? 800 : window.innerHeight,
-  }));
+  // Only the mode is kept, so resizing the window renders the app when it changes, not at every step.
+  const [windowShell, setWindowShell] = useState(currentShellMode);
   const [windowMaximized, setWindowMaximized] = useState(false);
   const [accountRevision, setAccountRevision] = useState(0);
   const accountIdRef = useRef(getCurrentAccountId());
@@ -567,7 +568,6 @@ export default function App() {
   const restoreNavigationMenuFocusRef = useRef(true);
   const view = currentNavigation(navigation);
   const fullScreenTask = phonePlaceOf(view.kind) === "task";
-  const windowShell = shellModeFor(viewportSize.width, viewportSize.height);
   // Watching, signing in and choosing a profile take the whole window: wide
   // windows drop the sidebar for them, as narrower ones always do.
   const shellMode = fullScreenTask && windowShell !== "phone" ? "tablet" : windowShell;
@@ -665,9 +665,7 @@ export default function App() {
   const previousViewKey = useRef(activeViewKey);
 
   useEffect(() => {
-    const updateViewport = () => {
-      setViewportSize({ width: window.innerWidth, height: window.innerHeight });
-    };
+    const updateViewport = () => setWindowShell(currentShellMode());
     window.addEventListener("resize", updateViewport);
     return () => window.removeEventListener("resize", updateViewport);
   }, []);
@@ -884,8 +882,8 @@ export default function App() {
         // From Movies & TV it opens on what that page shows.
         go({
           kind: "browse",
-          ...(sectionOf(current) === "movies"
-            ? { provider: current.kind === "browse" && current.provider ? current.provider : getSectionProvider("movies") }
+          ...(current.kind === "browse" ? { provider: current.provider }
+            : sectionOf(current) === "movies" ? { provider: getSectionProvider("movies") }
             : {}),
           page: 1,
           genre: null,
@@ -941,14 +939,6 @@ export default function App() {
     previousShellModeRef.current = shellMode;
     if (navigationMenuOpenRef.current) closeNavigationMenu(false);
   }, [shellMode, closeNavigationMenu]);
-
-  // A page opened from a link has nothing behind it, so Back leads to the page it belongs to.
-  const leavePage = () => {
-    if (back()) return;
-    const parent = isLibraryDestination(view.kind) ? "library"
-      : view.kind === "anime" && providerSection(view.providerId) === "movies" ? "movies" : "home";
-    go({ kind: parent }, "replace");
-  };
 
   const openAccountRoute = useCallback((kind: "signin" | "signup" | "profiles" | "account", accountId?: string) => {
     setAccountMenuOpen(false);
@@ -1024,6 +1014,15 @@ export default function App() {
     exitRequested.current = false;
     return true;
   }, [commitNavigation, closeNavigationMenu, accountMenuOpen]);
+
+  // A page opened from a link has nothing behind it, so Back leads to the page it belongs to.
+  const leavePage = useCallback(() => {
+    if (back()) return;
+    const left = currentNavigation(navigationRef.current);
+    const parent = isLibraryDestination(left.kind) ? "library"
+      : left.kind === "anime" && providerSection(left.providerId) === "movies" ? "movies" : "home";
+    go({ kind: parent }, "replace");
+  }, [back, go]);
 
   useEffect(() => {
     const current = currentNavigation(navigationRef.current);
@@ -1183,7 +1182,7 @@ export default function App() {
   };
 
   // Home rails mix episodes and titles: episode cards can open Watch directly.
-  const openCard = (url: string) => {
+  const openCard = useCallback((url: string) => {
     const identity = mediaIdentityFromUrl(url);
     if (url.includes("/episode/")) {
       go({
@@ -1204,7 +1203,7 @@ export default function App() {
         mediaKind: "anime",
       });
     }
-  };
+  }, [go]);
 
   const runSearch = (value: string, provider?: string, section = searchSectionOf(navigationRef.current)) => {
     const current = currentNavigation(navigationRef.current);
@@ -1221,13 +1220,13 @@ export default function App() {
   // macOS keeps its own traffic lights over the top bar (tauri.macos.conf.json).
   const nativeWindowControls = IS_MACOS && isTauri();
   const searchInputValue = view.kind === "search" ? view.draft : query;
-  const musicPlayer = useMusicPlayer();
-  const musicLoaded = musicPlayer.index >= 0;
+  const musicLoaded = useMusicValue((player) => player.index >= 0);
+  const musicExpanded = useMusicValue((player) => player.expanded);
   // Scrolling down tucks the phone menu bar away; menus and Now Playing keep it.
   // The mini player takes the tab bar's place while reading down; alone, the tab bar stays.
   const bottomBarsHidden = useBottomBarsHidden(
     phoneNavVisible && musicLoaded,
-    accountMenuOpen || navigationMenuOpen || musicPlayer.expanded,
+    accountMenuOpen || navigationMenuOpen || musicExpanded,
     pageKey,
     mainRef,
   );
@@ -1263,6 +1262,234 @@ export default function App() {
   );
 
   const searchVisible = showsSearch(view.kind, shellMode === "phone");
+
+  const searchSection = searchSectionOf(navigation);
+  const searchIn = useCallback((section: ProviderSection | undefined) => {
+    const current = currentNavigation(navigationRef.current);
+    if (current.kind === "search") go({ kind: "search", query: current.query, draft: current.draft, section }, "replace");
+  }, [go]);
+
+  // A search being typed changes only its draft, which the results don't show.
+  const shownRef = useRef(view);
+  if (view.kind !== "search" || routePath(view) !== routePath(shownRef.current)) shownRef.current = view;
+  const shown = shownRef.current;
+  // The page is the costly part to render, so it is kept while only what is
+  // around it changes, such as a letter in the search field. A change to the
+  // profile's data (`accountRevision`) has it read that data again.
+  const page = useMemo(() => (
+    <>
+      {shown.kind === "provider-not-found" && (
+        <EmptyState error level={1} icon="warning" title="Provider unavailable" actions={<Button variant="primary" onClick={() => go({ kind: "home" })}>Go home</Button>}>
+          This link uses the provider "{shown.providerId}", which is not registered in this version of Kurogane.
+        </EmptyState>
+      )}
+      {shown.kind === "not-found" && (
+        <EmptyState error level={1} icon="search" title="Page not found" actions={<Button variant="primary" onClick={() => go({ kind: "home" })}>Go home</Button>}>
+          This page doesn't exist, or this version of Kurogane can't open it.
+        </EmptyState>
+      )}
+      {(shown.kind === "home" || shown.kind === "movies") && (
+        <HomeScreen
+          key={shown.kind}
+          section={shown.kind === "home" ? "anime" : "movies"}
+          open={openCard}
+          browseTo={(selection, provider) => go({
+            kind: "browse",
+            ...(shown.kind === "movies" ? { provider } : {}),
+            page: 1,
+            genre: selection.genre,
+            catalogType: selection.catalogType,
+            sort: selection.sort ?? null,
+          })}
+          resume={(url, play) => {
+            const identity = mediaIdentityFromUrl(url);
+            go({
+              kind: "watch",
+              url,
+              number: play,
+              providerId: identity.providerId,
+              mediaId: identity.mediaId,
+            });
+          }}
+        />
+      )}
+      {shown.kind === "library" && <LibraryScreen items={LIBRARY_DESTINATIONS} onOpenTitle={openCard} onOpen={(destination) => navigateTo(destination as NavigationDestination)} />}
+      {shown.kind === "history" && (
+        <HistoryScreen
+          onOpenTitle={openCard}
+          onOpenEpisode={(url, number) => {
+            const identity = mediaIdentityFromUrl(url);
+            go({
+              kind: "watch",
+              url,
+              number,
+              providerId: identity.providerId,
+              mediaId: identity.mediaId,
+            });
+          }}
+          onBrowse={() => go({ kind: "browse", page: 1, genre: null, catalogType: null })}
+        />
+      )}
+      {shown.kind === "favorites" && (
+        <FavoritesScreen open={openCard} onBrowse={() => go({ kind: "browse", page: 1, genre: null, catalogType: null })} />
+      )}
+      {shown.kind === "watchlist" && (
+        <WatchlistScreen
+          open={openCard}
+          onBrowse={() => go({ kind: "browse", page: 1, genre: null, catalogType: null })}
+        />
+      )}
+      {shown.kind === "downloads" && (
+        <DownloadsScreen
+          onOpenMusic={() => openMusic("listen")}
+          onBrowse={() => go({ kind: "browse", page: 1, genre: null, catalogType: null })}
+          onOpenEpisode={({ anime, episode }) => {
+            const { providerId, mediaId } = mediaIdentityFromUrl(anime.url);
+            if (anime.kind === "movie" && anime.id) {
+              go({ kind: "watch-media", url: anime.url, mediaId: anime.id, providerId });
+              return;
+            }
+            go({
+              kind: "watch",
+              url: anime.url,
+              number: episode.number,
+              providerId,
+              mediaId,
+              ...(episode.seasonNumber != null ? { seasonNumber: episode.seasonNumber } : {}),
+            });
+          }}
+        />
+      )}
+      {shown.kind === "music" && (
+        <MusicScreen
+          tab={shown.tab}
+          query={shown.query ?? ""}
+          source={shown.source ?? "all"}
+          onNavigate={openMusic}
+        />
+      )}
+      {shown.kind === "schedule" && (
+        <ScheduleScreen onBrowse={() => go({ kind: "browse", page: 1, genre: null, catalogType: null })} />
+      )}
+      {shown.kind === "settings" && (
+        <SettingsScreen
+          themePreference={themePreference}
+          onThemePreferenceChange={setThemePreference}
+          onOpenAccount={() => go({ kind: "account" })}
+        />
+      )}
+      {(shown.kind === "signin" || shown.kind === "signup" || shown.kind === "profiles" || shown.kind === "account") && (
+        <AccountScreen
+          page={shown.kind}
+          accountId={shown.kind === "signin" ? shown.accountId : undefined}
+          onNavigate={(page, accountId) => {
+            const accountGate = shown.kind === "profiles" || shown.kind === "signin" || shown.kind === "signup";
+            const operation = accountGate ? "replace" : undefined;
+            if (page === "home") go({ kind: "home" }, operation);
+            else if (page === "signin" && accountId) go({ kind: "signin", accountId }, operation);
+            else go({ kind: page }, operation);
+          }}
+        />
+      )}
+      {shown.kind === "search" && (
+        <SearchScreen
+          query={shown.query}
+          provider={shown.provider}
+          section={searchSection}
+          onSection={searchIn}
+          open={openCard}
+        />
+      )}
+      {shown.kind === "browse" && (
+        <BrowseScreen
+          provider={shown.provider}
+          onProvider={(provider) => go({ kind: "browse", provider, page: 1, genre: null, catalogType: null }, "replace")}
+          page={shown.page}
+          genre={shown.genre}
+          catalogType={shown.catalogType}
+          sort={shown.sort ?? null}
+          ascending={shown.ascending}
+          open={openCard}
+          onPage={(page) => go({ ...shown, page }, "replace")}
+          onFilters={(filters) => {
+            go({ ...shown, page: 1, sort: null, ascending: undefined, ...filters }, "replace");
+          }}
+          onSortChange={(sort, ascending) => go({ ...shown, page: 1, sort, ascending }, "replace")}
+        />
+      )}
+      {shown.kind === "anime" && (
+        <AnimeScreen
+          url={shown.url}
+          // Phones have Back in the top bar, where it stays while scrolling.
+          onBack={phonePlace ? undefined : leavePage}
+          episodeQuery={shown.episodeQuery}
+          episodePage={shown.episodePage}
+          seasonNumber={shown.seasonNumber}
+          onSeasonChange={(seasonNumber) => {
+            const current = currentNavigation(navigationRef.current);
+            if (current.kind === "anime") go({ ...current, seasonNumber, episodePage: 1 }, "replace");
+          }}
+          onEpisodeQueryChange={(episodeQuery) => {
+            const current = currentNavigation(navigationRef.current);
+            if (current.kind === "anime") go({ ...current, episodeQuery, episodePage: 1 }, "replace");
+          }}
+          onEpisodePageChange={(episodePage) => {
+            const current = currentNavigation(navigationRef.current);
+            if (current.kind === "anime") go({ ...current, episodePage }, "replace");
+          }}
+          onSelectEpisode={(number, seasonNumber) => go({
+            kind: "watch",
+            url: shown.url,
+            number,
+            ...(shown.providerId ? { providerId: shown.providerId } : {}),
+            ...(shown.mediaId ? { mediaId: shown.mediaId } : {}),
+            ...(seasonNumber !== undefined ? { seasonNumber } : {}),
+          })}
+          onSelectMovie={(mediaId) => go({
+            kind: "watch-media",
+            url: shown.url,
+            mediaId,
+            ...(shown.providerId ? { providerId: shown.providerId } : {}),
+          })}
+          onSelectRelatedAnime={(relatedUrl) => {
+            const identity = mediaIdentityFromUrl(relatedUrl);
+            go({
+              kind: "anime",
+              url: relatedUrl,
+              episodeQuery: "",
+              episodePage: 1,
+              providerId: identity.providerId,
+              mediaId: identity.mediaId,
+              mediaKind: "anime",
+            });
+          }}
+        />
+      )}
+      {shown.kind === "watch" && (
+        <WatchScreen
+          url={shown.url}
+          episodeNumber={shown.number}
+          seasonNumber={shown.seasonNumber}
+          onSelectEpisode={(number, seasonNumber) => go({
+            kind: "watch",
+            url: shown.url,
+            number,
+            ...(shown.providerId ? { providerId: shown.providerId } : {}),
+            ...(shown.mediaId ? { mediaId: shown.mediaId } : {}),
+            ...(seasonNumber !== undefined ? { seasonNumber } : {}),
+          }, "replace")}
+          onBack={back}
+        />
+      )}
+      {shown.kind === "watch-media" && (
+        <WatchScreen
+          url={shown.url}
+          mediaId={shown.mediaId}
+          onBack={back}
+        />
+      )}
+    </>
+  ), [shown, accountRevision, searchSection, phonePlace, themePreference, setThemePreference, go, navigateTo, openCard, openMusic, searchIn, back, leavePage]);
 
   return (
     <>
@@ -1354,7 +1581,7 @@ export default function App() {
                 <SearchBox
                   value={searchInputValue}
                   provider={view.kind === "search" ? view.provider : undefined}
-                  section={searchSectionOf(navigation)}
+                  section={searchSection}
                   onChange={updateSearchInput}
                   onSearch={runSearch}
                   onOpenTitle={openCard}
@@ -1475,216 +1702,7 @@ export default function App() {
 
       <main id="main-content" ref={mainRef} tabIndex={-1} key={accountStatus.corrupt ? "corrupt" : currentAccount?.id ?? "guest"} data-account-revision={accountRevision}>
         <Suspense key={pageRevision} fallback={<div className="screen-loading" aria-busy="true" />}>
-        {view.kind === "provider-not-found" && (
-          <EmptyState error level={1} icon="warning" title="Provider unavailable" actions={<Button variant="primary" onClick={() => go({ kind: "home" })}>Go home</Button>}>
-            This link uses the provider "{view.providerId}", which is not registered in this version of Kurogane.
-          </EmptyState>
-        )}
-        {view.kind === "not-found" && (
-          <EmptyState error level={1} icon="search" title="Page not found" actions={<Button variant="primary" onClick={() => go({ kind: "home" })}>Go home</Button>}>
-            This page doesn't exist, or this version of Kurogane can't open it.
-          </EmptyState>
-        )}
-        {(view.kind === "home" || view.kind === "movies") && (
-          <HomeScreen
-            key={view.kind}
-            section={view.kind === "home" ? "anime" : "movies"}
-            open={openCard}
-            browseTo={(selection, provider) => go({
-              kind: "browse",
-              ...(view.kind === "movies" ? { provider } : {}),
-              page: 1,
-              genre: selection.genre,
-              catalogType: selection.catalogType,
-              sort: selection.sort ?? null,
-            })}
-            resume={(url, play) => {
-              const identity = mediaIdentityFromUrl(url);
-              go({
-                kind: "watch",
-                url,
-                number: play,
-                providerId: identity.providerId,
-                mediaId: identity.mediaId,
-              });
-            }}
-          />
-        )}
-        {view.kind === "library" && <LibraryScreen items={LIBRARY_DESTINATIONS} onOpenTitle={openCard} onOpen={(destination) => navigateTo(destination as NavigationDestination)} />}
-        {view.kind === "history" && (
-          <HistoryScreen
-            onOpenTitle={openCard}
-            onOpenEpisode={(url, number) => {
-              const identity = mediaIdentityFromUrl(url);
-              go({
-                kind: "watch",
-                url,
-                number,
-                providerId: identity.providerId,
-                mediaId: identity.mediaId,
-              });
-            }}
-            onBrowse={() => go({ kind: "browse", page: 1, genre: null, catalogType: null })}
-          />
-        )}
-        {view.kind === "favorites" && (
-          <FavoritesScreen open={openCard} onBrowse={() => go({ kind: "browse", page: 1, genre: null, catalogType: null })} />
-        )}
-        {view.kind === "watchlist" && (
-          <WatchlistScreen
-            open={openCard}
-            onBrowse={() => go({ kind: "browse", page: 1, genre: null, catalogType: null })}
-          />
-        )}
-        {view.kind === "downloads" && (
-          <DownloadsScreen
-            onOpenMusic={() => openMusic("listen")}
-            onBrowse={() => go({ kind: "browse", page: 1, genre: null, catalogType: null })}
-            onOpenEpisode={({ anime, episode }) => {
-              const { providerId, mediaId } = mediaIdentityFromUrl(anime.url);
-              if (anime.kind === "movie" && anime.id) {
-                go({ kind: "watch-media", url: anime.url, mediaId: anime.id, providerId });
-                return;
-              }
-              go({
-                kind: "watch",
-                url: anime.url,
-                number: episode.number,
-                providerId,
-                mediaId,
-                ...(episode.seasonNumber != null ? { seasonNumber: episode.seasonNumber } : {}),
-              });
-            }}
-          />
-        )}
-        {view.kind === "music" && (
-          <MusicScreen
-            tab={view.tab}
-            query={view.query ?? ""}
-            source={view.source ?? "all"}
-            onNavigate={openMusic}
-          />
-        )}
-        {view.kind === "schedule" && (
-          <ScheduleScreen onBrowse={() => go({ kind: "browse", page: 1, genre: null, catalogType: null })} />
-        )}
-        {view.kind === "settings" && (
-          <SettingsScreen
-            themePreference={themePreference}
-            onThemePreferenceChange={setThemePreference}
-            onOpenAccount={() => go({ kind: "account" })}
-          />
-        )}
-        {(view.kind === "signin" || view.kind === "signup" || view.kind === "profiles" || view.kind === "account") && (
-          <AccountScreen
-            page={view.kind}
-            accountId={view.kind === "signin" ? view.accountId : undefined}
-            onNavigate={(page, accountId) => {
-              const accountGate = view.kind === "profiles" || view.kind === "signin" || view.kind === "signup";
-              const operation = accountGate ? "replace" : undefined;
-              if (page === "home") go({ kind: "home" }, operation);
-              else if (page === "signin" && accountId) go({ kind: "signin", accountId }, operation);
-              else go({ kind: page }, operation);
-            }}
-          />
-        )}
-        {view.kind === "search" && (
-          <SearchScreen
-            query={view.query}
-            provider={view.provider}
-            section={searchSectionOf(navigation)}
-            onSection={(section) => go({ kind: "search", query: view.query, draft: view.draft, section }, "replace")}
-            open={openCard}
-          />
-        )}
-        {view.kind === "browse" && (
-          <BrowseScreen
-            provider={view.provider}
-            onProvider={(provider) => go({ kind: "browse", provider, page: 1, genre: null, catalogType: null }, "replace")}
-            page={view.page}
-            genre={view.genre}
-            catalogType={view.catalogType}
-            sort={view.sort ?? null}
-            ascending={view.ascending}
-            open={openCard}
-            onPage={(page) => go({ ...view, page }, "replace")}
-            onFilters={(filters) => {
-              go({ ...view, page: 1, sort: null, ascending: undefined, ...filters }, "replace");
-            }}
-            onSortChange={(sort, ascending) => go({ ...view, page: 1, sort, ascending }, "replace")}
-          />
-        )}
-        {view.kind === "anime" && (
-          <AnimeScreen
-            url={view.url}
-            // Phones have Back in the top bar, where it stays while scrolling.
-            onBack={phonePlace ? undefined : leavePage}
-            episodeQuery={view.episodeQuery}
-            episodePage={view.episodePage}
-            seasonNumber={view.seasonNumber}
-            onSeasonChange={(seasonNumber) => {
-              const current = currentNavigation(navigationRef.current);
-              if (current.kind === "anime") go({ ...current, seasonNumber, episodePage: 1 }, "replace");
-            }}
-            onEpisodeQueryChange={(episodeQuery) => {
-              const current = currentNavigation(navigationRef.current);
-              if (current.kind === "anime") go({ ...current, episodeQuery, episodePage: 1 }, "replace");
-            }}
-            onEpisodePageChange={(episodePage) => {
-              const current = currentNavigation(navigationRef.current);
-              if (current.kind === "anime") go({ ...current, episodePage }, "replace");
-            }}
-            onSelectEpisode={(number, seasonNumber) => go({
-              kind: "watch",
-              url: view.url,
-              number,
-              ...(view.providerId ? { providerId: view.providerId } : {}),
-              ...(view.mediaId ? { mediaId: view.mediaId } : {}),
-              ...(seasonNumber !== undefined ? { seasonNumber } : {}),
-            })}
-            onSelectMovie={(mediaId) => go({
-              kind: "watch-media",
-              url: view.url,
-              mediaId,
-              ...(view.providerId ? { providerId: view.providerId } : {}),
-            })}
-            onSelectRelatedAnime={(relatedUrl) => {
-              const identity = mediaIdentityFromUrl(relatedUrl);
-              go({
-                kind: "anime",
-                url: relatedUrl,
-                episodeQuery: "",
-                episodePage: 1,
-                providerId: identity.providerId,
-                mediaId: identity.mediaId,
-                mediaKind: "anime",
-              });
-            }}
-          />
-        )}
-        {view.kind === "watch" && (
-          <WatchScreen
-            url={view.url}
-            episodeNumber={view.number}
-            seasonNumber={view.seasonNumber}
-            onSelectEpisode={(number, seasonNumber) => go({
-              kind: "watch",
-              url: view.url,
-              number,
-              ...(view.providerId ? { providerId: view.providerId } : {}),
-              ...(view.mediaId ? { mediaId: view.mediaId } : {}),
-              ...(seasonNumber !== undefined ? { seasonNumber } : {}),
-            }, "replace")}
-            onBack={back}
-          />
-        )}
-        {view.kind === "watch-media" && (
-          <WatchScreen
-            url={view.url}
-            mediaId={view.mediaId}
-            onBack={back}
-          />
-        )}
+        {page}
         </Suspense>
             </main>
             {!isWatchKind(view.kind) && <MiniPlayer />}

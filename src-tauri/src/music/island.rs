@@ -64,6 +64,10 @@ const PEEK: f64 = 12.0;
 /// hears of it at its next regular question.
 #[cfg(desktop)]
 const LEAVE: Duration = Duration::from_millis(1200);
+/// How long a hidden island's window waits to be wanted again before it closes.
+/// Its page takes some 70 MB; opening it anew takes a moment.
+#[cfg(desktop)]
+const REST: Duration = Duration::from_secs(120);
 /// Checks of the pointer (about three seconds) in which a pill that has just
 /// arrived still shows its song (GREET_MS in MusicIsland.tsx) before it tucks away.
 #[cfg(desktop)]
@@ -87,6 +91,8 @@ struct Island {
     tucked: bool,
     /// The pointer brought a tucked pill back down.
     peeking: bool,
+    /// The window is on its way out; the next pill needs a new one.
+    closing: bool,
 }
 
 static ISLAND: Mutex<Island> = Mutex::new(Island {
@@ -97,6 +103,7 @@ static ISLAND: Mutex<Island> = Mutex::new(Island {
     following: false,
     tucked: false,
     peeking: false,
+    closing: false,
 });
 
 fn lock() -> std::sync::MutexGuard<'static, Island> {
@@ -374,7 +381,8 @@ fn ask_now(window: &WebviewWindow) {
     let _ = window.eval("window.islandAsk?.()");
 }
 
-/// Hides the window; a transparent one once the page has played the pill's way out.
+/// Hides the window; a transparent one once the page has played the pill's
+/// way out, and closes it when it isn't wanted again for a while.
 #[cfg(desktop)]
 fn leave(app: &AppHandle) {
     let Some(window) = app.get_webview_window(LABEL) else { return };
@@ -390,10 +398,39 @@ fn leave(app: &AppHandle) {
             let island = lock();
             !island.shown && island.turn == turn
         };
-        if gone {
-            let _ = window.hide();
+        if !gone {
+            return;
+        }
+        let _ = window.hide();
+        tokio::time::sleep(REST).await;
+        let unwanted = {
+            let mut island = lock();
+            let unwanted = !island.shown && island.turn == turn;
+            island.closing |= unwanted;
+            unwanted
+        };
+        if unwanted {
+            #[cfg(target_os = "windows")]
+            super::island_glass::detach(&window);
+            let _ = window.destroy();
         }
     });
+}
+
+/// Waits for a window that is closing to be gone, so the next pill doesn't
+/// take it for its own.
+#[cfg(desktop)]
+async fn wait_until_closed(app: &AppHandle) {
+    if !lock().closing {
+        return;
+    }
+    for _ in 0..100 {
+        if app.get_webview_window(LABEL).is_none() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    lock().closing = false;
 }
 
 /// From the main window: what to show, and whether the island is wanted.
@@ -414,6 +451,7 @@ pub async fn music_island_set(app: AppHandle, state: Option<Value>, show: bool) 
         was
     };
     if show && !was_shown {
+        wait_until_closed(&app).await;
         let window = window(&app)?;
         place(&app, &window, false);
         // A hidden X11 window forgets both.
@@ -561,7 +599,7 @@ mod tests {
 
     #[test]
     fn the_place_follows_the_app_in_front_and_the_pointer() {
-        let island = |tucked, peeking, expanded| Island { state: None, shown: true, turn: 0, expanded, following: true, tucked, peeking };
+        let island = |tucked, peeking, expanded| Island { state: None, shown: true, turn: 0, expanded, following: true, tucked, peeking, closing: false };
         assert_eq!(pill_place(&island(false, false, false)), PillPlace::Resting);
         assert_eq!(pill_place(&island(false, false, true)), PillPlace::Open);
         assert_eq!(pill_place(&island(true, false, true)), PillPlace::Tucked);

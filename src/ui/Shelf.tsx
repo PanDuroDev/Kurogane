@@ -28,8 +28,10 @@ export function useShelfScroller(content?: unknown) {
   }, []);
   useEffect(() => {
     if (!node) return;
-    measure();
+    // An observer reports once by itself, after the page is laid out. Measuring
+    // here as well made the browser lay the page out again for every shelf.
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (!observer) measure();
     observer?.observe(node);
     for (const child of Array.from(node.children)) observer?.observe(child);
     window.addEventListener("resize", measure);

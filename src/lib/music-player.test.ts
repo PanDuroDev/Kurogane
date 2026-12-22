@@ -3,7 +3,7 @@ import type { MusicTrack, PlayableItem } from "./music-api";
 
 const api = vi.hoisted(() => ({
   musicStream: vi.fn(async ({ id }: { id: string }) => ({ url: `https://cdn.example/${id}.mp3`, fullLength: true })),
-  musicImage: vi.fn(async () => "blob:art"),
+  musicImageBlob: vi.fn(async () => new Blob(["art"])),
 }));
 vi.mock("./music-api", async (importOriginal) => ({ ...(await importOriginal<typeof import("./music-api")>()), ...api }));
 

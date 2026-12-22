@@ -230,6 +230,15 @@ export function useMusicPlayer(): MusicPlayerState {
   return useSyncExternalStore(subscribeMusicPlayer, getMusicPlayerState, getMusicPlayerState);
 }
 
+/**
+ * One simple value from the player. The whole state changes several times a
+ * second while a song plays; this renders only when the value does.
+ */
+export function useMusicValue<T extends string | number | boolean | null>(select: (value: MusicPlayerState) => T): T {
+  const snapshot = () => select(state);
+  return useSyncExternalStore(subscribeMusicPlayer, snapshot, snapshot);
+}
+
 export const currentItem = (value = state): PlayableItem | null => value.queue[value.index] ?? null;
 
 /** The YouTube song playing as a file instead of in YouTube's own player. */

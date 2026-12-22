@@ -19,7 +19,7 @@ import {
   toggleLiked,
 } from "../../lib/music-library";
 import { canDownload, downloadOf, downloadSong, removeDownload, useDownload, useDownloads } from "../../lib/music-downloads";
-import { addToQueue, currentItem, playNext, playQueue, playShuffled, togglePlay, useMusicPlayer } from "../../lib/music-player";
+import { addToQueue, currentItem, playNext, playQueue, playShuffled, togglePlay, useMusicValue } from "../../lib/music-player";
 import { Highlighted } from "../../ui/Highlighted";
 import { Poster } from "../../ui/Poster";
 import { SelectOverlay, type Selection } from "../../ui/Selection";
@@ -31,9 +31,12 @@ export const stationItems = (stations: MusicStation[]): PlayableItem[] => statio
 /* ── Playing an item ───────────────────────────────────────────────────── */
 
 export function usePlayingId(): { id: string | null; playing: boolean } {
-  const player = useMusicPlayer();
-  const item = currentItem(player);
-  return { id: item ? itemId(item) : null, playing: player.status === "playing" || player.status === "loading" };
+  const id = useMusicValue((player) => {
+    const item = currentItem(player);
+    return item ? itemId(item) : null;
+  });
+  const playing = useMusicValue(({ status }) => status === "playing" || status === "loading");
+  return { id, playing };
 }
 
 /**

@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import { downloadedPoster } from "../lib/episode-downloads";
+import { PictureCache } from "../lib/picture-cache";
 import { IS_MOBILE } from "../lib/platform";
 import { wait } from "../lib/values";
 
@@ -8,9 +9,7 @@ import { wait } from "../lib/values";
 // which also keeps them on the device. Defer that request until the poster approaches the
 // viewport.
 /** Enough for several pages; anything older comes back from the device. */
-const CACHE_MAX_BYTES = (IS_MOBILE ? 12 : 24) * 1024 * 1024;
-const cache = new Map<string, { url: string; size: number }>();
-let cachedBytes = 0;
+const cache = new PictureCache((IS_MOBILE ? 12 : 24) * 1024 * 1024);
 const requests = new Map<string, Promise<string>>();
 const posterTargets = new Map<Element, () => void>();
 let posterObserver: IntersectionObserver | null = null;
@@ -56,41 +55,12 @@ async function loadImage(src: string) {
   throw lastError;
 }
 
-function forget(src: string) {
-  const kept = cache.get(src);
-  if (!kept) return;
-  cache.delete(src);
-  cachedBytes -= kept.size;
-  URL.revokeObjectURL(kept.url);
-}
-
-function remember(src: string, image: Blob): string {
-  forget(src);
-  const url = URL.createObjectURL(image);
-  cache.set(src, { url, size: image.size });
-  cachedBytes += image.size;
-  for (const oldest of cache.keys()) {
-    if (cachedBytes <= CACHE_MAX_BYTES || oldest === src) break;
-    forget(oldest);
-  }
-  return url;
-}
-
-/** A poster in memory, marked as the last one used. */
-function remembered(src: string): string | undefined {
-  const kept = cache.get(src);
-  if (!kept) return undefined;
-  cache.delete(src);
-  cache.set(src, kept);
-  return kept.url;
-}
-
 function requestImage(src: string) {
   const pending = requests.get(src);
   if (pending) return pending;
 
   const request = loadImage(src)
-    .then((image) => remember(src, image))
+    .then((image) => cache.add(src, image))
     .finally(() => requests.delete(src));
 
   requests.set(src, request);
@@ -143,14 +113,14 @@ function useImage(src?: string, target?: Element | null, retry = 0): { url?: str
   const attempt = `${retry}:${src ?? ""}`;
   const [result, setResult] = useState<{ attempt: string; url?: string; failed: boolean }>(() => ({
     attempt,
-    url: src ? cache.get(src)?.url : undefined,
+    url: src ? cache.peek(src) : undefined,
     failed: false,
   }));
 
   useEffect(() => {
     if (!src) return;
 
-    const hit = remembered(src);
+    const hit = cache.use(src);
     if (hit) {
       setResult({ attempt, url: hit, failed: false });
       return;
@@ -209,7 +179,7 @@ export function Img({
 
   const handleImageError = () => {
     if (src && decodeRetry < 1) {
-      forget(src);
+      cache.forget(src);
       setDecodeRetry((current) => current + 1);
       return;
     }

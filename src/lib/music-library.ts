@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { ACCOUNT_CHANGE_EVENT, getAccountStorage, getCurrentAccountId } from "./accounts";
 import { readAudioTags } from "./audio-tags";
 import { downloadedCover } from "./music-downloads";
-import { itemId, MUSIC_SOURCES, musicImage, type MusicTrack, type PlayableItem } from "./music-api";
+import { itemId, MUSIC_SOURCES, musicImageBlob, type MusicTrack, type PlayableItem } from "./music-api";
 import { DOWNLOADS_MOVED_EVENT, musicFileRecords as transaction } from "./profile-downloads";
 
 /* Liked songs and stations, and recently played, per profile. */
@@ -236,17 +236,19 @@ export async function addLocalFiles(files: Iterable<File>): Promise<{ added: num
  * An object URL for a song's cover: a local file's own cover from this
  * device, a downloaded song's from its download, anything else through Rust (the hosts vary and the CSP is strict).
  */
-export async function musicArtUrl(src: string): Promise<string> {
+export async function musicArtBlob(src: string): Promise<Blob> {
   if (!src.startsWith(LOCAL_ART)) {
-    const kept = await downloadedCover(src);
-    return kept ? URL.createObjectURL(kept) : musicImage(src);
+    return (await downloadedCover(src)) ?? musicImageBlob(src);
   }
   const record = await transaction<LocalRecord | undefined>("readonly", (store) =>
     store.get(src.slice(LOCAL_ART.length)) as IDBRequest<LocalRecord | undefined>,
   );
   if (!record?.cover) throw new Error("This song has no cover.");
-  return URL.createObjectURL(record.cover);
+  return record.cover;
 }
+
+/** The same as a URL; the one who asked revokes it. */
+export const musicArtUrl = async (src: string) => URL.createObjectURL(await musicArtBlob(src));
 
 export async function listLocalTracks(): Promise<MusicTrack[]> {
   const accountId = getCurrentAccountId();

@@ -11,10 +11,11 @@ import { readAutoNextPreference } from "./lib/auto-next";
 import { BACK_DISMISSAL_PRIORITY, createBackDismissalStack } from "./lib/navigation-history";
 import type { Anime, Card, Home } from "./lib/api";
 import App from "./App";
+import { Img } from "./components/Img";
 import { act, render, screen, userEvent, waitFor, within } from "./test/test-utils";
 
 vi.mock("./components/Img", () => ({
-  Img: ({ src }: { src?: string }) => <span data-testid="poster" aria-hidden="true">{src}</span>,
+  Img: vi.fn(({ src }: { src?: string }) => <span data-testid="poster" aria-hidden="true">{src}</span>),
 }));
 
 vi.mock("./components/player/Player", () => ({
@@ -943,12 +944,41 @@ it("searches only the providers of the page it started from, also from a title a
   await selectMenuDestination(user, "History");
   expect((await searchFor("orchard")).sort()).toEqual(["akwam", "topcinema"]);
 
-  // The results can be changed to the other page's, never to both.
+  // The results can be changed to the other page's, or to both.
   const chips = within(screen.getByRole("group", { name: "Search in" }));
-  expect(chips.getAllByRole("button").map((chip) => chip.textContent)).toEqual(["Anime", "Movies & TV"]);
+  expect(chips.getAllByRole("button").map((chip) => chip.textContent)).toEqual(["All", "Anime", "Movies & TV"]);
   mockInvoke.mockClear();
   await user.click(chips.getByRole("button", { name: "Anime" }));
   await waitFor(() => expect(asked()).toEqual(["anime3rb"]));
+
+  // Browse shows every catalogue, so its search asks every provider, whichever page came before.
+  for (const [from, text] of [["Anime", "meadow"], ["Movies & TV", "granite"]]) {
+    await selectMenuDestination(user, from);
+    await selectMenuDestination(user, "Browse");
+    expect((await searchFor(text)).sort()).toEqual(["akwam", "anime3rb", "topcinema"]);
+    expect(window.location.search).toBe(`?q=${text}`);
+    expect(within(screen.getByRole("group", { name: "Search in" })).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+  }
+  // The saved lists go by the last Anime or Movies & TV page, not by Browse.
+  await selectMenuDestination(user, "History");
+  expect((await searchFor("copper")).sort()).toEqual(["akwam", "topcinema"]);
+});
+
+it("doesn't render the page again for a song's time, a typed letter or a window size", async () => {
+  configureRequests();
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByRole("heading", { name: "Latest Episodes" });
+  // Every card shows a picture, so pictures count the page's renders.
+  const pictures = vi.mocked(Img);
+  await waitFor(() => expect(pictures).toHaveBeenCalled());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+  pictures.mockClear();
+  await user.type(within(screen.getByRole("search")).getByRole("combobox"), "q");
+  act(() => { window.innerWidth -= 10; window.dispatchEvent(new Event("resize")); });
+  // The player's state changes whole, as it does for the time several times a second.
+  act(() => musicPlayer.setVolume(0.4));
+  expect(pictures).not.toHaveBeenCalled();
 });
 
 it("keeps Settings reachable from the phone account menu", async () => {

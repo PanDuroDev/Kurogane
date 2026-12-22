@@ -80,9 +80,9 @@ export default function SearchScreen({
   query: string;
   /** A provider picked in the search field. Absent, every provider switched on in Settings is searched. */
   provider?: string;
-  /** The page the search is for: only its providers are searched. */
+  /** The page the search is for: only its providers are searched. Absent, as from Browse, all are. */
   section?: ProviderSection;
-  onSection?: (section: ProviderSection) => void;
+  onSection?: (section: ProviderSection | undefined) => void;
   open: (url: string) => void;
 }) {
   const registered = useRegisteredProviders();
@@ -140,16 +140,19 @@ export default function SearchScreen({
           <span className="count">{countOf(groups.length, "result")}</span>
         )}
       </div>
-      {/* The same words, looked for on the other page. */}
+      {/* The same words, looked for elsewhere. */}
       {onSection && !provider && bothSections && (
         <Chips
           label="Search in"
           groups={[{
             name: "Search in",
-            options: PROVIDER_SECTIONS.map((name) => ({ value: name, label: SECTION_NAMES[name] })),
+            options: [
+              { value: "all" as const, label: "All" },
+              ...PROVIDER_SECTIONS.map((name) => ({ value: name, label: SECTION_NAMES[name] })),
+            ],
           }]}
-          value={section ?? "anime"}
-          onChange={onSection}
+          value={section ?? "all"}
+          onChange={(value) => onSection(value === "all" ? undefined : value)}
         />
       )}
       {multiple && !loading && pending.length > 0 && (

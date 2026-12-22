@@ -40,9 +40,25 @@ function nonEmptyId(value: unknown): string | null {
     : null;
 }
 
-export function mediaIdentityFromUrl(urlValue: string): Required<Pick<MediaIdentity, "providerId" | "mediaId">> & {
-  playbackItemId?: string;
-} {
+type UrlIdentity = Readonly<Required<Pick<MediaIdentity, "providerId" | "mediaId">> & { playbackItemId?: string }>;
+
+/**
+ * What addresses were found to name. Each card is compared with every saved
+ * title, so the same few hundred addresses are asked for again and again.
+ */
+const identities = new Map<string, UrlIdentity>();
+const IDENTITIES_KEPT = 5000;
+
+export function mediaIdentityFromUrl(urlValue: string): UrlIdentity {
+  const known = identities.get(urlValue);
+  if (known) return known;
+  if (identities.size >= IDENTITIES_KEPT) identities.clear();
+  const identity = Object.freeze(readIdentity(urlValue));
+  identities.set(urlValue, identity);
+  return identity;
+}
+
+function readIdentity(urlValue: string): UrlIdentity {
   try {
     const identity = providerIdentityFromUrl(new URL(urlValue));
     if (identity) return identity;

@@ -2,28 +2,6 @@
    Loaded last so it settles the final shape of shared controls. The player
    keeps its own isolated styles and is not touched here. */
 
-/* ---------- Installer ---------- */
-.installer-mark {
-  border: 0;
-  border-radius: 50%;
-  background: var(--accent-tint, rgba(10, 132, 255, .16));
-  color: var(--accent-text, var(--accent));
-}
-.installer-dir input {
-  border-start-start-radius: var(--radius-control);
-  border-end-start-radius: var(--radius-control);
-}
-.installer-dir button {
-  border-start-end-radius: var(--radius-control);
-  border-end-end-radius: var(--radius-control);
-}
-.installer-status {
-  padding: 10px 12px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--status-error-bg);
-}
-
 /* ---------- Count chips: capsules everywhere ---------- */
 .section-head .count {
   border: 0;
@@ -123,60 +101,6 @@ input[type="file"]::file-selector-button:hover { background: var(--line-strong);
   font-weight: 600;
 }
 .watchlist-remove:hover:not(:disabled) { background: var(--status-error-bg); color: var(--status-error-fg); }
-
-/* ---------- Setup and uninstall windows ---------- */
-.installer-titlebar {
-  background: color-mix(in srgb, var(--bg-deep) 82%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-}
-.installer-titlebar-label {
-  font-size: var(--font-size-sm);
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.installer-brand .brand-dot {
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-badge);
-  background: linear-gradient(180deg, #3d9bff, var(--accent));
-  color: #fff;
-  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .25);
-}
-.installer-body,
-.installer-done {
-  border: 0;
-  border-radius: var(--radius-surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.installer-eyebrow {
-  color: var(--accent-text, var(--accent));
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.installer-copy { font-size: var(--font-size-sm); line-height: 1.6; }
-.installer-field { font-size: var(--font-size-sm); font-weight: 600; }
-.installer-check { font-size: var(--font-size-sm); }
-.installer-actions { border-top: 0; padding-top: 8px; }
-.installer-done .installer-mark {
-  width: 52px;
-  height: 52px;
-  background: rgba(48, 209, 88, .16);
-  color: #30d158;
-  font-size: var(--font-size-2xl);
-}
-.update-install.is-destructive {
-  border-color: transparent;
-  background: #d70015;
-  color: #fff;
-}
-.update-install.is-destructive:hover:not(:disabled) {
-  border-color: transparent;
-  background: #e0001a;
-}
 
 /* ---------- Who's watching?: fill everything below the top bar ----------
    The picker fills the space the shell actually leaves (the top bar is 52px on
