@@ -35,6 +35,12 @@
   list-style: none;
 }
 .library-row { position: relative; min-width: 0; }
+/* The rows are one surface: only its own corners are round, so a row in the
+   middle has none, and the first and last take the ends they sit at. */
+.library-row:first-child { border-start-start-radius: var(--radius-surface); border-start-end-radius: var(--radius-surface); }
+.library-row:last-child { border-end-start-radius: var(--radius-surface); border-end-end-radius: var(--radius-surface); }
+/* An open row goes on below its button. */
+.library-row-button:not(:last-child) { border-end-start-radius: 0; border-end-end-radius: 0; }
 .library-row + .library-row::before {
   position: absolute;
   inset-block-start: 0;
@@ -52,7 +58,7 @@
   min-width: 0;
   padding: var(--row-pad);
   border: 0;
-  border-radius: var(--radius-surface);
+  border-radius: inherit;
   background: transparent;
   color: var(--text);
   text-align: start;

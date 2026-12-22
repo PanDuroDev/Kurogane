@@ -2554,6 +2554,26 @@ fn parse_episode_links(html: &str, media_id: &str) -> Vec<Episode> {
     episodes
 }
 
+/// The page of the anime an Anime3rb episode belongs to.
+pub(crate) fn anime3rb_title_page(episode_url: &str) -> Option<String> {
+    if !valid_anime3rb_episode_url(episode_url) {
+        return None;
+    }
+    let parsed = reqwest::Url::parse(episode_url).ok()?;
+    let slug = parsed.path().strip_prefix("/episode/")?.split('/').next()?;
+    Some(format!("{BASE}/titles/{slug}"))
+}
+
+/// The anime's MyAnimeList number, which its page links to.
+pub(crate) async fn anime3rb_mal_id(title_page: &str) -> Option<u64> {
+    page_mal_id(&get(title_page).await.ok()?)
+}
+
+fn page_mal_id(html: &str) -> Option<u64> {
+    static LINK: LazyLock<Regex> = LazyLock::new(|| pattern(r"https://myanimelist\.net/anime/([0-9]{1,9})"));
+    LINK.captures(html)?[1].parse().ok()
+}
+
 /// Convert Anime3rb's provider page into an explicit media detail response.
 fn parse_anime_page(url: &str, html: &str) -> Result<Anime, String> {
     let parsed = reqwest::Url::parse(url).map_err(|error| error.to_string())?;
@@ -2657,6 +2677,9 @@ fn playback_offers_from_sources(sources: Vec<Source>) -> Vec<PlaybackOffer> {
 
 async fn anime3rb_anime(url: String) -> Result<Anime, String> {
     let html = get(&url).await?;
+    if let Some(mal) = page_mal_id(&html) {
+        crate::skips::remember_mal_id(&url, mal);
+    }
     parse_anime_page(&url, &html)
 }
 
@@ -3372,8 +3395,19 @@ mod explicit_media_model_tests {
 
 #[cfg(test)]
 mod detail_page_tests {
-    use super::{parse_episode_links, parse_related_anime, title_node};
+    use super::{anime3rb_title_page, page_mal_id, parse_episode_links, parse_related_anime, title_node};
     use serde_json::json;
+
+    #[test]
+    fn an_episode_leads_to_its_animes_mal_number() {
+        assert_eq!(
+            anime3rb_title_page("https://anime3rb.com/episode/one-piece/1100").as_deref(),
+            Some("https://anime3rb.com/titles/one-piece")
+        );
+        assert_eq!(anime3rb_title_page("https://example.com/episode/one-piece/1100"), None);
+        assert_eq!(page_mal_id(r#"<a href="https://myanimelist.net/anime/21/One_Piece">"#), Some(21));
+        assert_eq!(page_mal_id("<a href='/titles/one-piece'>"), None);
+    }
 
     #[test]
     fn movie_pages_pick_the_movie_node() {

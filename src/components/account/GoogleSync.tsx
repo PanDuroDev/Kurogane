@@ -73,7 +73,7 @@ export function GoogleSyncSection() {
     : link.syncedAt ? `Last synced ${when(link.syncedAt)}.` : "Not synced yet.";
 
   return (
-    <SettingsSection id="account-google-title" title="Sync with Google" note="Keeps history, saved titles, liked songs and settings the same on your devices. Downloads stay on this device.">
+    <SettingsSection id="account-google-title" title="Sync with Google" note="Keeps your devices the same, except downloads.">
       <SettingsCard>
         <SettingsRow title={link ? link.email || link.name || "Google account" : "Your Google Drive"} description={connecting ? WAITING : status}>
           <div className="settings-actions">

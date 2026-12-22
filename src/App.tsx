@@ -479,7 +479,7 @@ const REFRESHABLE_PAGES: ReadonlySet<View["kind"]> = new Set([
 const REFRESH_LIMIT_MS = 12_000;
 
 export default function App() {
-  const { themePreference, resolvedTheme, setThemePreference } = useThemePreference();
+  const { themePreference, setThemePreference } = useThemePreference();
   const initialNavigationId = readNavigationId(window.history.state) ?? 0;
   const [navigation, setNavigation] = useState<NavigationHistory<View>>(() => {
     const route = parseRoute(window.location.href);
@@ -1502,7 +1502,6 @@ export default function App() {
         {view.kind === "settings" && (
           <SettingsScreen
             themePreference={themePreference}
-            resolvedTheme={resolvedTheme}
             onThemePreferenceChange={setThemePreference}
             onOpenAccount={() => go({ kind: "account" })}
           />

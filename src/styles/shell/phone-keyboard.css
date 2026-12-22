@@ -86,7 +86,6 @@ html body .phone-keyboard button {
   box-shadow: none;
   color: inherit;
   font: inherit;
-  -webkit-tap-highlight-color: transparent;
 }
 .phone-keyboard svg { display: block; }
 .keyboard-probe { position: absolute; visibility: hidden; font-size: 100px; line-height: 1; }

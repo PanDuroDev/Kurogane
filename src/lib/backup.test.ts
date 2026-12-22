@@ -24,6 +24,7 @@ const data: BackupData = {
     theme: "dark",
     autoSkipOpening: false,
     autoSkipEnding: true,
+    skipButtons: true,
     hideAdultContent: true,
     locale: "en",
     sleepMode: false,

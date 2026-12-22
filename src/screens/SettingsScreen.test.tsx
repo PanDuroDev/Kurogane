@@ -22,12 +22,11 @@ vi.mock("../lib/api", () => ({
 import { readAmbientPreference, readDesktopHaloPreference } from "../lib/ambient";
 import { readAutoNextPreference } from "../lib/auto-next";
 import {
-  readAutoSkipEndingPreference,
-  readAutoSkipOpeningPreference,
+  readAutoSkipPreference,
 } from "../lib/auto-skip";
 import { PREFERENCES_STORAGE_KEY, readPreferences } from "../lib/preferences";
 import { getAccountStorage } from "../lib/accounts";
-import { render, screen, userEvent } from "../test/test-utils";
+import { render, screen, userEvent, within } from "../test/test-utils";
 import SettingsScreen from "./SettingsScreen";
 import { getExcludedSearchProviders, getSelectedProvider } from "../lib/provider-selection";
 
@@ -54,7 +53,6 @@ it("shows all settings and preserves theme and playback choices across remounts"
   const renderSettings = () => render(
     <SettingsScreen
       themePreference="dark"
-      resolvedTheme="dark"
       onThemePreferenceChange={onThemePreferenceChange}
     />,
   );
@@ -73,37 +71,36 @@ it("shows all settings and preserves theme and playback choices across remounts"
   const cinematicLight = screen.getByRole("switch", { name: "Cinematic light" });
   const desktopHalo = screen.getByRole("switch", { name: "Desktop window halo" });
   const autoNext = screen.getByRole("switch", { name: "Auto-play next episode" });
-  const autoSkipOpening = screen.getByRole("switch", { name: "Auto-skip openings" });
-  const autoSkipEnding = screen.getByRole("switch", { name: "Auto-skip endings" });
+  const autoSkip = screen.getByRole("switch", { name: "Auto-skip openings and endings" });
+  const skipButtons = screen.getByRole("switch", { name: "Skip and Next buttons" });
   const hideAdultContent = screen.getByRole("switch", { name: "Hide adult content" });
 
   expect(hideAdultContent.getAttribute("aria-checked")).toBe("true");
   expect(cinematicLight.getAttribute("aria-checked")).toBe("true");
   expect(desktopHalo.getAttribute("aria-checked")).toBe("false");
   expect(autoNext.getAttribute("aria-checked")).toBe("false");
-  expect(autoSkipOpening.getAttribute("aria-checked")).toBe("false");
-  expect(autoSkipEnding.getAttribute("aria-checked")).toBe("false");
+  expect(autoSkip.getAttribute("aria-checked")).toBe("false");
+  expect(skipButtons.getAttribute("aria-checked")).toBe("true");
 
   await user.click(desktopHalo);
   expect(cinematicLight.getAttribute("aria-checked")).toBe("true");
   expect(readAmbientPreference()).toBe(true);
   await user.click(cinematicLight);
   await user.click(autoNext);
-  await user.click(autoSkipOpening);
-  await user.click(autoSkipEnding);
+  await user.click(autoSkip);
+  await user.click(skipButtons);
   await user.click(hideAdultContent);
   expect(hideAdultContent.getAttribute("aria-checked")).toBe("false");
   expect(readPreferences().hideAdultContent).toBe(false);
   expect(cinematicLight.getAttribute("aria-checked")).toBe("false");
   expect(desktopHalo.getAttribute("aria-checked")).toBe("true");
   expect(autoNext.getAttribute("aria-checked")).toBe("true");
-  expect(autoSkipOpening.getAttribute("aria-checked")).toBe("true");
-  expect(autoSkipEnding.getAttribute("aria-checked")).toBe("true");
+  expect(autoSkip.getAttribute("aria-checked")).toBe("true");
+  expect(skipButtons.getAttribute("aria-checked")).toBe("false");
   expect(readAmbientPreference()).toBe(false);
   expect(readDesktopHaloPreference()).toBe(true);
   expect(readAutoNextPreference()).toBe(true);
-  expect(readAutoSkipOpeningPreference()).toBe(true);
-  expect(readAutoSkipEndingPreference()).toBe(true);
+  expect(readAutoSkipPreference()).toBe(true);
 
   const stored = JSON.parse(getAccountStorage().getItem(PREFERENCES_STORAGE_KEY) ?? "null");
   expect(stored.schemaVersion).toBe(2);
@@ -114,6 +111,7 @@ it("shows all settings and preserves theme and playback choices across remounts"
     theme: "dark",
     autoSkipOpening: true,
     autoSkipEnding: true,
+    skipButtons: false,
     hideAdultContent: false,
     locale: "en",
   });
@@ -124,8 +122,8 @@ it("shows all settings and preserves theme and playback choices across remounts"
   expect(screen.getByRole("switch", { name: "Cinematic light" }).getAttribute("aria-checked")).toBe("false");
   expect(screen.getByRole("switch", { name: "Desktop window halo" }).getAttribute("aria-checked")).toBe("true");
   expect(screen.getByRole("switch", { name: "Auto-play next episode" }).getAttribute("aria-checked")).toBe("true");
-  expect(screen.getByRole("switch", { name: "Auto-skip openings" }).getAttribute("aria-checked")).toBe("true");
-  expect(screen.getByRole("switch", { name: "Auto-skip endings" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("switch", { name: "Auto-skip openings and endings" }).getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByRole("switch", { name: "Skip and Next buttons" }).getAttribute("aria-checked")).toBe("false");
   expect(screen.getByRole("switch", { name: "Hide adult content" }).getAttribute("aria-checked")).toBe("false");
 });
 
@@ -135,7 +133,6 @@ it("shows normalized provider health and refreshes it on demand", async () => {
   render(
     <SettingsScreen
       themePreference="dark"
-      resolvedTheme="dark"
       onThemePreferenceChange={vi.fn()}
     />,
   );
@@ -176,7 +173,6 @@ it("shows degraded and unavailable states with provider diagnostics", async () =
   render(
     <SettingsScreen
       themePreference="dark"
-      resolvedTheme="dark"
       onThemePreferenceChange={vi.fn()}
     />,
   );
@@ -196,7 +192,6 @@ it("picks the content provider from the pop-up menu", async () => {
   render(
     <SettingsScreen
       themePreference="dark"
-      resolvedTheme="dark"
       onThemePreferenceChange={vi.fn()}
     />,
   );
@@ -209,6 +204,25 @@ it("picks the content provider from the pop-up menu", async () => {
   expect(screen.getByRole("combobox", { name: "Content provider" }).textContent).toContain("TopCinema");
 });
 
+it("lists providers under their kind, in order", async () => {
+  vi.mocked(providerHealth).mockResolvedValue(["youtube", "brand-new", "akwam", "anime3rb"].map((id) => ({
+    id, name: id, status: "healthy", consecutiveFailures: 0, lastSuccessAt: null, lastFailureAt: null, lastError: null, circuitOpenUntil: null,
+  })));
+  render(<SettingsScreen themePreference="dark" onThemePreferenceChange={vi.fn()} />);
+
+  const anime = await screen.findByRole("group", { name: "Anime" });
+  const kinds = [...anime.parentElement!.querySelectorAll<HTMLElement>(":scope > [role=group]")];
+  expect(kinds.map((kind) => [
+    kind.getAttribute("aria-label"),
+    within(kind).getAllByRole("switch").map((entry) => entry.getAttribute("aria-label")),
+  ])).toEqual([
+    ["Anime", ["Search anime3rb"]],
+    ["Movies and series", ["Search akwam"]],
+    ["Turkish and Arabic series", ["Search youtube"]],
+    ["Other", ["Search brand-new"]],
+  ]);
+});
+
 it("switches providers on and off for search, keeping at least one", async () => {
   localStorage.removeItem("anime3rb.search.excluded-providers");
   vi.mocked(providerHealth).mockResolvedValue([
@@ -219,7 +233,6 @@ it("switches providers on and off for search, keeping at least one", async () =>
   render(
     <SettingsScreen
       themePreference="dark"
-      resolvedTheme="dark"
       onThemePreferenceChange={vi.fn()}
     />,
   );
@@ -247,7 +260,6 @@ it("shows backup controls on phones", () => {
   render(
     <SettingsScreen
       themePreference="dark"
-      resolvedTheme="dark"
       onThemePreferenceChange={vi.fn()}
     />,
   );
@@ -264,7 +276,6 @@ it("keeps content-provider names available when the health check fails", async (
   render(
     <SettingsScreen
       themePreference="dark"
-      resolvedTheme="dark"
       onThemePreferenceChange={vi.fn()}
     />,
   );

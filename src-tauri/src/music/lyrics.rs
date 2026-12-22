@@ -253,28 +253,98 @@ pub(super) fn plain_title(title: &str) -> String {
     if cleaned.is_empty() { title.trim().to_owned() } else { cleaned.to_owned() }
 }
 
+/// The song and singer an upload's title names. "Singer - Song (Official
+/// Video)" is told apart by the artist, or taken in that order when the artist
+/// is only the channel; 「 」 always holds the song.
+fn named_song(title: &str, artist: &str) -> (String, String) {
+    static QUOTED: OnceLock<regex::Regex> = OnceLock::new();
+    let quoted = QUOTED.get_or_init(|| regex::Regex::new(r"[「『]([^」』]+)[」』]").expect("valid quote pattern"));
+    if let Some(song) = quoted.captures(title).map(|found| found[1].trim().to_owned()).filter(|song| !song.is_empty()) {
+        return (song, artist.to_owned());
+    }
+    let plain = plain_title(title);
+    let halves = [" - ", " – ", " — "].iter().find_map(|dash| plain.split_once(dash));
+    let Some((left, right)) = halves.map(|(left, right)| (left.trim(), right.trim())) else {
+        return (plain, artist.to_owned());
+    };
+    if left.is_empty() || right.is_empty() || !version_tags(&format!("x - {right}")).is_empty() {
+        return (plain, artist.to_owned());
+    }
+    if same_name(right, artist) && !same_name(left, artist) {
+        (left.to_owned(), right.to_owned())
+    } else {
+        (right.to_owned(), left.to_owned())
+    }
+}
+
+/// Letters and digits only, in lower case. Arabic letters that are written
+/// either way (أ and ا, ة and ه, ى and ي) count as one, and vowel marks as none.
 fn fold(text: &str) -> String {
-    text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect()
+    text.chars()
+        .filter(|c| !matches!(c, '\u{0640}' | '\u{064b}'..='\u{065f}' | '\u{0670}'))
+        .map(|c| match c {
+            'أ' | 'إ' | 'آ' | 'ٱ' => 'ا',
+            'ة' => 'ه',
+            'ى' => 'ي',
+            other => other,
+        })
+        .filter(|c| c.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+/// Either name holds the other: "LiSA" and "LiSA Official".
+fn same_name(one: &str, other: &str) -> bool {
+    let (one, other) = (fold(one), fold(other));
+    !one.is_empty() && !other.is_empty() && (one.contains(&other) || other.contains(&one))
 }
 
 /// Search hits whose title is the song's plain title, the same artist's
 /// first. Anything else is another song and is left out.
 pub(super) fn matching_records(records: &[Value], title: &str, artist: &str) -> Vec<Value> {
     let wanted = fold(title);
-    let artist = fold(artist);
     let same_title: Vec<&Value> = records
         .iter()
         .filter(|record| text(record, "trackName").is_some_and(|name| fold(&plain_title(&name)) == wanted))
         .collect();
-    let same_artist = |record: &&Value| {
-        let found = fold(&text(record, "artistName").unwrap_or_default());
-        !artist.is_empty() && !found.is_empty() && (artist.contains(&found) || found.contains(&artist))
-    };
+    let same_artist = |record: &&Value| same_name(&text(record, "artistName").unwrap_or_default(), artist);
     let mut ordered: Vec<Value> = same_title.iter().filter(|record| same_artist(record)).map(|record| (*record).clone()).collect();
     if ordered.is_empty() {
         ordered = same_title.into_iter().cloned().collect();
     }
     ordered
+}
+
+/// Hits of a search by words, which also finds songs listed in another script
+/// or with the singer in the title. They must name both song and singer, or be
+/// the singer's and as long.
+fn found_by_words(records: &[Value], title: &str, artist: &str, duration: Option<f64>) -> Vec<Value> {
+    let (song, singer) = (fold(title), fold(artist));
+    if song.is_empty() || singer.is_empty() {
+        return Vec::new();
+    }
+    records
+        .iter()
+        .filter(|record| {
+            let named: String =
+                ["trackName", "artistName", "albumName"].iter().filter_map(|key| text(record, key)).map(|name| fold(&name)).collect();
+            let as_long = duration.zip(number(record, "duration")).is_some_and(|(wanted, found)| (wanted - found).abs() <= SAME_LENGTH_S);
+            (named.contains(&song) && named.contains(&singer))
+                || (as_long && same_name(&text(record, "artistName").unwrap_or_default(), artist))
+        })
+        .cloned()
+        .collect()
+}
+
+/// Timed lyrics of the same recording, for a record that only has the words.
+fn timed_record(records: &[Value], title: &str, artist: &str, duration: Option<f64>) -> Option<MusicLyrics> {
+    let duration = duration?;
+    let same: Vec<Value> = matching_records(records, &plain_title(title), artist)
+        .into_iter()
+        .filter(|record| same_name(&text(record, "artistName").unwrap_or_default(), artist))
+        .filter(|record| number(record, "duration").is_some_and(|found| (found - duration).abs() <= SAME_LENGTH_S))
+        .collect();
+    best_search_record(&same, title, Some(duration)).filter(|lyrics| lyrics.synced.is_some() && !lyrics.other_version)
 }
 
 fn latin_only(lines: &[LyricLine]) -> bool {
@@ -312,6 +382,26 @@ pub(super) fn word_timed_record(records: &[Value], title: &str, artist: &str, kn
         .min_by_key(|lyrics| lyrics.synced.as_ref().is_some_and(|other| latin_only(other) != latin_only(lines)))
 }
 
+/// LRCLIB turns requests away for a moment when several come at once, as when
+/// songs are skipped through, so a failed one is asked again.
+async fn ask(path: &str, params: &[(&str, &str)]) -> Result<Option<Value>, String> {
+    let url = build_url(API, path, params)?;
+    for wait in [1000, 2500] {
+        if let Ok(answer) = get_json_or_404(url.clone()).await {
+            return Ok(answer);
+        }
+        tokio::time::sleep(Duration::from_millis(wait)).await;
+    }
+    get_json_or_404(url).await
+}
+
+async fn search(params: &[(&str, &str)]) -> Result<Vec<Value>, String> {
+    Ok(match ask("/search", params).await? {
+        Some(Value::Array(records)) => records,
+        _ => Vec::new(),
+    })
+}
+
 pub(super) async fn find(
     title: &str,
     artist: &str,
@@ -334,17 +424,20 @@ pub(super) async fn find(
         if let Some(duration) = &duration_text {
             params.push(("duration", duration));
         }
-        if let Some(record) = get_json_or_404(build_url(API, "/get", &params)?).await?
+        if let Some(record) = ask("/get", &params).await?
             && let Some(lyrics) = map_record(&record)
         {
-            if lyrics.synced.is_none() || has_words(&lyrics) {
+            if lyrics.instrumental || has_words(&lyrics) {
                 return Ok(Some(lyrics));
             }
-            // Timed by line: someone may have timed the same recording by word.
-            let params = [("track_name", title), ("artist_name", artist)];
-            let records = get_json_or_404(build_url(API, "/search", &params)?).await.ok().flatten().unwrap_or(Value::Null);
-            let records = records.as_array().map(Vec::as_slice).unwrap_or(&[]);
-            return Ok(Some(word_timed_record(records, title, artist, &lyrics).unwrap_or(lyrics)));
+            // Someone may have timed the same recording, or timed it by word.
+            let records = search(&[("track_name", title), ("artist_name", artist)]).await.unwrap_or_default();
+            let better = if lyrics.synced.is_some() {
+                word_timed_record(&records, title, artist, &lyrics)
+            } else {
+                timed_record(&records, title, artist, duration.or(lyrics.duration_seconds))
+            };
+            return Ok(Some(better.unwrap_or(lyrics)));
         }
     }
 
@@ -352,8 +445,7 @@ pub(super) async fn find(
     if !artist.is_empty() {
         params.push(("artist_name", artist));
     }
-    let records = get_json_or_404(build_url(API, "/search", &params)?).await?.unwrap_or(Value::Null);
-    if let Some(lyrics) = best_search_record(records.as_array().map(Vec::as_slice).unwrap_or(&[]), title, duration) {
+    if let Some(lyrics) = best_search_record(&search(&params).await?, title, duration) {
         return Ok(Some(lyrics));
     }
 
@@ -362,15 +454,22 @@ pub(super) async fn find(
     // keep only hits with that title, the same artist's first. Slowed and
     // remixed versions run longer, so a hit of another length will do when
     // none is as long.
-    let plain = plain_title(title);
-    if plain.chars().count() < 2 {
+    let (song, singer) = named_song(title, artist);
+    if song.chars().count() < 2 {
         return Ok(None);
     }
-    let records = get_json_or_404(build_url(API, "/search", &[("track_name", plain.as_str())])?)
-        .await?
-        .unwrap_or(Value::Null);
-    let matching = matching_records(records.as_array().map(Vec::as_slice).unwrap_or(&[]), &plain, artist);
-    Ok(best_search_record(&matching[..matching.len().min(20)], title, duration))
+    let titled = matching_records(&search(&[("track_name", song.as_str())]).await?, &song, &singer);
+    let titled = &titled[..titled.len().min(20)];
+    let by_singer = titled.iter().any(|record| same_name(&text(record, "artistName").unwrap_or_default(), &singer));
+    if !by_singer {
+        // Only other singers' songs of that name so far: look for this one before settling for them.
+        let words = format!("{song} {singer}");
+        let named = found_by_words(&search(&[("q", words.trim())]).await?, &song, &singer, duration);
+        if let Some(lyrics) = best_search_record(&named, title, duration) {
+            return Ok(Some(lyrics));
+        }
+    }
+    Ok(best_search_record(titled, title, duration))
 }
 
 #[cfg(test)]
@@ -501,6 +600,48 @@ mod tests {
         assert_eq!(plain_title("Kaikai Kitan sped up"), "Kaikai Kitan");
         assert_eq!(plain_title("(Intro)"), "(Intro)");
         assert_eq!(plain_title("Gurenge"), "Gurenge");
+    }
+
+    #[test]
+    fn tells_the_song_from_the_singer_in_an_uploads_title() {
+        let named = |title: &str, artist: &str| named_song(title, artist);
+        let pair = |song: &str, singer: &str| (song.to_owned(), singer.to_owned());
+        assert_eq!(named("Adele - Hello (Official Video)", "AdeleVEVO"), pair("Hello", "Adele"));
+        assert_eq!(named("Hello - Adele", "Adele"), pair("Hello", "Adele"));
+        assert_eq!(named("Adele - Hello [Lyrics]", "7clouds"), pair("Hello", "Adele"));
+        assert_eq!(named("YOASOBI「アイドル」 Official Music Video", "Ayase"), pair("アイドル", "Ayase"));
+        assert_eq!(named("Hello - Acoustic", "Adele"), pair("Hello - Acoustic", "Adele"));
+        assert_eq!(named("Gurenge", "LiSA"), pair("Gurenge", "LiSA"));
+    }
+
+    #[test]
+    fn arabic_names_match_however_they_are_written() {
+        assert_eq!(fold("أُغنية"), fold("اغنيه"));
+        assert!(same_name("مصطفى", "مصطفي"));
+        assert!(!same_name("", "مصطفى"));
+    }
+
+    #[test]
+    fn hits_by_words_must_name_the_song_and_singer_or_be_as_long() {
+        let records = vec![
+            json!({ "trackName": "Singer One - Some Song", "artistName": "uploads", "duration": 100.0 }),
+            json!({ "trackName": "Another Script", "artistName": "Singer One", "duration": 200.5 }),
+            json!({ "trackName": "Another Song", "artistName": "Singer One", "duration": 300.0 }),
+            json!({ "trackName": "Some Song", "artistName": "Someone", "duration": 200.0 }),
+        ];
+        let found = found_by_words(&records, "Some Song", "Singer One", Some(200.0));
+        assert_eq!(found, records[..2]);
+        assert!(found_by_words(&records, "Some Song", "", Some(200.0)).is_empty());
+    }
+
+    #[test]
+    fn timed_lyrics_replace_plain_ones_of_the_same_recording() {
+        let record = |artist: &str, duration: f64| {
+            json!({ "trackName": "Song", "artistName": artist, "duration": duration, "syncedLyrics": "[00:01.00]a" })
+        };
+        assert!(timed_record(&[record("Singer", 201.0)], "Song", "Singer", Some(200.0)).is_some());
+        assert!(timed_record(&[record("Singer", 240.0)], "Song", "Singer", Some(200.0)).is_none(), "another cut");
+        assert!(timed_record(&[record("Someone", 200.0)], "Song", "Singer", Some(200.0)).is_none(), "another singer");
     }
 
     #[test]

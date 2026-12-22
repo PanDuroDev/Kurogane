@@ -64,7 +64,7 @@ export function Switch({ label, on, onToggle, title, disabled }: {
   );
 }
 
-export function SwitchRow({ title, description, on, onToggle }: { title: string; description: string; on: boolean; onToggle: () => void }) {
+export function SwitchRow({ title, description, on, onToggle }: { title: string; description?: string; on: boolean; onToggle: () => void }) {
   return (
     <SettingsRow title={title} description={description}>
       <Switch label={title} on={on} onToggle={onToggle} />
@@ -74,7 +74,7 @@ export function SwitchRow({ title, description, on, onToggle }: { title: string;
 
 export function SelectRow({ title, description, value, options, onChange }: {
   title: string;
-  description: string;
+  description?: string;
   value: string;
   options: SelectOption[];
   onChange: (value: string) => void;

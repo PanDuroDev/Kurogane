@@ -98,8 +98,8 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 - HLS and MP4 playback, with several servers and qualities per episode, including Auto quality.
 - Subtitle and audio track selection, and a transcript panel when the source provides one.
 - Playback speed from 0.5× to 2×, theater mode (desktop), fullscreen and picture-in-picture.
-- **Skip opening / ending** using AniSkip times, optionally automatic, plus a **Next** pill with a
-  frame thumbnail.
+- **Skip openings, endings, recaps and previews**, optionally automatic, plus a **Next** button once
+  the story is over. Both buttons can be turned off.
 - **Auto Next** (off by default) moves to the next episode when one ends.
 - **Cinematic light**: a glow from the video around the player.
 - **Sleep mode** (off by default) dims the video and slowly lowers its volume. After a few episodes it asks if you
@@ -241,10 +241,10 @@ on `site.rs`), one line in `OPTIONAL_PROVIDERS` and one entry in
 | Video sources | Anime3rb episode and player pages; streams play from the signed `video.vid3rb.com` URLs |
 | Year, season, studio, status, score, synopsis, poster and banner | [Kitsu](https://kitsu.io) |
 | Episode stills | Kitsu, then [AniZip](https://api.ani.zip), then [Nogitsu](https://nogitsu.com/developers), whichever first matches the episode number |
-| Skip times | [AniSkip](https://api.aniskip.com), after mapping the title to MAL through [AniList](https://anilist.co) |
+| Skip times | [AniSkip](https://api.aniskip.com) and [TheIntroDB](https://theintrodb.org), with episode numbers from [AniZip](https://api.ani.zip) and titles from [AniList](https://anilist.co) |
 | Filler labels | [AniFillerPedia](https://anifillerpedia.wiki/docs/guide) and [FillerLists](https://fillerlists.com/data) through AniZip's TVDB mapping |
 | Music | YouTube through [youtube.js](https://github.com/LuanRT/YouTube.js), [yt-dlp](https://github.com/yt-dlp/yt-dlp) and the YouTube Data API, [AnimeThemes](https://animethemes.moe), [Audius](https://audius.co) and [Radio Browser](https://www.radio-browser.info) |
-| Lyrics | [LRCLIB](https://lrclib.net) and other lyrics services |
+| Lyrics | [LRCLIB](https://lrclib.net) |
 
 - **Network:** requests to Anime3rb and the metadata providers run in Rust, which avoids CORS
   limits. Posters are proxied through Rust too, because image CDNs such as Anime3rb's reject foreign

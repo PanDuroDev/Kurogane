@@ -17,6 +17,8 @@ export interface AppPreferences {
   theme: ThemePreference;
   autoSkipOpening: boolean;
   autoSkipEnding: boolean;
+  /** The Skip and Next buttons over the video. */
+  skipButtons: boolean;
   hideAdultContent: boolean;
   locale: Locale;
   /** Reserved profile fields for the future sleep-mode feature. */
@@ -41,6 +43,7 @@ export const DEFAULT_PREFERENCES: Readonly<AppPreferences> = Object.freeze({
   theme: "dark",
   autoSkipOpening: false,
   autoSkipEnding: false,
+  skipButtons: true,
   hideAdultContent: true,
   locale: "en",
   sleepMode: false,
@@ -73,6 +76,7 @@ export function cleanPreferences(value: Record<string, unknown>): AppPreferences
     theme: isTheme(value.theme) ? value.theme : DEFAULT_PREFERENCES.theme,
     autoSkipOpening: on("autoSkipOpening"),
     autoSkipEnding: on("autoSkipEnding"),
+    skipButtons: on("skipButtons"),
     hideAdultContent: on("hideAdultContent"),
     // English is the only interface language; older backups may carry "ar".
     locale: isLocale(value.locale) ? value.locale : DEFAULT_PREFERENCES.locale,

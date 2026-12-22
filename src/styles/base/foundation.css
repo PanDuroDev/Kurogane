@@ -176,6 +176,10 @@
 
 * { box-sizing: border-box; }
 
+/* Android paints a blue box over whatever is tapped. Inherited, so this covers
+   the whole app; lib/press-feedback.ts shows the press instead. */
+html { -webkit-tap-highlight-color: transparent; }
+
 /* Keep native scroll areas visually consistent across the app. */
 /* With a mouse: a slim floating bar that thickens under the pointer, as on macOS.
    scrollbar-width and scrollbar-color must stay unset there, because either one

@@ -150,11 +150,12 @@ export type EpisodeData = {
   transcript?: Transcript | null;
 };
 export type ThumbnailData = { poster: string; thumbs: string };
-export type AutoSkipRange = { start: number; end: number; kind: "opening" | "ending" };
+export type SkipRange = { start: number; end: number; kind: "opening" | "ending" | "recap" | "preview" };
 export type Skips = {
-  ranges: { start: number; end: number }[];
-  /** Only unambiguous AniSkip OP/ED markers; mixed and recap markers are excluded. */
-  autoRanges: AutoSkipRange[];
+  /** In order and never overlapping. */
+  ranges: SkipRange[];
+  /** The openings and endings certain enough to be skipped without asking. */
+  autoRanges: SkipRange[];
 };
 
 export const providerRegistry = () => invoke<ProviderEntry[]>("provider_registry");
@@ -445,12 +446,13 @@ export function episodeCatalogThumbnail(
   episodeArtworkRequests.set(key, request);
   return request;
 }
-export const skips = (title: string, episode: number, length: number, provider?: string) =>
+export const skips = (title: string, episode: number, length: number, provider: string | undefined, episodeUrl: string) =>
   invoke<Skips>("skips", {
     title,
     episode,
     length,
     provider: resolveProvider(provider),
+    episodeUrl,
   });
 
 export const formatTime = (seconds: number) => {

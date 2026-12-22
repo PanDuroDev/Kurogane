@@ -141,9 +141,6 @@ assert.equal(centerButtonRule["border-radius"], "50%");
 const controlButtonRule = readRule(playerCss, ".player .btn");
 const pillRule = readRule(playerCss, ".player .pill");
 const pillHoverRule = readRule(playerCss, ".player .pill:hover");
-const nextLabelRule = readRule(playerCss, ".pill.next .next-label");
-const nextHoverLabelRule = readRule(playerCss, ".pill.next:hover .thumb ~ .next-label .next-text");
-const nextHoverLabelContainerRule = readRule(playerCss, ".pill.next:hover .thumb ~ .next-label");
 const unlockRule = readRule(playerCss, ".unlock");
 const unlockHoverRule = readRule(playerCss, ".unlock:hover");
 
@@ -154,15 +151,8 @@ assert.ok(playerCss.includes(".player .btn:active:not(:disabled)"));
 assert.equal(pillRule["border-radius"], "10px");
 assert.equal(pillHoverRule.transform, "none", "Next and Skip must not lift on hover.");
 assert.equal(pillRule.background, "rgba(30, 30, 32, .62)", "Next and Skip are dark glass.");
+assert.ok(!playerCss.includes(".pill.next"), "Next looks like Skip in every state.");
 assert.equal(centerButtonRule.background, pillRule.background, "The centre button shares the pills' glass.");
-assert.equal(nextHoverLabelRule["border-radius"], "0");
-assert.equal(nextHoverLabelRule.padding, "0");
-assert.equal(nextHoverLabelRule.border, "0");
-assert.equal(nextHoverLabelRule.background, "transparent");
-assert.equal(nextHoverLabelRule.color, "#ffffff");
-assert.equal(nextLabelRule.padding, "2px 0");
-assert.equal(nextHoverLabelContainerRule.color, "#ffffff");
-assert.equal(nextHoverLabelContainerRule.background, "rgba(15, 15, 15, .4)");
 assert.ok(playerCss.includes(".player .pill:focus-visible"));
 const hiddenRowRule = readRule(playerCss, ".player.hide .row");
 assert.equal(hiddenRowRule.visibility, "hidden");
@@ -177,32 +167,12 @@ assert.ok(
   "Unlock icon should match the 18px Next and Skip action icons.",
 );
 
-// Pause and buffering blur the video surface, then remove the blur smoothly
-// as soon as playback resumes. Clip the filter to the video frame.
-const videoRule = readRule(playerCss, ".player video");
-assert.equal(videoRule["clip-path"], "inset(0 round 8px)", "The pause/loading blur must follow the rounded player frame.");
-assert.ok(
-  /\.player\.theater video \{ clip-path: inset\(0\); \}/.test(playerCss),
-  "Theater and fullscreen video stay edge-to-edge with a square clip.",
-);
-assert.equal(videoRule.filter, "blur(0)");
-assert.equal(videoRule.transition, "filter .22s ease");
-assert.ok(
-  Object.hasOwn(readRule(playerCss, ".player:not(.is-playing) video"), "filter"),
-  "Paused video state must enable the blur.",
-);
-assert.ok(
-  Object.hasOwn(readRule(playerCss, ".player.is-buffering video"), "filter"),
-  "Buffering video state must enable the blur.",
-);
-assert.ok(
-  playerCss.includes("filter: blur(6px);"),
-  "The paused/loading video blur must be visible.",
-);
-assert.ok(
-  /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.player video,\s*\.player \.toggle-switch/.test(playerCss),
-  "The video blur transition must respect reduced-motion preferences.",
-);
+// The picture stays sharp while paused and loading. A filter or clip-path on
+// the video would also keep phones from handing it to their hardware overlay.
+for (const [, selector, body] of playerCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  if (!/\.player\S* video|\.player-youtube/.test(selector)) continue;
+  assert.ok(!/(^|[\s;])(filter|clip-path)\s*:/.test(body), `${selector.trim()} must not blur or clip the video.`);
+}
 
 // Apple-style activity indicator: the frame stays still while twelve spokes
 // fade in turn around it.

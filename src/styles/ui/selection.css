@@ -80,7 +80,7 @@
   background: var(--accent);
 }
 /* Rows: the circle sits on the row's left, centred, over the start of its art. */
-.library-row > .select-overlay,
+.library-row > .select-overlay { border-radius: inherit; }
 .music-rows > li > .select-overlay { border-radius: var(--radius-control, 10px); }
 .library-row > .select-overlay .select-check,
 .music-rows > li > .select-overlay .select-check {
