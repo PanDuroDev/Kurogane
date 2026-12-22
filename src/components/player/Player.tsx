@@ -718,6 +718,24 @@ export default function Player({
   const cinemaAvailable = !window.Anime3rbAndroid &&
     !(typeof window.matchMedia === "function" && window.matchMedia("(hover: none) and (pointer: coarse)").matches);
 
+  const closeSettings = () => {
+    setMenu(false);
+    settingsButton.current?.focus();
+  };
+
+  const togglePip = async () => {
+    const node = video.current;
+    if (!node || !pipSupported || isEmbeddedSource) return;
+    pipRestorePendingRef.current = false;
+    try {
+      if (document.pictureInPictureElement === node) await document.exitPictureInPicture();
+      else await node.requestPictureInPicture();
+    } catch {
+      pipActiveRef.current = document.pictureInPictureElement === node;
+      setPipActive(pipActiveRef.current);
+    }
+  };
+
   const toggleTheaterMode = useCallback(async () => {
     if (theater) {
       setTheater(false);
@@ -1858,17 +1876,7 @@ export default function Player({
             ...(pipSupported ? [{
               label: pipActive ? "Exit picture in picture" : "Picture in picture",
               icon: "pip" as const,
-              onSelect: () => {
-                const node = video.current;
-                if (!node) return;
-                pipRestorePendingRef.current = false;
-                void (document.pictureInPictureElement === node
-                  ? document.exitPictureInPicture()
-                  : node.requestPictureInPicture()).catch(() => {
-                  pipActiveRef.current = document.pictureInPictureElement === node;
-                  setPipActive(pipActiveRef.current);
-                });
-              },
+              onSelect: () => { void togglePip(); },
             }] : []),
             ...(cinemaAvailable || theater ? [{ label: theater ? "Exit theater mode" : "Theater mode", icon: "cinema" as const, onSelect: () => { void toggleTheaterMode(); } }] : []),
             {
@@ -1987,11 +1995,6 @@ export default function Player({
           </button>
         </div>
       )}
-      {!isEmbeddedSource && (
-        <div className="player-mobile-time" aria-hidden="true">
-          {formatTime(time)} / {formatTime(duration)}
-        </div>
-      )}
       {/* Full screen hides the page's own title. */}
       {fullscreen && (
         <div className="player-heading" dir="auto" aria-hidden="true">
@@ -2082,6 +2085,9 @@ export default function Player({
           </button>
         </div>
 
+        {/* The time gone and the time left, at the ends of the line they measure. */}
+        <div className="scrub" dir="ltr">
+        <span className="time">{formatTime(seekPreview ?? time)}</span>
         <div
           className="seek-wrap"
           dir="ltr"
@@ -2158,34 +2164,10 @@ export default function Player({
             </div>
           )}
         </div>
+        <span className="time is-left" title={`Length ${formatTime(duration)}`}>-{formatTime(Math.max(0, duration - (seekPreview ?? time)))}</span>
+        </div>
 
         <div className="row" dir="ltr">
-          <button
-            className="btn play-toggle"
-            type="button"
-            onClick={toggle}
-            aria-label={ended ? "Replay" : playing ? "Pause" : "Play"}
-            title={`${ended ? "Replay" : playing ? "Pause" : "Play"} (Space)`}
-          >
-            <Icon name={playing ? "pause" : ended ? "refresh" : "play"} />
-          </button>
-          {next && (
-            <button
-              className="btn next-toggle"
-              type="button"
-              onClick={goToNext}
-              aria-label="Next episode"
-              title={`Next: ${next.name || `Episode ${next.number}`} (Shift+N)`}
-            >
-              <Icon name="skip-next" />
-            </button>
-          )}
-          <button className="btn seek-back" type="button" onClick={() => seekBy(-10)} aria-label="Back 10 seconds" title="Back 10 seconds">
-            <Icon name="rewind-back-10" />
-          </button>
-          <button className="btn seek-forward" type="button" onClick={() => seekBy(10)} aria-label="Forward 10 seconds" title="Forward 10 seconds">
-            <Icon name="rewind-forward-10" />
-          </button>
           <div className="volume-wrap">
             <button
               className="btn"
@@ -2222,11 +2204,36 @@ export default function Player({
               }}
             />
           </div>
-          <span className="time">
-            {formatTime(time)} / {formatTime(duration)}
-          </span>
-          <span className="grow" />
-          {/* In the row with a mouse; on touch screens, the top corner. */}
+          <div className="transport">
+          <button className="btn seek-back" type="button" onClick={() => seekBy(-10)} aria-label="Back 10 seconds" title="Back 10 seconds">
+            <Icon name="rewind-back-10" />
+          </button>
+          <button
+            className="btn play-toggle"
+            type="button"
+            onClick={toggle}
+            aria-label={ended ? "Replay" : playing ? "Pause" : "Play"}
+            title={`${ended ? "Replay" : playing ? "Pause" : "Play"} (Space)`}
+          >
+            <Icon name={playing ? "pause" : ended ? "refresh" : "play"} />
+          </button>
+          <button className="btn seek-forward" type="button" onClick={() => seekBy(10)} aria-label="Forward 10 seconds" title="Forward 10 seconds">
+            <Icon name="rewind-forward-10" />
+          </button>
+          {next && (
+            <button
+              className="btn next-toggle"
+              type="button"
+              onClick={goToNext}
+              aria-label="Next episode"
+              title={`Next: ${next.name || `Episode ${next.number}`} (Shift+N)`}
+            >
+              <Icon name="skip-next" />
+            </button>
+          )}
+          </div>
+          <div className="row-end">
+          {/* In the video's top corner. */}
           <div className="player-tools">
           {sleep.active && (
             <button
@@ -2242,43 +2249,6 @@ export default function Player({
               <Icon name="moon" size={16} />
               <span>{sleep.episodes}/{sleep.limit}</span>
             </button>
-          )}
-          {(cinemaAvailable || theater) && (
-            <button
-              className="btn theater-toggle"
-              type="button"
-              onClick={() => { void toggleTheaterMode(); }}
-              aria-label="Theater mode"
-              title={theater ? "Exit theater mode" : "Theater mode"}
-              aria-pressed={theater}
-            >
-              <Icon name="cinema" />
-            </button>
-          )}
-          {/* Controls that cannot work here are hidden rather than shown disabled. */}
-          {pipSupported && (
-          <button
-            className="btn pip-toggle"
-            type="button"
-            title={pipActive ? "Exit picture in picture" : "Picture in picture"}
-            onClick={async () => {
-              const node = video.current;
-              if (!node || !pipSupported || isEmbeddedSource) return;
-              pipRestorePendingRef.current = false;
-              try {
-                if (document.pictureInPictureElement === node) await document.exitPictureInPicture();
-                else await node.requestPictureInPicture();
-              } catch {
-                pipActiveRef.current = document.pictureInPictureElement === node;
-                setPipActive(pipActiveRef.current);
-                setMenu(false);
-              }
-            }}
-            aria-label="Picture in picture"
-            aria-pressed={pipActive}
-          >
-            <Icon name="pip" />
-          </button>
           )}
           <div className="settings" ref={settingsRoot}>
             <button
@@ -2322,6 +2292,39 @@ export default function Player({
             >
               {settingsPage === "main" ? (
                 <>
+                  {/* Modes that cannot work here are hidden rather than shown disabled. */}
+                  {pipSupported && (
+                    <button
+                      className="option cinematic-option pip-option"
+                      type="button"
+                      role="switch"
+                      aria-label="Picture in picture"
+                      aria-checked={pipActive}
+                      onClick={() => {
+                        closeSettings();
+                        void togglePip();
+                      }}
+                    >
+                      <span>Picture in picture</span>
+                      <ToggleSwitch on={pipActive} />
+                    </button>
+                  )}
+                  {((cinemaAvailable && !isEmbeddedSource) || theater) && (
+                    <button
+                      className="option cinematic-option theater-option"
+                      type="button"
+                      role="switch"
+                      aria-label="Theater mode"
+                      aria-checked={theater}
+                      onClick={() => {
+                        closeSettings();
+                        void toggleTheaterMode();
+                      }}
+                    >
+                      <span>Theater mode</span>
+                      <ToggleSwitch on={theater} />
+                    </button>
+                  )}
                   {!inAppYouTube && <button
                     className="option cinematic-option"
                     type="button"
@@ -2748,6 +2751,7 @@ export default function Player({
           >
             <Icon name={fullscreen ? "fullscreen-exit" : "fullscreen"} />
           </button>
+          </div>
         </div>
       </div>
       {locked && (

@@ -215,7 +215,8 @@ it("leaves Theater mode and restores the native window when Escape is pressed", 
   const user = userEvent.setup();
   render(<Player url={episode.url} animeName="Fullscreen fixture" animeImage=""
     episode={episode} onNext={vi.fn()} onProgressSaved={vi.fn()} />);
-  await user.click(screen.getByRole("button", { name: "Theater mode" }));
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  await user.click(screen.getByRole("switch", { name: "Theater mode" }));
   await waitFor(() => {
     expect(nativeFullscreen).toBe(true);
     expect(document.documentElement.getAttribute("data-anime3rb-cinema")).toBe("true");
