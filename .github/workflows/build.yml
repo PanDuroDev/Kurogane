@@ -624,6 +624,8 @@ jobs:
       # WebKitGTK plays <video> through GStreamer; the AppImage bundles these
       # plugins and the .deb depends on them.
       - name: Install Linux build dependencies
+        # Normally a minute; a stalled package mirror once held it for 40.
+        timeout-minutes: 10
         run: |
           sudo apt-get update
           sudo apt-get install -y \
