@@ -16,11 +16,16 @@ export type ProviderUrlIdentity = {
   playbackItemId?: string;
 };
 
+/** The kinds of provider, in the order Settings lists them. */
+export const PROVIDER_CATEGORIES = ["Anime", "Movies and series", "Turkish and Arabic series"] as const;
+
 export type ProviderDefinition = {
   id: string;
   name: string;
   /** Anime catalogs get anime wording and anime-only features. */
   anime: boolean;
+  /** Settings lists the provider under this heading. */
+  category: (typeof PROVIDER_CATEGORIES)[number];
   /** Browse `type` filter values the provider accepts. */
   catalogTypes: readonly string[];
   /**
@@ -57,6 +62,7 @@ const anime3rb: ProviderDefinition = {
   id: "anime3rb",
   name: "Anime3rb",
   anime: true,
+  category: "Anime",
   catalogTypes: ["tv", "movie", "ova", "ona", "special", "tv-special", "music", "cm", "pv", "other"],
   hosts: ["anime3rb.com", "www.anime3rb.com"],
   identityFromUrl(url) {
@@ -85,6 +91,7 @@ const cno: ProviderDefinition = {
   id: "cno",
   name: "CNo",
   anime: false,
+  category: "Movies and series",
   catalogTypes: ["movies", "series"],
   hosts: ["cno.to"],
   identityFromUrl(url) {
@@ -119,6 +126,7 @@ const topcinema: ProviderDefinition = {
   id: "topcinema",
   name: "TopCinema",
   anime: false,
+  category: "Movies and series",
   catalogTypes: ["movies", "series"],
   // Kept links stay on this host; Rust asks the address the site answers at now.
   hosts: ["topcineema.co"],
@@ -145,6 +153,7 @@ const akwam: ProviderDefinition = {
   id: "akwam",
   name: "Akwam",
   anime: false,
+  category: "Movies and series",
   catalogTypes: ["movies", "series"],
   hosts: ["akwam.ss", "www.akwam.ss", "old.akwam.ss"],
   // Mirrors `parse_page` in src-tauri/src/providers/akwam.rs. Movie and
@@ -184,6 +193,7 @@ const arabseed: ProviderDefinition = {
   id: "arabseed",
   name: "ArabSeed",
   anime: false,
+  category: "Movies and series",
   catalogTypes: ["movies", "series"],
   hosts: ["myseed.tv"],
   // Mirrors ALIAS_HOSTS in src-tauri/src/providers/arabseed.rs.
@@ -217,6 +227,7 @@ const wyn: ProviderDefinition = {
   id: "wyn",
   name: "Ahwak TV",
   anime: false,
+  category: "Movies and series",
   catalogTypes: ["latest", "top", "series"],
   hosts: ["wyn.ahwaktv.net"],
   // Mirrors `page`/`work_id` in src-tauri/src/providers/wyn.rs: a watch page is
@@ -267,6 +278,7 @@ const qesset: ProviderDefinition = {
   id: "qesset",
   name: "Qissat Eshq",
   anime: false,
+  category: "Turkish and Arabic series",
   catalogTypes: ["latest", "series", "complete", "movies"],
   hosts: ["qesset.net"],
   // Mirrors `ALIAS_HOSTS` in src-tauri/src/providers/qesset.rs.
@@ -294,6 +306,7 @@ const youtube: ProviderDefinition = {
   id: "youtube",
   name: "YouTube",
   anime: false,
+  category: "Turkish and Arabic series",
   catalogTypes: ["series"],
   // The search looks through the list of series in the app itself.
   searchFindsAll: true,

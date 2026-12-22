@@ -1,11 +1,18 @@
+//! Openings, endings, recaps and previews that can be skipped. The times come
+//! from two community databases, AniSkip and TheIntroDB; `pick` decides which
+//! of them fit the video being watched.
+
+mod pick;
+
 use crate::providers::{self, Capability};
+use pick::{Kind, Part, Record};
 use regex::Regex;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
     future::Future,
-    sync::{LazyLock, OnceLock, RwLock},
+    sync::{Arc, LazyLock, Mutex, OnceLock, RwLock},
     time::{Duration, Instant},
 };
 
@@ -15,8 +22,9 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 const MAL_ID_CACHE_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 const MAL_ID_CACHE_CAPACITY: usize = 128;
 
-// Ending markers should only occur near the end of an episode. Reject mismatched AniSkip records.
-const MIN_ED_START_RATIO: f64 = 0.70;
+/// Anime3rb puts its logo before every episode: its files run 4 seconds longer
+/// than the episodes the databases know, and everything happens 4 seconds later.
+const ANIME3RB_LOGO_S: f64 = 4.0;
 const RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(250), Duration::from_millis(750)];
 
 static SKIP_CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
@@ -32,36 +40,21 @@ fn client() -> &'static reqwest::Client {
     })
 }
 
-#[derive(Serialize, Clone)]
-pub struct Skip {
-    pub start: f64,
-    pub end: f64,
-}
-
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum AutoSkipKind {
-    Opening,
-    Ending,
-}
-
-#[derive(Serialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct AutoSkip {
-    pub start: f64,
-    pub end: f64,
-    pub kind: AutoSkipKind,
-}
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Skips {
-    /// True only when AniSkip returned at least one usable skip marker.
-    pub found: bool,
-    /// Combined intervals retained for the existing manual Skip action.
-    pub ranges: Vec<Skip>,
-    /// Only unambiguous OP/ED markers; mixed and recap markers remain manual-only.
-    pub auto_ranges: Vec<AutoSkip>,
+    /// Everything the viewer can skip, in order and never overlapping.
+    pub ranges: Vec<Part>,
+    /// The openings and endings certain enough to be skipped without asking.
+    pub auto_ranges: Vec<Part>,
+}
+
+impl Skips {
+    fn new(parts: Vec<Part>) -> Self {
+        let auto_ranges =
+            parts.iter().filter(|part| part.sure && matches!(part.kind, Kind::Opening | Kind::Ending)).cloned().collect();
+        Self { ranges: parts, auto_ranges }
+    }
 }
 
 #[derive(Debug)]
@@ -238,16 +231,28 @@ fn parse_mal_id_response(body: Value, title: &str) -> Result<Option<u64>, Lookup
         .and_then(Value::as_array)
         .ok_or_else(|| LookupError::retryable("AniList response did not contain data.Page.media"))?;
 
+    let names = |item: &Value| -> Vec<String> {
+        ["/title/romaji", "/title/english"]
+            .iter()
+            .filter_map(|pointer| item.pointer(pointer).and_then(Value::as_str))
+            .chain(item.get("synonyms").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str))
+            .map(str::to_owned)
+            .collect()
+    };
+    let letters = |text: &str| text.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+    let named = media.iter().find(|item| {
+        item.get("idMal").is_some_and(Value::is_u64) && names(item).iter().any(|name| letters(name) == letters(title))
+    });
+    if let Some(mal) = named.and_then(|item| item.get("idMal")?.as_u64()) {
+        return Ok(Some(mal));
+    }
+
     let wanted = season_marker(title).unwrap_or(1);
     let mut first = None;
     for item in media {
         let Some(mal) = item.get("idMal").and_then(Value::as_u64) else { continue };
         first.get_or_insert(mal);
-        let names = ["/title/romaji", "/title/english"]
-            .iter()
-            .filter_map(|pointer| item.pointer(pointer).and_then(Value::as_str))
-            .chain(item.get("synonyms").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str));
-        let season = names.filter_map(season_marker).next().unwrap_or(1);
+        let season = names(item).iter().filter_map(|name| season_marker(name)).next().unwrap_or(1);
         if season == wanted {
             return Ok(Some(mal));
         }
@@ -335,19 +340,18 @@ fn parse_aniskip_response(body: Value) -> Result<Option<Vec<Value>>, LookupError
     Ok(Some(results.clone()))
 }
 
-/// AniSkip only answers for a length close to the upload it knows, so try the neighbours too.
-async fn fetch_ranges(mal: u64, episode: u32, length: u32) -> Result<Option<Vec<Value>>, String> {
+/// AniSkip's records for an episode, best for a video of `length` seconds first.
+async fn aniskip_records(mal: u64, episode: u32, length: f64) -> Result<Vec<Record>, String> {
     let url = format!(
-        "https://api.aniskip.com/v2/skip-times/{mal}/{episode}?types[]=op&types[]=ed&types[]=recap&types[]=mixed-op&types[]=mixed-ed&episodeLength={length}"
+        "https://api.aniskip.com/v2/skip-times/{mal}/{episode}?types[]=op&types[]=ed&types[]=recap&types[]=mixed-op&types[]=mixed-ed&episodeLength={length:.3}"
     );
 
-    retry_lookup(|| async {
+    let found = retry_lookup(|| async {
         let response = client().get(&url).header("user-agent", UA).send().await
             .map_err(|error| LookupError::retryable(format!("AniSkip request failed: {error}")))?;
 
         let status = response.status();
         if is_aniskip_no_data_status(status) {
-            // No records for this duration is expected; let the caller try the neighbouring lengths.
             return Ok(None);
         }
         if !status.is_success() {
@@ -357,55 +361,129 @@ async fn fetch_ranges(mal: u64, episode: u32, length: u32) -> Result<Option<Vec<
         let body = response.json::<Value>().await
             .map_err(|error| LookupError::retryable(format!("AniSkip response was invalid: {error}")))?;
         parse_aniskip_response(body)
+    }, &RETRY_DELAYS).await?;
+    Ok(found.unwrap_or_default().iter().filter_map(aniskip_record).collect())
+}
+
+fn aniskip_record(item: &Value) -> Option<Record> {
+    let kind = item.get("skipType").and_then(Value::as_str)?;
+    Some(Record {
+        kind: match kind {
+            "op" | "mixed-op" => Kind::Opening,
+            "ed" | "mixed-ed" => Kind::Ending,
+            "recap" => Kind::Recap,
+            _ => return None,
+        },
+        start: item.pointer("/interval/startTime").and_then(Value::as_f64)?,
+        end: Some(item.pointer("/interval/endTime").and_then(Value::as_f64)?),
+        length: item.get("episodeLength").and_then(Value::as_f64).filter(|length| *length > 0.0),
+        mixed: kind.starts_with("mixed"),
+        votes: 1,
+    })
+}
+
+/// Where an anime's episodes are in TVDB, which TheIntroDB counts by: a show
+/// that MyAnimeList numbers straight through has seasons there.
+#[derive(Deserialize)]
+struct EpisodeMap {
+    #[serde(default)]
+    episodes: HashMap<String, TvdbEpisode>,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
+struct TvdbEpisode {
+    tvdb_show_id: Option<u64>,
+    season_number: Option<u32>,
+    episode_number: Option<u32>,
+}
+
+/// The last anime's map: One Piece's is large, and episodes are watched in a row.
+static EPISODE_MAP: Mutex<Option<(u64, Arc<EpisodeMap>)>> = Mutex::new(None);
+
+async fn get_optional<T: serde::de::DeserializeOwned>(url: &str, service: &str) -> Result<Option<T>, String> {
+    retry_lookup(|| async {
+        let response = client().get(url).send().await
+            .map_err(|error| LookupError::retryable(format!("{service} request failed: {error}")))?;
+        let status = response.status();
+        if matches!(status, reqwest::StatusCode::NOT_FOUND | reqwest::StatusCode::BAD_REQUEST) {
+            return Ok(None);
+        }
+        if !status.is_success() {
+            return Err(LookupError::from_status(status, service));
+        }
+        response.json::<T>().await.map(Some)
+            .map_err(|error| LookupError::retryable(format!("{service} response was invalid: {error}")))
     }, &RETRY_DELAYS).await
 }
 
-fn parse_skip_results(results: &[Value], length: f64) -> Skips {
-    let mut ranges: Vec<Skip> = Vec::new();
-    let mut auto_ranges: Vec<AutoSkip> = Vec::new();
-    for item in results {
-        let kind = item.pointer("/skipType").and_then(Value::as_str).unwrap_or("");
-        let start = item.pointer("/interval/startTime").and_then(Value::as_f64);
-        let end = item.pointer("/interval/endTime").and_then(Value::as_f64);
-        let (Some(start), Some(end)) = (start, end) else { continue };
-        let start = start.max(0.0);
-        let end = end.min(length);
-        if end <= start {
-            continue;
+async fn tvdb_episode(mal: u64, episode: u32) -> Result<Option<(u64, u32, u32)>, String> {
+    let kept = EPISODE_MAP.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+    let map = match kept {
+        Some((id, map)) if id == mal => map,
+        _ => {
+            let url = format!("https://api.ani.zip/mappings?mal_id={mal}");
+            let Some(map) = get_optional::<EpisodeMap>(&url, "AniZip").await? else { return Ok(None) };
+            let map = Arc::new(map);
+            *EPISODE_MAP.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some((mal, map.clone()));
+            map
         }
-        if matches!(kind, "ed" | "mixed-ed") && start < length * MIN_ED_START_RATIO {
-            // Reject implausibly early ED records so they cannot create an early Skip action.
-            continue;
-        }
-        ranges.push(Skip { start, end });
+    };
+    Ok(map.episodes.get(&episode.to_string()).and_then(|found| {
+        Some((found.tvdb_show_id?, found.season_number?, found.episode_number?))
+    }))
+}
 
-        // Do not auto-skip mixed markers: AniSkip defines them as OP/ED mixed with story.
-        // Recaps are also deliberately manual-only.
-        let auto_kind = match kind {
-            "op" => Some(AutoSkipKind::Opening),
-            "ed" => Some(AutoSkipKind::Ending),
-            _ => None,
-        };
-        if let Some(kind) = auto_kind {
-            auto_ranges.push(AutoSkip { start, end, kind });
-        }
-    }
+#[derive(Deserialize)]
+struct IntroDbMedia {
+    group_duration_ms: Option<f64>,
+    #[serde(default)]
+    intro: Vec<IntroDbPart>,
+    #[serde(default)]
+    recap: Vec<IntroDbPart>,
+    #[serde(default)]
+    credits: Vec<IntroDbPart>,
+    #[serde(default)]
+    preview: Vec<IntroDbPart>,
+}
 
-    ranges.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap_or(std::cmp::Ordering::Equal));
-    auto_ranges.sort_by(|a, b| a.start.partial_cmp(&b.start).unwrap_or(std::cmp::Ordering::Equal));
-    let mut merged: Vec<Skip> = Vec::new();
-    for range in ranges {
-        match merged.last_mut() {
-            Some(last) if range.start <= last.end => last.end = last.end.max(range.end),
-            _ => merged.push(range),
-        }
-    }
+#[derive(Deserialize)]
+struct IntroDbPart {
+    /// Missing: from the first second.
+    start_ms: Option<f64>,
+    /// Missing: until the video ends.
+    end_ms: Option<f64>,
+    #[serde(default)]
+    submission_count: u64,
+}
 
-    Skips {
-        found: !merged.is_empty(),
-        ranges: merged,
-        auto_ranges,
-    }
+fn introdb_parts(media: &IntroDbMedia) -> Vec<Record> {
+    [
+        (Kind::Opening, &media.intro),
+        (Kind::Recap, &media.recap),
+        (Kind::Ending, &media.credits),
+        (Kind::Preview, &media.preview),
+    ]
+    .into_iter()
+    .flat_map(|(kind, parts)| parts.iter().map(move |part| (kind, part)))
+    .map(|(kind, part)| Record {
+        kind,
+        start: part.start_ms.unwrap_or(0.0) / 1000.0,
+        end: part.end_ms.map(|end| end / 1000.0),
+        length: media.group_duration_ms.filter(|length| *length > 0.0).map(|length| length / 1000.0),
+        mixed: false,
+        votes: part.submission_count,
+    })
+    .collect()
+}
+
+async fn introdb_records(mal: u64, episode: u32, length: f64) -> Result<Vec<Record>, String> {
+    let Some((show, season, number)) = tvdb_episode(mal, episode).await? else { return Ok(Vec::new()) };
+    let url = format!(
+        "https://api.theintrodb.org/v4/media?tvdb_id={show}&season={season}&episode={number}&duration_ms={:.0}&details=true",
+        length * 1000.0
+    );
+    Ok(get_optional::<IntroDbMedia>(&url, "TheIntroDB").await?.map(|media| introdb_parts(&media)).unwrap_or_default())
 }
 
 #[tauri::command]
@@ -414,31 +492,49 @@ pub async fn skips(
     episode: u32,
     length: f64,
     provider: Option<String>,
+    episode_url: Option<String>,
 ) -> Result<Skips, String> {
-    if !providers::supports(provider.as_deref(), Capability::Anime)? {
-        return Ok(Skips { found: false, ranges: Vec::new(), auto_ranges: Vec::new() });
+    if !providers::supports(provider.as_deref(), Capability::Anime)? || !length.is_finite() || length <= 0.0 {
+        return Ok(Skips::new(Vec::new()));
     }
-    if !length.is_finite() || length <= 0.0 {
-        return Ok(Skips { found: false, ranges: Vec::new(), auto_ranges: Vec::new() });
-    }
+    let page = episode_url.as_deref().and_then(crate::scrape::anime3rb_title_page);
+    let logo = if page.is_some() { ANIME3RB_LOGO_S.min(length / 2.0) } else { 0.0 };
 
-    let Some(mal) = mal_id(&title).await? else {
-        // A successful AniList response without a MAL mapping is valid no-data, not a request error.
-        return Ok(Skips { found: false, ranges: Vec::new(), auto_ranges: Vec::new() });
+    // The anime's own page names it on MyAnimeList; its title is only searched for without one.
+    let known = match &page {
+        Some(page) => page_mal_id(page).await,
+        None => None,
     };
-    let size = length.round().max(0.0) as u32;
+    let mal = match known {
+        Some(mal) => Some(mal),
+        None => mal_id(&title).await?,
+    };
+    // A successful AniList response without a MAL mapping is valid no-data, not a request error.
+    let Some(mal) = mal else { return Ok(Skips::new(Vec::new())) };
 
-    let mut results = Vec::new();
-    for probe in [size, size.saturating_sub(2), size.saturating_add(2)] {
-        if let Some(items) = fetch_ranges(mal, episode, probe).await? {
-            if !items.is_empty() {
-                results = items;
-                break;
-            }
-        }
+    let original = length - logo;
+    let (aniskip, introdb) = tokio::join!(aniskip_records(mal, episode, original), introdb_records(mal, episode, original));
+    let failed = aniskip.as_ref().err().or(introdb.as_ref().err()).cloned();
+    let parts = pick::choose(&aniskip.unwrap_or_default(), &introdb.unwrap_or_default(), length, logo);
+    match failed {
+        // One source is enough. With nothing from it, the player asks again.
+        Some(error) if parts.is_empty() => Err(error),
+        _ => Ok(Skips::new(parts)),
     }
+}
 
-    Ok(parse_skip_results(&results, length))
+/// Keeps the number found while an anime's page was read anyway.
+pub(crate) fn remember_mal_id(page: &str, mal: u64) {
+    cache_mal_id(page, mal);
+}
+
+async fn page_mal_id(page: &str) -> Option<u64> {
+    if let Some(mal) = cached_mal_id(page) {
+        return Some(mal);
+    }
+    let mal = crate::scrape::anime3rb_mal_id(page).await?;
+    cache_mal_id(page, mal);
+    Some(mal)
 }
 
 #[cfg(test)]
@@ -495,6 +591,8 @@ mod tests {
         assert_eq!(parse_mal_id_response(page.clone(), "Demon Slayer Season 2").unwrap(), Some(202));
         assert_eq!(parse_mal_id_response(page.clone(), "Demon Slayer 3rd Season").unwrap(), Some(303));
         assert_eq!(parse_mal_id_response(page.clone(), "Demon Slayer").unwrap(), Some(101));
+        // The very title wins, whatever season its other names count.
+        assert_eq!(parse_mal_id_response(page.clone(), "Kimetsu no Yaiba: Yuukaku-hen").unwrap(), Some(202));
         // No hit names season 5: no skip times rather than another season's.
         assert_eq!(parse_mal_id_response(page, "Demon Slayer Season 5").unwrap(), None);
     }
@@ -639,106 +737,35 @@ mod tests {
     }
 
     #[test]
-    fn parses_fixture_ranges_and_merges_overlaps() {
-        let result = parse_skip_results(
-            &[
-                json!({"skipType":"op","interval":{"startTime":0.0,"endTime":80.0}}),
-                json!({"skipType":"mixed-op","interval":{"startTime":70.0,"endTime":100.0}}),
-                json!({"skipType":"ed","interval":{"startTime":1200.0,"endTime":1430.0}}),
-                json!({"skipType":"op","interval":{"startTime":1500.0,"endTime":1600.0}}),
-            ],
-            1434.87,
-        );
+    fn reads_both_sources_records() {
+        let mixed = aniskip_record(&json!({
+            "skipType": "mixed-ed", "episodeLength": 1430.8, "interval": { "startTime": 1216.0, "endTime": 1306.0 }
+        })).unwrap();
+        assert_eq!((mixed.kind, mixed.mixed, mixed.length), (Kind::Ending, true, Some(1430.8)));
 
-        assert!(result.found);
-        assert_eq!(result.ranges.len(), 2);
-        assert_eq!((result.ranges[0].start, result.ranges[0].end), (0.0, 100.0));
-        assert_eq!((result.ranges[1].start, result.ranges[1].end), (1200.0, 1430.0));
-        assert_eq!(result.auto_ranges.len(), 2);
-        assert_eq!(result.auto_ranges[0].kind, AutoSkipKind::Opening);
-        assert_eq!((result.auto_ranges[0].start, result.auto_ranges[0].end), (0.0, 80.0));
-        assert_eq!(result.auto_ranges[1].kind, AutoSkipKind::Ending);
+        let media: IntroDbMedia = serde_json::from_value(json!({
+            "tvdb_id": 81797, "group_duration_ms": 1430000,
+            "intro": [{ "start_ms": null, "end_ms": 90000, "confidence": 0.9, "submission_count": 3 }],
+            "preview": [{ "start_ms": 1415000, "end_ms": null, "submission_count": 1 }]
+        })).unwrap();
+        let parts = introdb_parts(&media);
+        assert_eq!((parts[0].kind, parts[0].start, parts[0].end, parts[0].votes), (Kind::Opening, 0.0, Some(90.0), 3));
+        assert_eq!((parts[1].kind, parts[1].start, parts[1].end, parts[1].length), (Kind::Preview, 1415.0, None, Some(1430.0)));
     }
 
     #[test]
-    fn clamps_fixture_ranges_to_episode_boundaries() {
-        let result = parse_skip_results(
-            &[
-                json!({"skipType":"op","interval":{"startTime":-5.0,"endTime":20.0}}),
-                json!({"skipType":"op","interval":{"startTime":30.0,"endTime":100.0}}),
-                json!({"skipType":"ed","interval":{"startTime":350.0,"endTime":550.0}}),
-            ],
-            500.0,
-        );
-
-        assert!(result.found);
-        assert_eq!(result.ranges.len(), 3);
-        assert_eq!((result.ranges[0].start, result.ranges[0].end), (0.0, 20.0));
-        assert_eq!((result.ranges[1].start, result.ranges[1].end), (30.0, 100.0));
-        assert_eq!((result.ranges[2].start, result.ranges[2].end), (350.0, 500.0));
-        assert_eq!(result.auto_ranges.len(), 3);
-        assert_eq!((result.auto_ranges[2].start, result.auto_ranges[2].end), (350.0, 500.0));
-    }
-
-    #[test]
-    fn ignores_early_ending_markers_for_skip_ranges() {
-        // 4:20 is only about 18% into a 23:40 episode, so reject this mismatched ED data.
-        let result = parse_skip_results(
-            &[
-                json!({"skipType":"op","interval":{"startTime":0.0,"endTime":80.0}}),
-                json!({"skipType":"ed","interval":{"startTime":260.0,"endTime":360.0}}),
-                json!({"skipType":"mixed-ed","interval":{"startTime":500.0,"endTime":590.0}}),
-            ],
-            1420.0,
-        );
-
-        assert!(result.found);
-        assert_eq!(result.ranges.len(), 1);
-        assert_eq!((result.ranges[0].start, result.ranges[0].end), (0.0, 80.0));
-        assert_eq!(result.auto_ranges.len(), 1);
-        assert_eq!(result.auto_ranges[0].kind, AutoSkipKind::Opening);
-    }
-
-    #[test]
-    fn ignores_malformed_and_non_positive_fixture_ranges() {
-        let result = parse_skip_results(
-            &[
-                json!({"skipType":"op","interval":{"startTime":50.0,"endTime":40.0}}),
-                json!({"skipType":"op","interval":{"startTime":null,"endTime":70.0}}),
-                json!({"skipType":"op","interval":{"startTime":10.0,"endTime":10.0}}),
-                json!({"skipType":"op","interval":{"endTime":15.0}}),
-            ],
-            100.0,
-        );
-
-        assert!(!result.found);
-        assert!(result.ranges.is_empty());
-        assert!(result.auto_ranges.is_empty());
-    }
-
-    #[test]
-    fn auto_ranges_include_only_pure_opening_and_ending_markers() {
-        let result = parse_skip_results(
-            &[
-                json!({"skipType":"op","interval":{"startTime":90.0,"endTime":170.0}}),
-                json!({"skipType":"mixed-op","interval":{"startTime":170.0,"endTime":220.0}}),
-                json!({"skipType":"ed","interval":{"startTime":1200.0,"endTime":1400.0}}),
-                json!({"skipType":"mixed-ed","interval":{"startTime":1240.0,"endTime":1380.0}}),
-                json!({"skipType":"recap","interval":{"startTime":500.0,"endTime":600.0}}),
-            ],
-            1420.0,
-        );
-
-        assert_eq!(result.auto_ranges.len(), 2);
-        assert_eq!(result.auto_ranges[0].kind, AutoSkipKind::Opening);
-        assert_eq!(result.auto_ranges[1].kind, AutoSkipKind::Ending);
+    fn only_certain_openings_and_endings_are_skipped_unasked() {
+        let part = |kind, start: f64, sure| Part { kind, start, end: start + 90.0, sure };
+        let skips = Skips::new(vec![part(Kind::Opening, 0.0, false), part(Kind::Recap, 100.0, true), part(Kind::Ending, 1300.0, true)]);
+        assert_eq!(skips.ranges.len(), 3);
+        assert_eq!(skips.auto_ranges.iter().map(|part| part.kind).collect::<Vec<_>>(), [Kind::Ending]);
+        assert_eq!(serde_json::to_value(&skips).unwrap()["autoRanges"][0], json!({ "kind": "ending", "start": 1300.0, "end": 1390.0 }));
     }
 
     #[tokio::test]
     async fn skips_invalid_lengths_without_network_requests() {
         for length in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            let result = super::skips("One Piece".into(), 1071, length, None).await.unwrap();
-            assert!(!result.found);
+            let result = super::skips("One Piece".into(), 1071, length, None, None).await.unwrap();
             assert!(result.ranges.is_empty());
             assert!(result.auto_ranges.is_empty());
         }
@@ -748,7 +775,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "manual live AniList/AniSkip integration check"]
     async fn finds_one_piece_1071_opening() {
-        let result = super::skips("One Piece".into(), 1071, 1434.87, None).await.unwrap();
+        let result = super::skips("One Piece".into(), 1071, 1430.87, None, None).await.unwrap();
         assert!(result.ranges.iter().any(|r| r.start < 5.0 && r.end > 60.0), "no opening found");
     }
 }

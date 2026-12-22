@@ -41,6 +41,7 @@ describe("local preferences", () => {
       autoNext: true,
       autoSkipOpening: true,
       autoSkipEnding: false,
+      skipButtons: true,
       hideAdultContent: false,
       theme: "light",
       locale: "en",
@@ -53,6 +54,7 @@ describe("local preferences", () => {
         autoNext: true,
         autoSkipOpening: true,
         autoSkipEnding: false,
+        skipButtons: true,
         hideAdultContent: false,
       },
     });
@@ -90,6 +92,7 @@ describe("local preferences", () => {
       theme: "system",
       autoSkipOpening: false,
       autoSkipEnding: false,
+      skipButtons: true,
     });
     expect(getAccountStorage().getItem(PREFERENCES_STORAGE_KEY)).toBe(legacy);
     expect(localStorage.getItem(PREFERENCES_STORAGE_KEY)).toBe(legacy);

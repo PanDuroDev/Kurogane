@@ -1,6 +1,7 @@
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { writeAutoSkipOpeningPreference } from "../../lib/auto-skip";
+import { writeAutoSkipPreference } from "../../lib/auto-skip";
+import { setPreference } from "../../lib/preferences";
 import { render } from "../../test/test-utils";
 import Player from "./Player";
 
@@ -83,13 +84,14 @@ const episode = {
   url: "https://anime3rb.com/episode/auto-skip-fixture/1",
 };
 
-function renderPlayer() {
+function renderPlayer(next?: typeof episode) {
   const view = render(
     <Player
       url={episode.url}
       animeName="Auto Skip Fixture"
       animeImage=""
       episode={episode}
+      next={next}
       onNext={vi.fn()}
       onProgressSaved={vi.fn()}
     />,
@@ -112,7 +114,7 @@ beforeEach(() => {
   media.isCurrentEpisode.mockReturnValue(true);
   media.isLoadedEpisode.mockReturnValue(true);
   api.skips.mockResolvedValue({
-    ranges: [{ start: 90, end: 180 }],
+    ranges: [{ start: 90, end: 180, kind: "opening" }],
     autoRanges: [{ start: 90, end: 180, kind: "opening" }],
   });
 });
@@ -124,7 +126,7 @@ it("keeps Auto Skip off by default, then applies a live preference change withou
   fireEvent.timeUpdate(video);
   expect(video.currentTime).toBe(100);
 
-  writeAutoSkipOpeningPreference(true);
+  writeAutoSkipPreference(true);
   await waitFor(() => {
     fireEvent.timeUpdate(video);
     expect(video.currentTime).toBe(180);
@@ -133,7 +135,7 @@ it("keeps Auto Skip off by default, then applies a live preference change withou
 });
 
 it("applies a verified marker at most once even after the playhead is manually moved back", async () => {
-  writeAutoSkipOpeningPreference(true);
+  writeAutoSkipPreference(true);
   const { video } = renderPlayer();
   await waitFor(() => expect(api.skips).toHaveBeenCalledTimes(1));
 
@@ -152,9 +154,32 @@ it("keeps the manual Skip button available when Auto Skip is disabled", async ()
   const manualSkip = container.querySelector<HTMLButtonElement>(".pill.skip")!;
   await waitFor(() => expect(manualSkip.hidden).toBe(false));
 
+  expect(manualSkip.textContent).toBe("Skip opening");
   expect(video.currentTime).toBe(100);
   fireEvent.click(manualSkip);
   expect(video.currentTime).toBe(180);
+});
+
+it("shows Next as a plain button, and hides it and Skip when they are turned off", async () => {
+  const next = { number: 2, name: "Episode 2", url: "https://anime3rb.com/episode/auto-skip-fixture/2" };
+  media.time = 1185;
+  api.skips.mockResolvedValue({ ranges: [{ start: 1080, end: 1170, kind: "ending" }, { start: 1170, end: 1200, kind: "preview" }], autoRanges: [] });
+  const first = renderPlayer(next);
+  const pill = (name: string) => first.container.querySelector<HTMLButtonElement>(`.pill.${name}`)!;
+  await waitFor(() => expect(pill("next").hidden).toBe(false));
+  expect(pill("next").textContent).toBe("Next 2");
+  expect([...pill("next").children].map((child) => child.tagName)).toEqual([...pill("skip").children].map((child) => child.tagName));
+  // Skipping the preview would only end the video: Next is there instead.
+  await waitFor(() => expect(api.skips).toHaveBeenCalled());
+  expect(pill("skip").hidden).toBe(true);
+  first.unmount();
+
+  setPreference("skipButtons", false);
+  media.time = 1100;
+  const { container } = renderPlayer(next);
+  await act(async () => {});
+  expect(container.querySelector<HTMLButtonElement>(".pill.next")!.hidden).toBe(true);
+  expect(container.querySelector<HTMLButtonElement>(".pill.skip")!.hidden).toBe(true);
 });
 
 it("commits a seek drag only when the pointer is released", () => {
@@ -259,7 +284,7 @@ it("does not press a control with the tap that reveals hidden controls", () => {
 });
 
 it("does not auto-seek when playback is paused or the marker end boundary has passed", async () => {
-  writeAutoSkipOpeningPreference(true);
+  writeAutoSkipPreference(true);
   const { video } = renderPlayer();
   await waitFor(() => expect(api.skips).toHaveBeenCalledTimes(1));
 
@@ -293,7 +318,7 @@ it("asks the episode's own provider for skip times and retries after a failed lo
     api.skips.mockRejectedValueOnce(new Error("offline"));
     renderPlayer();
     await waitFor(() => expect(api.skips).toHaveBeenCalledTimes(1));
-    expect(api.skips).toHaveBeenLastCalledWith(expect.any(String), expect.any(Number), 1200, "anime3rb");
+    expect(api.skips).toHaveBeenLastCalledWith(expect.any(String), expect.any(Number), 1200, "anime3rb", episode.url);
 
     await act(async () => { vi.advanceTimersByTime(4500); });
     await waitFor(() => expect(api.skips).toHaveBeenCalledTimes(2));

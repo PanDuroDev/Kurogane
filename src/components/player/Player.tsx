@@ -7,7 +7,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Cue,
   Episode,
-  type AutoSkipRange,
+  type SkipRange,
   formatTime,
   loadCues,
   loadSubtitleTrack,
@@ -63,9 +63,11 @@ import { armEpisodeAutoplay } from "../../lib/episode-autoplay";
 import {
   autoSkipRangeKey,
   findAutoSkipRange,
-  readAutoSkipEndingPreference,
-  readAutoSkipOpeningPreference,
+  nextOfferedAt,
+  readAutoSkipPreference,
+  skipOffered,
 } from "../../lib/auto-skip";
+import { getPreference } from "../../lib/preferences";
 import { disposeHalo, hideHalo, prepareHalo, showHalo, syncHalo } from "../../lib/halo";
 import { setPlayerFullscreenScrollLock } from "../../lib/player-fullscreen-scroll-lock";
 import type { ProgressIdentityFields } from "../../lib/media-identity";
@@ -165,6 +167,7 @@ type PlayerAudioChoice = {
 };
 
 const DOUBLE_TAP_MS = 300;
+const SKIP_LABELS = { opening: "Skip opening", ending: "Skip ending", recap: "Skip recap", preview: "Skip preview" } as const;
 /** Canvas-pixel blur for the phone glow: about the desktop 72px CSS blur once scaled up. */
 const GLOW_LITE_BLUR_PX = 4;
 /** How often Cinematic light copies the current frame (10 times a second). */
@@ -243,8 +246,8 @@ export default function Player({
   const [cues, setCues] = useState<Cue[]>([]);
   const [seekPreview, setSeekPreview] = useState<number | null>(null);
   const [hover, setHover] = useState<{ x: number; time: number } | null>(null);
-  const [ranges, setRanges] = useState<{ start: number; end: number }[]>([]);
-  const [autoRanges, setAutoRanges] = useState<AutoSkipRange[]>([]);
+  const [ranges, setRanges] = useState<SkipRange[]>([]);
+  const [autoRanges, setAutoRanges] = useState<SkipRange[]>([]);
   const handledAutoSkipRangesRef = useRef(new Set<string>());
   const [ambientOn, setAmbient] = useState(readAmbientPreference);
   const [haloOn, setDesktopHalo] = useState(readDesktopHaloPreference);
@@ -1001,7 +1004,7 @@ export default function Player({
   }, [data?.thumbs, data?.thumbnail_page, ensureCues, url, isLoadedEpisode]);
 
   useEffect(() => {
-    // AniSkip needs the real media duration; zero is only the pre-metadata state.
+    // Skip times need the real media duration; zero is only the pre-metadata state.
     if (
       isMediaOnly ||
       !isLoadedEpisode(url) ||
@@ -1018,7 +1021,7 @@ export default function Player({
     // The episode's own provider: the globally selected one may differ (an
     // Anime3rb episode opened from Continue Watching while TopCinema is
     // selected), and then no skip times were found at all.
-    fetchSkips(animeName, episode.number, duration, playerTrackProviderId)
+    fetchSkips(animeName, episode.number, duration, playerTrackProviderId, url)
       .then((result) => {
         if (!isCurrentEpisode(url)) return;
         setRanges(result.ranges);
@@ -1036,7 +1039,7 @@ export default function Player({
       });
   }, [url, animeName, episode.number, duration, isLoadedEpisode, isCurrentEpisode, isMediaOnly, playerTrackProviderId, skipRetry]);
 
-  // Auto Skip consumes only the explicitly typed OP/ED ranges supplied by AniSkip.
+  // Auto Skip consumes only the ranges that are certain.
   // Read preferences per event so a Settings change takes effect without reloading playback.
   useEffect(() => {
     const node = video.current;
@@ -1052,17 +1055,8 @@ export default function Player({
         node.seeking
       ) return;
 
-      const range = findAutoSkipRange(
-        node.currentTime,
-        node.duration,
-        autoRanges,
-        {
-          opening: readAutoSkipOpeningPreference(),
-          ending: readAutoSkipEndingPreference(),
-        },
-        handledAutoSkipRangesRef.current,
-      );
-      if (!range) return;
+      const range = findAutoSkipRange(node.currentTime, node.duration, autoRanges, handledAutoSkipRangesRef.current);
+      if (!range || !readAutoSkipPreference()) return;
 
       try {
         node.currentTime = range.end;
@@ -1163,11 +1157,11 @@ export default function Player({
     };
   }, [url, source, sourceRetryKey, current?.src, isEmbeddedSource, inAppYouTube, pipPlatformSupported]);
 
-  // Next is based on the actual media duration, never on external AniSkip ED metadata.
-  const nextAt = Math.max(0, duration - 20);
+  const skipButtons = getPreference("skipButtons");
+  const nextAt = nextOfferedAt(duration, ranges);
   const ready = duration > 30;
-  const showNext = Boolean(next) && ready && (time >= nextAt || (!playing && time >= duration - 0.5));
-  const skipNow = ranges.find((range) => time >= range.start && time < range.end);
+  const showNext = skipButtons && Boolean(next) && ready && (time >= nextAt || (!playing && time >= duration - 0.5));
+  const skipNow = skipOffered(time, duration, ranges, showNext);
   // Reveal controls immediately; an open settings menu suspends both idle timers.
   const wake = useCallback((force = false, pointerActivity = true) => {
     if (latestLocked.current && !force) return;
@@ -1677,12 +1671,6 @@ export default function Player({
     ? Math.min(Math.max((duration ? time / duration : 0) * seekWidth, 20), seekWidth - 20)
     : 0;
 
-  const nextCue = useMemo(() => {
-    if (!cues.length || !ready) return null;
-    const at = Math.min(duration - 1, nextAt + 3);
-    return cues.find((cue) => at >= cue.start && at < cue.end) || cues[cues.length - 1];
-  }, [cues, ready, duration, nextAt]);
-
   const frameStyle = (cue: Cue, width: number, height: number) => {
     const scale = Math.max(width / cue.w, height / cue.h);
     return {
@@ -2056,7 +2044,7 @@ export default function Player({
           <button
             className="pill skip"
             type="button"
-            hidden={!skipNow}
+            hidden={!skipButtons || !skipNow}
             onClick={() => {
               if (!latestLocked.current && skipNow && video.current) {
                 video.current.currentTime = skipNow.end;
@@ -2064,7 +2052,7 @@ export default function Player({
             }}
           >
             <Icon name="skip-next" size={18} />
-            <span>Skip</span>
+            <span>{skipNow ? SKIP_LABELS[skipNow.kind] : "Skip"}</span>
           </button>
           <button
             className="pill next"
@@ -2073,15 +2061,8 @@ export default function Player({
             onClick={goToNext}
             title={next?.name}
           >
-            {nextCue && (
-              <span className="thumb">
-                <i style={frameStyle(nextCue, 112, 30)} />
-              </span>
-            )}
-            <span className="next-label">
-              <Icon name="skip-next" size={18} />
-              <span className="next-text">Next {next?.number}</span>
-            </span>
+            <Icon name="skip-next" size={18} />
+            <span>Next {next?.number}</span>
           </button>
         </div>
 

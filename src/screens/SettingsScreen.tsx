@@ -14,10 +14,10 @@ import { setSleepSettings, SLEEP_EPISODE_LIMITS, SLEEP_START_VOLUMES, useSleep }
 import { setStudioSound, useStudioSound } from "../lib/music-player";
 import { readAutoNextPreference, writeAutoNextPreference } from "../lib/auto-next";
 import { readYouTubeControlsPreference, writeYouTubeControlsPreference } from "../lib/youtube-controls";
-import { IS_IOS, IS_WINDOWS } from "../lib/platform";
+import { IS_WINDOWS } from "../lib/platform";
 import { floatingIslandAvailable, setFloatingIsland, useFloatingIsland } from "../lib/floating-island";
 import { providerHealth } from "../lib/api";
-import { PROVIDER_DEFINITIONS, providerDisplayName } from "../lib/provider-definitions";
+import { PROVIDER_CATEGORIES, PROVIDER_DEFINITIONS, providerDisplayName } from "../lib/provider-definitions";
 import type { ProviderHealth } from "../lib/providers";
 import {
   getExcludedSearchProviders,
@@ -45,9 +45,8 @@ import {
   setPickerBackground,
 } from "../lib/avatar-assets";
 import { processPickerBackgroundFile } from "../lib/avatar-image";
-import { readPreferences, setPreference, type ResolvedTheme, type ThemePreference } from "../lib/preferences";
+import { readPreferences, setPreference, type ThemePreference } from "../lib/preferences";
 import {
-  isSlowerDevice,
   readVisualEffects,
   subscribeVisualEffects,
   systemPrefersReducedMotion,
@@ -60,17 +59,11 @@ import { ImagePickButton } from "../ui/FilePickButton";
 import { SelectRow, SettingsCard, SettingsNote, SettingsRow, SettingsSection, Switch, SwitchRow } from "../ui/Settings";
 import { AccountIdentity } from "../components/ProfileAvatar";
 import { usePickerBackground } from "../lib/use-picker-background";
-import {
-  readAutoSkipEndingPreference,
-  readAutoSkipOpeningPreference,
-  writeAutoSkipEndingPreference,
-  writeAutoSkipOpeningPreference,
-} from "../lib/auto-skip";
+import { readAutoSkipPreference, writeAutoSkipPreference } from "../lib/auto-skip";
 import { countOf, errorText } from "../lib/text";
 
 type SettingsScreenProps = {
   themePreference: ThemePreference;
-  resolvedTheme: ResolvedTheme;
   onThemePreferenceChange: (preference: ThemePreference) => void;
   onOpenAccount?: () => void;
 };
@@ -104,27 +97,19 @@ function useVisualEffects() {
   return effects;
 }
 
-function motionDescription(choice: MotionChoice, systemReduced: boolean): string {
-  if (choice === "on") return "Animations play even when your device asks for less motion.";
-  if (choice === "off") return "Pages and menus change without movement.";
-  return systemReduced
-    ? "Your device asks for less motion, so animations are off. Choose Always on to show them."
-    : "Follows your device's animation setting.";
-}
-
-function glassDescription(choice: GlassChoice, slower: boolean): string {
-  if (choice === "full") return "Full blur behind menus, bars and the player.";
-  if (choice === "light") return "A softer, cheaper blur that keeps scrolling smooth on slower devices.";
-  return slower
-    ? "Uses the lighter blur on this device, which keeps scrolling smooth."
-    : "Uses full blur on this device. Slower devices get a lighter one.";
-}
-
 const THEME_OPTIONS: Array<{ value: ThemePreference; title: string }> = [
   { value: "light", title: "Light" },
   { value: "dark", title: "Dark" },
   { value: "system", title: "System" },
 ];
+
+/** Providers under their kind's heading. One this build does not know goes under Other. */
+function providerGroups(providers: ProviderHealth[]): [string, ProviderHealth[]][] {
+  const categoryOf = (id: string) => PROVIDER_DEFINITIONS.find((definition) => definition.id === id)?.category ?? "Other";
+  return [...PROVIDER_CATEGORIES, "Other"]
+    .map((category): [string, ProviderHealth[]] => [category, providers.filter((provider) => categoryOf(provider.id) === category)])
+    .filter(([, group]) => group.length > 0);
+}
 
 /** When a provider last answered, and what it last said. */
 function ProviderDetails({ provider }: { provider: ProviderHealth }) {
@@ -159,7 +144,6 @@ function useStoredSwitch(read: () => boolean, write: (on: boolean) => void) {
 
 export default function SettingsScreen({
   themePreference,
-  resolvedTheme,
   onThemePreferenceChange,
   onOpenAccount,
 }: SettingsScreenProps) {
@@ -170,8 +154,11 @@ export default function SettingsScreen({
   const desktopHalo = useStoredSwitch(readDesktopHaloPreference, writeDesktopHaloPreference);
   const autoNext = useStoredSwitch(readAutoNextPreference, writeAutoNextPreference);
   const youtubeControls = useStoredSwitch(readYouTubeControlsPreference, writeYouTubeControlsPreference);
-  const autoSkipOpening = useStoredSwitch(readAutoSkipOpeningPreference, writeAutoSkipOpeningPreference);
-  const autoSkipEnding = useStoredSwitch(readAutoSkipEndingPreference, writeAutoSkipEndingPreference);
+  const autoSkip = useStoredSwitch(readAutoSkipPreference, writeAutoSkipPreference);
+  const skipButtons = useStoredSwitch(
+    () => readPreferences().skipButtons,
+    (on) => setPreference("skipButtons", on),
+  );
   const hideAdultContent = useStoredSwitch(
     () => readPreferences().hideAdultContent,
     (on) => setPreference("hideAdultContent", on),
@@ -194,7 +181,6 @@ export default function SettingsScreen({
   const [accountsStatus, setAccountsStatus] = useState(getAccountsStatus);
   const account = accountsStatus.corrupt ? null : accountsStatus.current;
   useEffect(() => subscribeAccounts(() => setAccountsStatus(getAccountsStatus())), []);
-  const currentAppearance = resolvedTheme === "dark" ? "Dark" : "Light";
   const visualEffects = useVisualEffects();
 
   const onPickerBackgroundChange = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -329,7 +315,6 @@ export default function SettingsScreen({
           <SettingsRow
             className="settings-theme-row"
             title="Theme"
-            details={themePreference === "system" && <p aria-live="polite">Matches your device. Using {currentAppearance} mode.</p>}
           >
             <div className="theme-options" role="group" aria-label="Theme">
               {THEME_OPTIONS.map((option) => (
@@ -350,22 +335,21 @@ export default function SettingsScreen({
           </SettingsRow>
           <SelectRow
             title="Animations"
-            description={motionDescription(visualEffects.motion, visualEffects.systemReduced)}
+            description={visualEffects.motion === "system" && visualEffects.systemReduced ? "Off, because your device asks for less motion." : undefined}
             value={visualEffects.motion}
             options={MOTION_OPTIONS}
             onChange={(value) => writeVisualEffects({ motion: value as MotionChoice })}
           />
           <SelectRow
             title="Glass effects"
-            description={glassDescription(visualEffects.glass, isSlowerDevice())}
             value={visualEffects.glass}
             options={GLASS_OPTIONS}
             onChange={(value) => writeVisualEffects({ glass: value as GlassChoice })}
           />
-          <SettingsRow title="Profile picker background" description="Shown on Who's watching? Images up to 20 MB.">
+          <SettingsRow title="Profile picker background">
             <div className="settings-actions">
               <ImagePickButton label="Profile picker background image" onChange={(event) => void onPickerBackgroundChange(event)} />
-              {backgroundUrl && <Button onClick={() => void clearPickerBackground()}>Remove background</Button>}
+              {backgroundUrl && <Button aria-label="Remove background" onClick={() => void clearPickerBackground()}>Remove</Button>}
             </div>
           </SettingsRow>
           {backgroundError && <SettingsNote tone="error">{backgroundError}</SettingsNote>}
@@ -374,18 +358,17 @@ export default function SettingsScreen({
 
       <SettingsSection id="settings-playback-title" title="Playback">
         <SettingsCard>
-          <SwitchRow title="Auto-play next episode" description="Plays the next episode when one ends." {...autoNext} />
-          <SwitchRow title="Auto-skip openings" description="Skips known openings." {...autoSkipOpening} />
-          <SwitchRow title="Auto-skip endings" description="Skips known endings." {...autoSkipEnding} />
+          <SwitchRow title="Auto-play next episode" {...autoNext} />
+          <SwitchRow title="Auto-skip openings and endings" {...autoSkip} />
+          <SwitchRow title="Skip and Next buttons" {...skipButtons} />
           <SwitchRow
             title="App controls for YouTube episodes"
-            description="Hides YouTube's controls and shows this app's. If YouTube's can't be hidden, they stay."
             {...youtubeControls}
           />
-          <SwitchRow title="Cinematic light" description="A soft glow that matches the video." {...cinematicLight} />
+          <SwitchRow title="Cinematic light" description="A glow around the video." {...cinematicLight} />
           <SwitchRow
             title="Studio sound for music"
-            description="A light room echo that rings on when a song stops. On metered connections, some YouTube songs play without it."
+            description="A light room echo."
             on={studioSound}
             onToggle={() => setStudioSound(!studioSound)}
           />
@@ -394,22 +377,22 @@ export default function SettingsScreen({
               title="Island over other apps"
               description={floatingIsland.blocked
                 ? "Android hasn't allowed it yet. Turn it on and allow “Display over other apps”."
-                : "Shows the song under the front camera after you leave the app."}
+                : "Shows the song after you leave the app."}
               on={floatingIsland.on}
               onToggle={() => setFloatingIsland(!floatingIsland.on)}
             />
           )}
           {IS_DESKTOP && IS_WINDOWS && (
-            <SwitchRow title="Desktop window halo" description="Extends the glow outside the window." {...desktopHalo} />
+            <SwitchRow title="Desktop window halo" description="The glow outside the window." {...desktopHalo} />
           )}
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection id="settings-sleep-title" title="Sleep mode" note="For watching in bed. It works on this device, for every profile.">
+      <SettingsSection id="settings-sleep-title" title="Sleep mode">
         <SettingsCard hasSelect>
           <SwitchRow
             title="Sleep mode"
-            description="Dims the video and slowly lowers its volume. After the last episode it asks, then closes the app."
+            description="Dims the video, lowers its volume, then closes the app."
             on={sleep.enabled}
             onToggle={() => setSleepSettings({ enabled: !sleep.enabled })}
           />
@@ -417,14 +400,12 @@ export default function SettingsScreen({
             <>
               <SelectRow
                 title="Stop after"
-                description="You can always allow one more."
                 value={String(sleep.episodeLimit)}
                 options={SLEEP_EPISODE_LIMITS.map((count) => ({ value: String(count), label: countOf(count, "episode") }))}
                 onChange={(value) => setSleepSettings({ episodeLimit: Number(value) })}
               />
               <SelectRow
                 title="Starting volume"
-                description="Goes down to 10% from here, and never above your own volume."
                 value={String(sleep.startVolume)}
                 options={SLEEP_START_VOLUMES.map((level) => ({ value: String(level), label: `${level}%` }))}
                 onChange={(value) => setSleepSettings({ startVolume: Number(value) })}
@@ -438,7 +419,6 @@ export default function SettingsScreen({
         <SettingsCard hasSelect>
           <SelectRow
             title="Content provider"
-            description="Used for Home and Browse, and opened first when a title is on several providers. It works on this device, for every profile."
             value={selectedProvider}
             options={[
               ...(PROVIDER_DEFINITIONS.some((provider) => provider.id === selectedProvider)
@@ -448,63 +428,70 @@ export default function SettingsScreen({
             ]}
             onChange={setSelectedProvider}
           />
-          <SwitchRow title="Hide adult content" description="Hides anime titles rated adult by their source." {...hideAdultContent} />
+          <SwitchRow title="Hide adult content" {...hideAdultContent} />
         </SettingsCard>
       </SettingsSection>
 
       <SettingsSection
         id="settings-providers-title"
         title="Providers"
-        note="Turn a provider off to leave it out of search. It works on this device, for every profile."
+        note="Search uses the ones that are on."
         action={<Button disabled={providersLoading} onClick={refreshProviderHealth}>Refresh</Button>}
       >
-        <SettingsCard>
-          <div className="settings-provider-health" aria-live="polite" aria-busy={providersLoading}>
-            {providersLoading && <SettingsNote role="status">Checking provider health…</SettingsNote>}
-            {providersError && <SettingsNote tone="error">{providersError}</SettingsNote>}
-            {!providersLoading && !providersError && providers.length === 0 && (
-              <SettingsNote>No providers are registered.</SettingsNote>
-            )}
-            {providers.map((provider) => {
-              const searched = searchedProviders(providers, excludedFromSearch);
-              const inSearch = searched.some((entry) => entry.id === provider.id);
-              // The last provider in search stays on: search needs somewhere to look.
-              const onlyOne = inSearch && searched.length === 1;
-              return (
-                <SettingsRow
-                  key={provider.id}
-                  title={provider.name}
-                  description={(
-                    <>
-                      <span className={`provider-health-state is-${provider.status}`}>
-                        {healthLabel(provider.status)}
-                      </span>
-                      {provider.consecutiveFailures > 0 ? provider.consecutiveFailures === 1 ? " · last request failed" : ` · failed ${provider.consecutiveFailures} times in a row` : ""}
-                      {onlyOne ? " · Search needs at least one provider, so this one stays on." : ""}
-                    </>
-                  )}
-                  details={<ProviderDetails provider={provider} />}
-                >
-                  <Switch
-                    label={`Search ${provider.name}`}
-                    title={onlyOne ? "Search needs at least one provider" : `Include ${provider.name} in search`}
-                    on={inSearch}
-                    disabled={onlyOne}
-                    onToggle={() => setExcludedSearchProviders(
-                      withProviderSearched(providers, excludedFromSearch, provider.id, !inSearch),
-                    )}
-                  />
-                </SettingsRow>
-              );
-            })}
-          </div>
-        </SettingsCard>
+        <div className="settings-provider-health" aria-live="polite" aria-busy={providersLoading}>
+          {(providersLoading || providersError || providers.length === 0) && (
+            <SettingsCard>
+              {providersLoading && <SettingsNote role="status">Checking provider health…</SettingsNote>}
+              {providersError && <SettingsNote tone="error">{providersError}</SettingsNote>}
+              {!providersLoading && !providersError && <SettingsNote>No providers are registered.</SettingsNote>}
+            </SettingsCard>
+          )}
+          {providerGroups(providers).map(([category, group]) => (
+            <div key={category} role="group" aria-label={category}>
+              <p className="settings-group-title" aria-hidden="true">{category}</p>
+              <SettingsCard>
+                {group.map((provider) => {
+                  const searched = searchedProviders(providers, excludedFromSearch);
+                  const inSearch = searched.some((entry) => entry.id === provider.id);
+                  // The last provider in search stays on: search needs somewhere to look.
+                  const onlyOne = inSearch && searched.length === 1;
+                  return (
+                    <SettingsRow
+                      key={provider.id}
+                      title={provider.name}
+                      description={(
+                        <>
+                          <span className={`provider-health-state is-${provider.status}`}>
+                            {healthLabel(provider.status)}
+                          </span>
+                          {provider.consecutiveFailures > 0 ? provider.consecutiveFailures === 1 ? " · last request failed" : ` · failed ${provider.consecutiveFailures} times in a row` : ""}
+                          {onlyOne ? " · Search needs at least one provider." : ""}
+                        </>
+                      )}
+                      details={<ProviderDetails provider={provider} />}
+                    >
+                      <Switch
+                        label={`Search ${provider.name}`}
+                        title={onlyOne ? "Search needs at least one provider" : `Include ${provider.name} in search`}
+                        on={inSearch}
+                        disabled={onlyOne}
+                        onToggle={() => setExcludedSearchProviders(
+                          withProviderSearched(providers, excludedFromSearch, provider.id, !inSearch),
+                        )}
+                      />
+                    </SettingsRow>
+                  );
+                })}
+              </SettingsCard>
+            </div>
+          ))}
+        </div>
       </SettingsSection>
 
-      <SettingsSection id="settings-data-title" title="Data" note="Library, progress and preferences of this profile.">
+      <SettingsSection id="settings-data-title" title="Data">
         <SettingsCard className="settings-card-data">
           <div className="settings-card-content" aria-busy={busy}>
-            <SettingsRow title="Backup file" description="A JSON file with history, lists, liked songs, pinned keyboard texts and settings. Passwords, pictures and downloads are not in it.">
+            <SettingsRow title="Backup file" description="Without passwords, pictures and downloads.">
               <div className="settings-actions">
                 <Button disabled={busy} onClick={exportBackup}>Export</Button>
                 <Button disabled={busy} onClick={chooseBackup}>Import</Button>
@@ -555,13 +542,7 @@ export default function SettingsScreen({
         <SettingsCard>
           <SettingsRow
             title={`Version ${appVersion}`}
-            description={newVersion
-              ? `Version ${newVersion.version} is available.`
-              : IS_DESKTOP
-                ? "Updates install in place."
-                : IS_IOS
-                  ? "Updates download as an IPA for your sideloading app."
-                  : "Updates download as an APK."}
+            description={newVersion && `Version ${newVersion.version} is available.`}
           >
             <div className="settings-actions">
               <Button onClick={() => setUpdatesOpen(true)}>{newVersion ? "Show update" : "Check for updates"}</Button>

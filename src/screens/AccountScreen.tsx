@@ -611,7 +611,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
     <section className="settings-page account-manage" aria-labelledby="account-title">
       <header className="settings-intro"><h1 id="account-title">Account settings</h1></header>
 
-      <SettingsSection id="account-profile-title" title="Profile" note="Profiles stay on this device.">
+      <SettingsSection id="account-profile-title" title="Profile">
         <div className="settings-card">
           <div className="settings-row account-identity-row">
             <AccountIdentity account={current} large />
@@ -700,11 +700,11 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
       </SettingsSection>
 
       {current.kind === "account" && (
-        <SettingsSection id="account-password-title" title="Password" note={current.password ? undefined : "This profile has no password, so anyone using this device can open it."}>
+        <SettingsSection id="account-password-title" title="Password" note={current.password ? undefined : "Without one, anyone using this device can open this profile."}>
           <form className="settings-card" onSubmit={(event) => void submitPasswordChange(event)}>
             {current.password && (
               <>
-                <SwitchRow title="Stay signed in" description="Opens this profile without its password when the app starts on this device." on={isAccountRemembered(current.id)} onToggle={() => setStaySignedIn(!isAccountRemembered(current.id))} />
+                <SwitchRow title="Stay signed in" description="Opens without the password on this device." on={isAccountRemembered(current.id)} onToggle={() => setStaySignedIn(!isAccountRemembered(current.id))} />
                 <AccountField label="Current password" type="password" autoComplete="current-password" maxLength={128} required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
               </>
             )}
@@ -723,7 +723,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
 
       {current.password && (
         <SettingsSection id="account-recovery-title" title="Recovery code" note={current.recovery
-          ? "You have a code that sets a new password if you forget this one. A new code replaces it."
+          ? "Sets a new password if you forget this one."
           : "Without a code, a forgotten password can't be changed."}>
           <form className="settings-card" onSubmit={(event) => void submitRecoveryCode(event)}>
             <AccountField label="Current password" type="password" autoComplete="current-password" maxLength={128} required value={codePassword} onChange={(event) => setCodePassword(event.target.value)} />

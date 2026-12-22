@@ -92,7 +92,16 @@
 .toggle-switch.is-on .toggle-switch-thumb { background: var(--accent-contrast); transform: translateX(17px); }
 
 /* ---------- Providers and backup import ---------- */
-.settings-provider-health > .settings-note:first-child { border-top: 0; }
+/* A card for each kind of provider, under its name. */
+.settings-provider-health { display: grid; gap: 18px; margin-top: 16px; }
+.settings-provider-health .settings-card > .settings-note:first-child { border-top: 0; }
+.settings-group-title {
+  margin: 0 0 6px;
+  padding-inline: 16px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
 /* The import review follows the Backup file row, divided like any other row. */
 .settings-card-content > [role="group"] > .settings-row { border-top: 1px solid var(--line); }
 .settings-card-content { min-width: 0; }
@@ -168,13 +177,15 @@
   .settings-page { padding: 22px 0 0; }
   .settings-row-copy p { max-width: 42ch; }
   .settings-actions { flex: 0 0 auto; }
+  /* Buttons that don't fit on one line wrap inside the card. */
+  .settings-row > .settings-actions { max-width: 100%; }
   .settings-working,
   .settings-note { padding-inline: 12px; }
 }
 @media (max-width: 420px) {
   /* A control that fits stays beside its label; a wide one moves below it. */
   .settings-row:not(:has(> .settings-switch)) { flex-wrap: wrap; gap: 10px 12px; }
-  .settings-row:not(:has(> .settings-switch)) > .settings-row-copy { flex: 1 1 150px; }
+  .settings-row:not(:has(> .settings-switch)) > .settings-row-copy { flex: 1 1 130px; }
   .settings-section-heading > .settings-actions { width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {

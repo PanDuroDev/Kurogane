@@ -199,32 +199,9 @@ html[data-anime3rb-cinema="true"] .watch-details {
   object-fit: contain;
   border-radius: inherit;
   background: var(--black);
+  /* No filter or clip-path here, paused and loading included: phones can hand
+     the video to their hardware overlay. border-radius rounds it. */
   touch-action: none;
-  /* Clip the pause/loading blur to the player's rounded frame. */
-  clip-path: inset(0 round 8px);
-  filter: blur(0);
-  transition: filter .22s ease;
-}
-
-/* Fullscreen and theater are edge-to-edge, so the clip is square there. */
-.player:fullscreen video,
-.player:-webkit-full-screen video,
-.player.is-native-fullscreen video,
-.player.theater video { clip-path: inset(0); }
-
-.player:not(.is-playing) video,
-.player.is-buffering video,
-.player:not(.is-playing) .player-youtube > *,
-.player.is-buffering .player-youtube:not(.is-ad) > * {
-  filter: blur(6px);
-}
-
-/* While a video plays there is no blur to clip: drop the filter and the
-   clip-path so every frame skips those GPU passes (and phones can hand the
-   video to their hardware overlay). border-radius still rounds it. */
-.player.is-playing:not(.is-buffering) video {
-  filter: none;
-  clip-path: none;
 }
 
 .player button {
@@ -619,51 +596,6 @@ html[data-anime3rb-cinema="true"] .watch-details {
 .player .pill:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }
 .player .pill svg { flex: 0 0 auto; fill: currentColor; }
 .player .pill[hidden] { display: none; }
-
-.pill .thumb {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border: 2px solid var(--text);
-  border-radius: inherit;
-  background: var(--soft);
-}
-
-.pill .thumb i { display: block; transform-origin: 0 0; background-repeat: no-repeat; }
-
-.pill .thumb::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, .22), rgba(0, 0, 0, .58));
-}
-
-.pill.next .thumb { display: none; }
-.pill.next:hover .thumb { display: block; }
-.pill.next .next-label {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 0;
-}
-.pill.next:hover .thumb ~ .next-label {
-  background: rgba(15, 15, 15, .4);
-  color: #ffffff;
-}
-.pill.next:hover .thumb ~ .next-label svg {
-  color: #ffffff;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .9));
-}
-.pill.next:hover .thumb ~ .next-label .next-text {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
-}
 
 .scrub { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
@@ -1120,7 +1052,6 @@ html[data-anime3rb-cinema="true"] .watch-details {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .player video,
   .player .toggle-switch,
   .player .toggle-switch-thumb { transition: none; }
 }

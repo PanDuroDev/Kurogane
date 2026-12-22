@@ -921,7 +921,6 @@ html body .account-menu-popover button[role="menuitem"]:is(:hover, :focus-visibl
   position: fixed;
   inset: 0;
   z-index: 1200;
-  -webkit-tap-highlight-color: transparent;
 }
 html body .card-context-menu {
   position: fixed;
@@ -1318,7 +1317,6 @@ html body .search-suggestions {
   color: var(--text);
   font-size: var(--font-size-sm);
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 .search-suggestion.is-highlighted,
 .search-suggestion:active {
