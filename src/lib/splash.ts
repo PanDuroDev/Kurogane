@@ -4,7 +4,7 @@ import { prefersReducedMotion } from "./motion.ts";
 import { applyStoredTheme } from "./use-theme-preference";
 
 const SHOWN_KEY = "kurogane.splash-shown";
-/** The length of the drawing in splash.css, then its fade. */
+/** The length of the movement in splash.css, then its fade. */
 export const SPLASH_MS = 1700;
 export const SPLASH_LEAVE_MS = 280;
 
@@ -32,7 +32,7 @@ export function clearEmptyWindow(): void {
 
 /**
  * Covers the app with the opening splash. Returns the function that starts the
- * drawing: call it after the first render, so mounting the app does not eat
+ * movement: call it after the first render, so mounting the app does not eat
  * the first frames. A tap or a key press skips the splash.
  */
 export function showSplash(): () => void {
