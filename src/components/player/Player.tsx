@@ -2080,7 +2080,7 @@ export default function Player({
           </button>
         </div>
 
-        {/* The time gone and the time left, at the ends of the line they measure. */}
+        {/* On touch screens: the time gone and the time left, at the ends of the line they measure. */}
         <div className="scrub" dir="ltr">
         <span className="time">{formatTime(seekPreview ?? time)}</span>
         <div
@@ -2163,6 +2163,34 @@ export default function Player({
         </div>
 
         <div className="row" dir="ltr">
+          <div className="transport">
+          <button
+            className="btn play-toggle"
+            type="button"
+            onClick={toggle}
+            aria-label={ended ? "Replay" : playing ? "Pause" : "Play"}
+            title={`${ended ? "Replay" : playing ? "Pause" : "Play"} (Space)`}
+          >
+            <Icon name={playing ? "pause" : ended ? "refresh" : "play"} />
+          </button>
+          <button className="btn seek-back" type="button" onClick={() => seekBy(-10)} aria-label="Back 10 seconds" title="Back 10 seconds">
+            <Icon name="rewind-back-10" />
+          </button>
+          <button className="btn seek-forward" type="button" onClick={() => seekBy(10)} aria-label="Forward 10 seconds" title="Forward 10 seconds">
+            <Icon name="rewind-forward-10" />
+          </button>
+          {next && (
+            <button
+              className="btn next-toggle"
+              type="button"
+              onClick={goToNext}
+              aria-label="Next episode"
+              title={`Next: ${next.name || `Episode ${next.number}`} (Shift+N)`}
+            >
+              <Icon name="skip-next" />
+            </button>
+          )}
+          </div>
           <div className="volume-wrap">
             <button
               className="btn"
@@ -2199,36 +2227,10 @@ export default function Player({
               }}
             />
           </div>
-          <div className="transport">
-          <button className="btn seek-back" type="button" onClick={() => seekBy(-10)} aria-label="Back 10 seconds" title="Back 10 seconds">
-            <Icon name="rewind-back-10" />
-          </button>
-          <button
-            className="btn play-toggle"
-            type="button"
-            onClick={toggle}
-            aria-label={ended ? "Replay" : playing ? "Pause" : "Play"}
-            title={`${ended ? "Replay" : playing ? "Pause" : "Play"} (Space)`}
-          >
-            <Icon name={playing ? "pause" : ended ? "refresh" : "play"} />
-          </button>
-          <button className="btn seek-forward" type="button" onClick={() => seekBy(10)} aria-label="Forward 10 seconds" title="Forward 10 seconds">
-            <Icon name="rewind-forward-10" />
-          </button>
-          {next && (
-            <button
-              className="btn next-toggle"
-              type="button"
-              onClick={goToNext}
-              aria-label="Next episode"
-              title={`Next: ${next.name || `Episode ${next.number}`} (Shift+N)`}
-            >
-              <Icon name="skip-next" />
-            </button>
-          )}
-          </div>
+          {/* With a mouse the time is here, and the line has the whole width. */}
+          <span className="time clock">{formatTime(seekPreview ?? time)} / {formatTime(duration)}</span>
           <div className="row-end">
-          {/* In the video's top corner. */}
+          {/* In the video's top corner on touch screens. */}
           <div className="player-tools">
           {sleep.active && (
             <button

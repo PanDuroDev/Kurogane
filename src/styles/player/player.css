@@ -416,6 +416,7 @@ html[data-anime3rb-cinema="true"] .watch-details {
 
 .player:has(.player-youtube.is-ad) .center,
 .player:has(.player-youtube.is-ad) .controls .pills,
+.player:has(.player-youtube.is-ad) .controls .clock,
 .player:has(.player-youtube.is-ad) .controls .scrub {
   display: none;
 }
@@ -426,7 +427,7 @@ html[data-anime3rb-cinema="true"] .watch-details {
 .player.is-embedded .controls .transport,
 .player.is-embedded .controls .row-end > .btn,
 .player.is-embedded .controls .player-tools > .btn,
-.player.is-embedded .controls .row > .volume-wrap {
+.player.is-embedded .controls .row > :is(.volume-wrap, .clock) {
   display: none;
 }
 
@@ -723,14 +724,13 @@ html[data-anime3rb-cinema="true"] .watch-details {
   transform: translateX(-50%);
 }
 
-/* As on a Mac: volume at the start, play in the middle between the jumps and
-   full screen at the end. Settings has the video's top corner. */
-.player .row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-width: 0; }
+/* With a mouse: play, the jumps, the next episode, volume and the time at the
+   start, settings and full screen at the end. player-touch.css has the
+   order for touch screens and narrow windows. */
+.player .row { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .transport,
 .row-end { display: flex; align-items: center; gap: 2px; min-width: 0; }
-/* As wide before Play as after it, so Play is in the middle of the video. */
-.transport:has(.next-toggle) { padding-inline-start: 38px; }
-.row-end { justify-content: flex-end; }
+.row-end { margin-inline-start: auto; }
 
 .player .btn {
   appearance: none;
@@ -820,8 +820,10 @@ html[data-anime3rb-cinema="true"] .watch-details {
   min-width: 5ch;
 }
 .time.is-left { text-align: end; }
+.clock { margin-inline-start: 8px; }
 
-/* The video's top corner: settings, with the lock beside it on touch screens. */
+/* The video's top corner on touch screens: settings, with the lock beside it.
+   Another site's player has settings there everywhere. */
 .player-tools {
   position: absolute;
   top: 8px;
@@ -893,6 +895,21 @@ html[data-anime3rb-cinema="true"] .watch-details {
 }
 @media (prefers-reduced-motion: reduce) {
   .player .panel { animation: none; }
+}
+
+/* With a mouse settings is in the row, so its menu opens upward, over the line,
+   and is never taller than the video. */
+@media (hover: hover) and (pointer: fine) and (min-width: 601px) {
+  .player .scrub > .time { display: none; }
+  .player:not(.is-embedded) .player-tools,
+  .player:not(.is-embedded) .settings { position: static; }
+  .player:not(.is-embedded) .panel {
+    top: auto;
+    right: 12px;
+    bottom: 66px;
+    max-height: min(480px, calc(100% - 78px));
+    transform-origin: bottom right;
+  }
 }
 
 .panel[hidden] { display: none; }
