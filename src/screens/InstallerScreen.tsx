@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { Icon } from "../ui/Icon";
+import { AppMark } from "../components/AppMark";
 import { WindowControls } from "../components/WindowControls";
 import {
   closeInstaller,
@@ -12,6 +12,8 @@ import {
   type InstallerMode,
 } from "../lib/installer";
 import { errorText } from "../lib/text";
+import { Button } from "../ui/Button";
+import { SettingsNote, SwitchRow } from "../ui/Settings";
 
 type InstallerScreenProps = {
   mode: Exclude<InstallerMode, "app">;
@@ -99,148 +101,99 @@ export default function InstallerScreen({ mode }: InstallerScreenProps) {
   };
 
   const percent = progress ? Math.max(0, Math.min(100, progress.percent)) : 0;
-  const title = setup ? "Setup" : "Uninstall";
+  const progressed = done ? 1 : busy ? percent / 100 : 0;
+  // Setup starts from the whole mark too, then fills it again as files arrive.
+  const filled = setup ? (busy ? progressed : 1) : 1 - progressed;
+  const heading = done
+    ? setup ? "Kurogane is installed" : "Kurogane was removed"
+    : busy
+      ? setup ? "Installing Kurogane" : "Removing Kurogane"
+      : setup ? "Install Kurogane" : "Remove Kurogane";
+  const copy = done
+    ? setup
+      ? launch
+        ? "It opens in a moment."
+        : desktopShortcut ? "Open it from your desktop or the Start menu." : "Open it from the Start menu."
+      : removeData
+        ? "The app, its shortcuts and your watch data are gone."
+        : "The app and its shortcuts are gone. Your watch history is still on this PC."
+    : busy
+      ? setup
+        ? "Keep this window open until it finishes."
+        : removeData ? "Your watch data goes with it." : "Your watch history stays on this PC."
+      : setup
+        ? "For your Windows account only. No admin rights needed."
+        : "Your watch history stays on this PC unless you delete it too.";
 
   return (
     <div className="installer">
-      <header className="installer-titlebar" data-tauri-drag-region>
+      <aside className="installer-pane" data-tauri-drag-region>
         <WindowControls maximize={false} onClose={() => { if (!busy) close(); }} />
-        <span className="installer-brand" data-tauri-drag-region>
-          <span className="brand-dot">
-            <Icon name="play" size={12} />
-          </span>
-          <span className="brand-name">
-            Kuro<b>gane</b>
-          </span>
-        </span>
-        <span className="installer-titlebar-label">{title}</span>
-      </header>
+        <AppMark filled={filled} />
+        <p className="installer-name" data-tauri-drag-region>
+          <strong data-tauri-drag-region>Kurogane</strong>
+          <span data-tauri-drag-region>{version && `Version ${version}`}</span>
+        </p>
+      </aside>
 
-      {done ? (
-        <main className="installer-done" role="status">
-          <span className="installer-mark" aria-hidden="true">
-            <Icon name="check" size={28} />
-          </span>
-          <h1>{setup ? "Kurogane is installed." : "Kurogane was removed."}</h1>
-          <p className="installer-copy">
-            {setup
-              ? "Your shortcuts are ready. The app opens on launch."
-              : removeData
-                ? "The app, its shortcuts and your watch data are gone."
-                : "The app and its shortcuts are gone. Your watch history is still on this PC."}
-          </p>
-          <div className="installer-actions">
-            <button className="update-install" type="button" onClick={close}>
-              Close
-            </button>
+      <form className="installer-page" data-tauri-drag-region onSubmit={(event) => { event.preventDefault(); void start(); }}>
+        <div role={done ? "status" : undefined}>
+          <h1>{heading}</h1>
+          <p className="installer-copy">{copy}</p>
+        </div>
+
+        {busy ? (
+          <div
+            className="installer-progress"
+            role="progressbar"
+            aria-label="Progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            aria-valuetext={`${progress?.label ?? "Starting…"} ${percent}%`}
+          >
+            <span>{progress?.label ?? "Starting…"}</span>
+            <strong>{percent}%</strong>
           </div>
-        </main>
-      ) : (
-        <main className="installer-body">
-          <p className="installer-eyebrow">Kurogane {setup ? "setup" : "uninstall"}</p>
-          <h1>{setup ? "Install Kurogane" : "Remove Kurogane"}</h1>
-          <p className="installer-copy">
-            {setup
-              ? `Version ${version || "…"} installs for your Windows account. No admin rights needed.`
-              : "Your watch history stays unless you delete it below."}
-          </p>
-
-          {setup ? (
-            <>
-              <label className="installer-field">
-                <span>Install folder</span>
-                <span className="installer-dir">
-                  <input
-                    value={dir}
-                    onChange={(event) => setDir(event.target.value)}
-                    disabled={busy}
-                    spellCheck={false}
-                    aria-label="Install folder"
-                  />
-                  <button type="button" onClick={() => void browse()} disabled={busy}>
-                    Browse
-                  </button>
-                </span>
-              </label>
-
-              <label className="installer-check">
-                <input
-                  type="checkbox"
-                  checked={desktopShortcut}
-                  onChange={(event) => setDesktopShortcut(event.target.checked)}
-                  disabled={busy}
-                />
-                <span>Create a desktop shortcut</span>
-              </label>
-
-              <label className="installer-check">
-                <input
-                  type="checkbox"
-                  checked={launch}
-                  onChange={(event) => setLaunch(event.target.checked)}
-                  disabled={busy}
-                />
-                <span>Launch Kurogane after setup</span>
-              </label>
-            </>
-          ) : (
-            <label className="installer-check">
-              <input
-                type="checkbox"
-                checked={removeData}
-                onChange={(event) => setRemoveData(event.target.checked)}
-                disabled={busy}
+        ) : !done && (
+          <div className="installer-options">
+            {setup ? (
+              <>
+                <div className="installer-field">
+                  <label htmlFor="install-folder">Install folder</label>
+                  <span className="installer-dir">
+                    <input id="install-folder" value={dir} onChange={(event) => setDir(event.target.value)} spellCheck={false} />
+                    <Button onClick={() => void browse()}>Choose…</Button>
+                  </span>
+                </div>
+                <SwitchRow title="Desktop shortcut" on={desktopShortcut} onToggle={() => setDesktopShortcut((on) => !on)} />
+                <SwitchRow title="Open Kurogane when it’s installed" on={launch} onToggle={() => setLaunch((on) => !on)} />
+              </>
+            ) : (
+              <SwitchRow
+                title="Also delete watch history and settings"
+                description="This can’t be undone."
+                on={removeData}
+                onToggle={() => setRemoveData((on) => !on)}
               />
-              <span>Also delete watch history and settings</span>
-            </label>
-          )}
-
-          {error && (
-            <p className="installer-status state-error" role="alert">
-              <Icon name="warning" size={16} />
-              <span>{error}</span>
-            </p>
-          )}
-
-          {busy && (
-            <div className="update-progress">
-              <div
-                className="update-progress-track"
-                role="progressbar"
-                aria-label="Installer progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percent}
-              >
-                <i style={{ width: `${percent}%` }} />
-              </div>
-              <span className="update-progress-label" aria-live="polite">
-                {progress?.label ?? "Starting…"} {percent}%
-              </span>
-            </div>
-          )}
-
-          <div className="installer-actions">
-            <button
-              className={setup ? "update-install" : "update-install is-destructive"}
-              type="button"
-              onClick={() => void start()}
-              disabled={busy || (setup && !dir.trim())}
-            >
-              {busy
-                ? setup
-                  ? "Installing…"
-                  : "Removing…"
-                : setup
-                  ? "Install"
-                  : "Remove Kurogane"}
-            </button>
-            <button className="update-later" type="button" onClick={close} disabled={busy}>
-              Cancel
-            </button>
+            )}
+            {error && <SettingsNote tone="error" mark>{error}</SettingsNote>}
           </div>
-        </main>
-      )}
+        )}
+
+        {done ? (
+          <div className="installer-actions">
+            <Button key="close" variant="primary" autoFocus onClick={close}>Close</Button>
+          </div>
+        ) : !busy && (
+          <div className="installer-actions">
+            <Button onClick={close}>Cancel</Button>
+            <Button type="submit" variant="primary" className={setup ? "" : "is-destructive"} disabled={setup && !dir.trim()}>
+              {setup ? "Install" : removeData ? "Remove with my data" : "Remove"}
+            </Button>
+          </div>
+        )}
+      </form>
     </div>
   );
 }

@@ -17,8 +17,8 @@ const components = readdirSync(new URL("src", root), { recursive: true })
 assert.deepEqual(
   components.filter(({ source }) => source.includes("<svg")).map(({ file }) => file).sort(),
   // ProfileAvatar draws profile pictures, which are illustrations; Goo
-  // draws the border of the gooey glass. Neither draws an icon.
-  ["src/components/ProfileAvatar.tsx", "src/ui/Goo.tsx", "src/ui/Icon.tsx"],
+  // draws the border of the gooey glass; AppMark is the app's own mark. None draws an icon.
+  ["src/components/AppMark.tsx", "src/components/ProfileAvatar.tsx", "src/ui/Goo.tsx", "src/ui/Icon.tsx"],
   "icons are drawn only by <Icon>",
 );
 

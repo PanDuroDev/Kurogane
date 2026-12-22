@@ -199,17 +199,14 @@ pub fn style_window(app: &tauri::App) {
     } else {
         "Kurogane Setup"
     });
-    let _ = window.set_min_size(Some(tauri::LogicalSize::new(420.0, 380.0)));
-    let _ = window.set_size(tauri::LogicalSize::new(
-        if uninstall { 560.0 } else { 640.0 },
-        if uninstall { 440.0 } else { 560.0 },
-    ));
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(420.0, 360.0)));
+    let _ = window.set_size(tauri::LogicalSize::new(680.0, if uninstall { 380.0 } else { 480.0 }));
     #[cfg(windows)]
     {
         // The main Windows window disables native shadow for its custom CSS
-        // radius. Restore the installer's normal native shadow and square frame.
+        // radius. This window has the native shadow, and Windows 11's corners.
         let _ = window.set_shadow(true);
-        square_corners(&window);
+        round_corners(&window);
     }
     let _ = window.center();
 }
@@ -243,11 +240,11 @@ fn set_window_corner_preference(window: &tauri::WebviewWindow, preference: u32) 
     }
 }
 
-/// Keep the dedicated installer UI square.
+/// Rounds the setup window like the app's own; Windows 10 keeps it square.
 #[cfg(windows)]
-pub fn square_corners(window: &tauri::WebviewWindow) {
-    const DWMWCP_DONOTROUND: u32 = 1;
-    set_window_corner_preference(window, DWMWCP_DONOTROUND);
+fn round_corners(window: &tauri::WebviewWindow) {
+    const DWMWCP_ROUND: u32 = 2;
+    set_window_corner_preference(window, DWMWCP_ROUND);
 }
 
 #[tauri::command]

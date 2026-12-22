@@ -43,7 +43,7 @@ describe("InstallerScreen", () => {
         },
       }),
     );
-    await screen.findByText("Kurogane is installed.");
+    await screen.findByText("Kurogane is installed");
   });
 
   it("asks before deleting watch data when uninstalling", async () => {
@@ -56,12 +56,31 @@ describe("InstallerScreen", () => {
 
     await user.click(await screen.findByLabelText("Also delete watch history and settings"));
     // Uninstalling is destructive, so its main action is styled as such.
-    expect(screen.getByRole("button", { name: "Remove Kurogane" }).classList.contains("is-destructive")).toBe(true);
-    await user.click(screen.getByRole("button", { name: "Remove Kurogane" }));
+    expect(screen.getByRole("button", { name: "Remove with my data" }).classList.contains("is-destructive")).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Remove with my data" }));
 
     await waitFor(() =>
       expect(invoke).toHaveBeenCalledWith("installer_uninstall", { removeData: true }),
     );
-    await screen.findByText("Kurogane was removed.");
+    await screen.findByText("Kurogane was removed");
+  });
+
+  it("says what went wrong and lets the person try again", async () => {
+    vi.mocked(invoke).mockImplementation(async (command: string) => {
+      if (command === "installer_info") return info;
+      if (command === "installer_install") throw "Choose a folder outside the installer files.";
+      return undefined;
+    });
+    const user = userEvent.setup();
+    render(<InstallerScreen mode="setup" />);
+
+    const install = await screen.findByRole("button", { name: "Install" });
+    await waitFor(() => expect((install as HTMLButtonElement).disabled).toBe(false));
+    await user.click(screen.getByRole("switch", { name: "Desktop shortcut" }));
+    await user.click(install);
+
+    expect((await screen.findByRole("alert")).textContent).toContain("Choose a folder outside");
+    expect(screen.getByRole("switch", { name: "Desktop shortcut" }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: "Install" })).toBeTruthy();
   });
 });
