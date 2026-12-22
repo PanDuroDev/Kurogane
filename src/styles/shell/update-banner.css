@@ -9,7 +9,7 @@
   font-weight: 600;
   transition: background-color var(--transition-fast), transform var(--motion-fast) ease;
 }
-.update-install { min-width: 96px; background: var(--accent); color: var(--accent-contrast); }
+.update-install { min-width: 96px; background: var(--accent-fill); color: var(--accent-contrast); }
 .update-install:hover:not(:disabled) { background: var(--accent-hover); }
 .update-install:disabled { opacity: .48; cursor: default; }
 .update-later { background: transparent; color: var(--muted); }

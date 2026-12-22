@@ -7,8 +7,9 @@ import type { BrowseFilterOptions, BrowseResult } from "../lib/api";
 import { createLatestRequest, type RequestState } from "../lib/request-lifecycle";
 import { CardGrid, CardSkeletonGrid } from "../components/anime/Catalog";
 import { countOf } from "../lib/text";
-import { ArrowPair } from "../ui/Button";
+import { ArrowPair, Button } from "../ui/Button";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
+import { Notice } from "../ui/Notice";
 import { providerDefinition } from "../lib/provider-definitions";
 
 export default function BrowseScreen({
@@ -200,10 +201,7 @@ export default function BrowseScreen({
           {filterState.status === "loading" ? (
             <p className="browse-filter-note" role="status">Loading available catalog filters…</p>
           ) : filterState.status === "error" ? (
-            <div className="browse-filter-error" role="alert">
-              <span>Available filters could not be loaded: {filterState.message}</span>
-              <button className="ghost" type="button" onClick={retryFilterOptions}>Retry filters</button>
-            </div>
+            <Notice title="Filters could not be loaded" action={<Button variant="pill" onClick={retryFilterOptions}>Reload filters</Button>} />
           ) : null}
         </div>
 
@@ -247,7 +245,7 @@ export default function BrowseScreen({
         ) : state.data.items.length > 0 ? (
           <CardGrid items={state.data.items} open={open} />
         ) : (
-          <EmptyState compact title="No titles found">There are no results for the current catalog selection.</EmptyState>
+          <EmptyState icon="search" title="No titles found">There are no results for the current catalog selection.</EmptyState>
         )}
       </section>
     </>

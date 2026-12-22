@@ -20,10 +20,8 @@ export function RecoveryCode({ code, onDone }: { code: string; onDone: () => voi
       <p className="account-gate-intro">It sets a new password if you forget this one. It is shown only now, so keep it somewhere outside this app.</p>
       <p className="account-recovery-code" dir="ltr">{code}</p>
       {copy === "failed" && <p className="notice state-error account-message" role="alert">Could not copy it. Select the code, or write it down.</p>}
-      <Button variant="primary" className="account-submit" onClick={onDone}>I saved it</Button>
-      <div className="account-links">
-        <Button onClick={() => void copyCode()}>{copy === "done" ? "Copied" : "Copy code"}</Button>
-      </div>
+      <Button variant="primary" className="account-submit" onClick={() => void copyCode()}>{copy === "done" ? "Copied" : "Copy code"}</Button>
+      <Button className="account-submit" onClick={onDone}>I saved it</Button>
     </section>
   );
 }

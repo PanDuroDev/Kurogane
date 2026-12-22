@@ -51,6 +51,12 @@ it("prefills the sign-in step for a picked profile", async () => {
   expect(screen.queryByLabelText("Email")).toBeNull();
 });
 
+it("shows the guest's name in its field", () => {
+  render(<AccountScreen page="account" onNavigate={vi.fn()} />);
+  expect(screen.getByLabelText<HTMLInputElement>("Display name").value).toBe("Guest");
+  expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+});
+
 it("opens an empty sign-up form while another profile is signed in", async () => {
   await createAccount({
     displayName: "Already Here",
@@ -97,6 +103,12 @@ it("creates a profile with only a name, and takes the guest's data along", async
   await waitFor(() => expect(onNavigate).toHaveBeenCalledWith("home"));
   expect(getAccountStorage().getItem("music-liked")).toContain("Radio");
   expect(localStorage.getItem("a3:account:guest:music-liked")).toBeNull();
+});
+
+it("asks for a name in the page itself", async () => {
+  render(<AccountScreen page="signup" onNavigate={vi.fn()} />);
+  await userEvent.click(screen.getByRole("button", { name: "Create account" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("Enter a display name.");
 });
 
 it("shows the recovery code of a profile made with a password once, then goes home", async () => {

@@ -12,6 +12,7 @@ import { formatBytes } from "../../lib/update";
 import { ContextMenu, type ContextMenuItem, type ContextMenuPoint } from "../../ui/ContextMenu";
 import { Icon } from "../../ui/Icon";
 import { errorText } from "../../lib/text";
+import { notify } from "../../lib/toasts";
 
 /** A menu line for each quality the episode can be kept in. */
 export const qualityItems = (options: EpisodeDownloadOption[], choose: (res: number) => void): ContextMenuItem[] =>
@@ -29,20 +30,31 @@ export default function EpisodeDownloadButton({ anime, episode }: { anime: Anime
   const { saved, jobs } = useEpisodeDownloads();
   const [menu, setMenu] = useState<(ContextMenuPoint & { options: EpisodeDownloadOption[] }) | null>(null);
   const [asking, setAsking] = useState(false);
-  const [error, setError] = useState("");
+  const [failed, setFailed] = useState(false);
   const current = useRef(episode.url);
   current.current = episode.url;
   useEffect(() => {
     setMenu(null);
     setAsking(false);
-    setError("");
+    setFailed(false);
   }, [episode.url]);
+  const jobStatus = jobs.find((entry) => entry.episode.url === episode.url)?.status;
+  const jobError = jobs.find((entry) => entry.episode.url === episode.url)?.error;
+  // Said once, when it fails; the Downloads page keeps the reason.
+  const before = useRef({ url: episode.url, status: jobStatus });
+  useEffect(() => {
+    const last = before.current;
+    before.current = { url: episode.url, status: jobStatus };
+    if (jobStatus === "failed" && last.url === episode.url && last.status !== undefined && last.status !== "failed") {
+      notify({ id: "episode-download", title: "The episode wasn't downloaded", text: jobError ?? undefined });
+    }
+  }, [episode.url, jobStatus, jobError]);
 
   if (!canDownloadEpisode(episode.url)) return null;
   const isSaved = saved.some((entry) => entry.episode.url === episode.url);
   const job = jobs.find((entry) => entry.episode.url === episode.url);
   const busy = asking || (job !== undefined && job.status !== "failed");
-  const problem = error || (job?.status === "failed" ? job.error ?? "The download failed." : "");
+  const problem = failed || job?.status === "failed";
   const label = isSaved ? "Downloaded"
     : asking ? "Loading qualities"
     : job?.status === "checking" ? "Complete the site's check in the window that opens"
@@ -53,13 +65,16 @@ export default function EpisodeDownloadButton({ anime, episode }: { anime: Anime
   const choose = async (button: HTMLElement) => {
     const { url } = episode;
     const box = button.getBoundingClientRect();
-    setError("");
+    setFailed(false);
     setAsking(true);
     try {
       const options = await episodeDownloadOptions(url);
       if (current.current === url) setMenu({ x: box.right, y: box.bottom + 6, options });
     } catch (reason) {
-      if (current.current === url) setError(errorText(reason));
+      if (current.current === url) {
+        setFailed(true);
+        notify({ id: "episode-download", title: "Download qualities could not be loaded", text: errorText(reason) });
+      }
     } finally {
       if (current.current === url) setAsking(false);
     }
@@ -67,7 +82,6 @@ export default function EpisodeDownloadButton({ anime, episode }: { anime: Anime
 
   return (
     <>
-      {problem && <span className="episode-download-error" role="alert" title={problem}>{problem}</span>}
       <button
         type="button"
         className={`music-control is-small music-download episode-download${isSaved ? " is-on" : ""}${busy ? " is-busy" : ""}`}

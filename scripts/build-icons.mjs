@@ -57,6 +57,7 @@ const ICONS = {
   "moon": "moon-fill",
   "more": "more-1-fill",
   "music": "music-2-fill",
+  "offline": "wifi-off-fill",
   "paste": "clipboard-paste-line",
   "pause": "pause-fill",
   "people": "group-fill",

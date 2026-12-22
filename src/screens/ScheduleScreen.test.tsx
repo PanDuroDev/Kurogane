@@ -178,7 +178,7 @@ it("shows a retryable schedule error and recovers", async () => {
   }));
   expect(await screen.findByRole("alert")).toBeTruthy();
 
-  await user.click(screen.getByRole("button", { name: "Retry" }));
+  await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Recovered episode")).toBeTruthy();
   expect(mockAnimeSchedule).toHaveBeenCalledTimes(2);
 });

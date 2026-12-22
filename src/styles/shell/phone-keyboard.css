@@ -134,7 +134,7 @@ html body .phone-keyboard .keyboard-row:nth-child(3) .keyboard-key:is(.is-shift,
   border-radius: 1px;
   background: currentColor;
 }
-.keyboard-key.is-return.is-action .keyboard-cap { background: var(--accent); color: var(--accent-contrast); }
+.keyboard-key.is-return.is-action .keyboard-cap { background: var(--accent-fill); color: var(--accent-contrast); }
 .keyboard-key.is-return.is-action.is-held .keyboard-cap { background: var(--accent-hover); }
 /* Nothing to search for yet. */
 .keyboard-key[aria-disabled="true"] .keyboard-cap { background: var(--key); color: color-mix(in srgb, var(--key-text) 28%, transparent); }
@@ -175,7 +175,7 @@ html body .phone-keyboard .keyboard-row:nth-child(3) .keyboard-key:is(.is-shift,
 [data-script="arabic"] .keyboard-balloon-letters { padding-bottom: 8px; }
 .keyboard-balloon-letters.has-more { display: flex; padding: 6px; font-size: calc(23px * var(--text)); }
 .keyboard-balloon-letters.has-more span { display: grid; flex: 1; place-items: center; height: 100%; border-radius: var(--radius-control); }
-.keyboard-balloon-letters .is-chosen { background: var(--accent); color: var(--accent-contrast); }
+.keyboard-balloon-letters .is-chosen { background: var(--accent-fill); color: var(--accent-contrast); }
 
 /* ---------- The row above the keys ---------- */
 
@@ -437,7 +437,7 @@ html body .phone-keyboard .keyboard-menu button {
   text-align: start;
 }
 html body .phone-keyboard .keyboard-menu button + button { border-top: .5px solid color-mix(in srgb, var(--key-text) 14%, transparent); }
-html body .phone-keyboard .keyboard-menu button:is(:active, [data-chosen]) { background: var(--accent); color: var(--accent-contrast); }
+html body .phone-keyboard .keyboard-menu button:is(:active, [data-chosen]) { background: var(--accent-fill); color: var(--accent-contrast); }
 .keyboard-menu small { display: block; font-size: calc(12px * var(--text)); opacity: .65; }
 .keyboard-empty {
   margin: auto;
@@ -474,6 +474,19 @@ html[data-keyboard] body :is(.search-suggestions, .search-provider-menu) {
   .keyboard-emoji-strip h3 { display: none; }
   .keyboard-emoji-groups { height: 32px; }
   html body .phone-keyboard .keyboard-emoji-grid button { font-size: calc(21px * var(--text)); }
+}
+/* There the field moves to the top edge, and titles sit two in a row. */
+@media (max-height: 480px) {
+  .phone-keyboard { --row: 36px; --top: 32px; }
+  html[data-keyboard] body .app .topbar form.searchbox.is-active[role="search"] { top: calc(env(safe-area-inset-top, 0px) + 6px); min-height: 40px; }
+  html[data-keyboard] body .app .topbar form.searchbox.is-active[role="search"] input { padding-block: 6px; }
+  html[data-keyboard] body .search-suggestions {
+    top: calc(100% + 4px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 56px - var(--phone-keyboard, 0px));
+  }
+  html[data-keyboard] body .search-suggestion { min-height: 40px; padding-block: 2px; }
+  html[data-keyboard] body :is(.search-suggestion-poster, .search-suggestion-icon) { width: 26px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

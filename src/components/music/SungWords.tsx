@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import type { LyricWord } from "../../lib/music-api";
+import { fadeEnds } from "./LyricLine";
 
 const RTL = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
 /** Scripts written without spaces, where a line may break between any two letters. */
@@ -65,7 +66,8 @@ export function SungWords({ words, clock, running, follow = false }: {
       element.classList.toggle("is-sung", ms >= (groups[index]?.[0].startMs ?? Infinity));
     });
     const frame = box.parentElement;
-    if (follow && frame && frame.scrollWidth > frame.clientWidth) {
+    if (!follow || !frame) return;
+    if (frame.scrollWidth > frame.clientWidth) {
       const target = (current ?? box.querySelector<HTMLElement>(".sung-part"))?.getBoundingClientRect();
       const view = frame.getBoundingClientRect();
       if (target) {
@@ -73,6 +75,7 @@ export function SungWords({ words, clock, running, follow = false }: {
         if (Math.abs(off) > 1) frame.scrollLeft += Math.sign(off) * Math.ceil(Math.abs(off) * 0.12);
       }
     }
+    fadeEnds(frame);
   };
 
   // Paused, the time only moves when the listener seeks, which renders this.

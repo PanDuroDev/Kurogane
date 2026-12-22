@@ -7,11 +7,17 @@
 .schedule-page { min-width: 0; padding-bottom: 48px; }
 .history-page { margin-top: 8px; }
 
+/* The Library tab: one row for each list. */
+.library-links { --row-art: 24px; }
+.library-links .library-row-button { min-height: 52px; }
+.library-links svg:first-child { justify-self: center; color: var(--accent); }
+.library-links svg:last-child { color: var(--muted); }
+.library-links .library-row-title { font-weight: 500; }
+
 /* ---------- Grouped list ---------- */
 .library-group + .library-group { margin-top: 26px; }
 .library-group-title {
   margin: 0 0 8px;
-  padding-inline: 4px;
   color: var(--text);
   font-size: var(--font-size-callout);
   font-weight: 600;
@@ -74,6 +80,9 @@
 .library-row-copy { display: grid; gap: 3px; min-width: 0; }
 .library-row-title {
   overflow: hidden;
+  /* An Arabic title starts where the line under it does. */
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
   font-size: var(--font-size-md);
   font-weight: 600;
   letter-spacing: -.01em;
@@ -160,19 +169,6 @@ html body .schedule-page > .schedule-intro { margin: 0 0 20px; color: var(--mute
 }
 .schedule-feedback > svg { flex: 0 0 auto; }
 .schedule-feedback p { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.schedule-retry {
-  flex: 0 0 auto;
-  min-height: 30px;
-  padding: 4px 14px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--soft);
-  color: var(--text);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-}
-.schedule-retry:hover { background: color-mix(in srgb, var(--text) 16%, transparent); }
-
 /* ---------- Favorites and Watchlist: one grid ---------- */
 html body :is(.favorites-page .grid, .watchlist-grid) {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 164px), 1fr));
@@ -199,7 +195,6 @@ html body .favorites-page .catalog-card:not(#__overlay) .card-favorite[aria-pres
     gap: 12px;
   }
 }
-@media (any-pointer: coarse) { .schedule-retry { min-height: var(--control-height-touch); } }
 @media (prefers-reduced-motion: reduce) {
   .library-row-button,
   .history-play,

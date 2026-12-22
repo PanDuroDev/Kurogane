@@ -13,6 +13,7 @@ export function AccountField({ label, type = "text", wide = false, ...input }: {
       <label className="account-row-label" htmlFor={id}>{label}</label>
       <span className="account-row-field">
         <input className={`account-input${isPassword ? " has-reveal" : ""}`} id={id} type={isPassword && shown ? "text" : type}
+          placeholder={input.required ? "Required" : undefined}
           {...(isPassword && { autoCapitalize: "none", spellCheck: false })} {...input} />
         {isPassword && (
           <button className="account-reveal" type="button" aria-label={toggleLabel} title={toggleLabel} aria-controls={id}

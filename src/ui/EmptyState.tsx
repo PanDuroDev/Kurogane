@@ -26,23 +26,25 @@ export function EmptyState({ icon, title, level = 2, error = false, compact = fa
       className={["empty-state", error && "state-error", compact && "compact", className].filter(Boolean).join(" ")}
       role={role ?? undefined}
     >
-      {icon && <span className="empty-state-mark" aria-hidden="true"><Icon name={icon} size={22} /></span>}
+      {icon && <span className="empty-state-mark" aria-hidden="true"><Icon name={icon} size={28} /></span>}
       <Heading>{title}</Heading>
       {children && <p>{children}</p>}
-      {actions}
+      {actions && <div className="empty-state-actions">{actions}</div>}
     </div>
   );
 }
 
-/** Content that could not be loaded, with a way to ask again. */
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+/** Content that could not be loaded, with a way to ask again. Without a connection it says so instead. */
+export function ErrorState({ title = "Unable to load this content", message, onRetry }: { title?: string; message: string; onRetry?: () => void }) {
+  const offline = navigator.onLine === false;
   return (
     <EmptyState
       error
-      title="Unable to load this content"
-      actions={onRetry && <button className="retry-button" type="button" onClick={onRetry}>Retry</button>}
+      icon={offline ? "offline" : "warning"}
+      title={offline ? "You're offline" : title}
+      actions={onRetry && <Button variant="primary" className="retry-button" onClick={onRetry}>Try again</Button>}
     >
-      {message}
+      {offline ? "Connect to the internet, then try again." : message}
     </EmptyState>
   );
 }

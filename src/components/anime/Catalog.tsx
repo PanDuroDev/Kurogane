@@ -3,6 +3,7 @@ import { SelectOverlay, type Selection } from "../../ui/Selection";
 import { ContextMenu, contextMenuPoint, type ContextMenuPoint } from "../../ui/ContextMenu";
 import EpisodeDownloadMenu, { useDownloadItems } from "./EpisodeDownloadMenu";
 import { EmptyState } from "../../ui/EmptyState";
+import { notify } from "../../lib/toasts";
 import { Icon } from "../../ui/Icon";
 import { Poster } from "../../ui/Poster";
 import { ShelfArrows, useShelfScroller } from "../../ui/Shelf";
@@ -182,6 +183,7 @@ function CardContextMenu({
   isWatching = false,
   x,
   y,
+  onRemove,
   onClose,
 }: {
   item: Card;
@@ -190,6 +192,8 @@ function CardContextMenu({
   isWatching?: boolean;
   x: number;
   y: number;
+  /** Takes the card off Continue watching. */
+  onRemove?: () => void;
   onClose: () => void;
 }) {
   const library = usePersonalLibrary();
@@ -225,6 +229,7 @@ function CardContextMenu({
           onSelect: () => (watchlisted ? library.remove("watchlist", anime) : library.add("watchlist", anime)),
         },
         ...(opensVideo ? downloadItems : []),
+        ...(onRemove ? [{ label: "Remove from Continue watching", icon: "delete" as const, destructive: true, onSelect: onRemove }] : []),
       ]}
     />
   );
@@ -248,7 +253,6 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
   const [menu, setMenu] = useState<ContextMenuPoint | null>(null);
   const [resolvedAnime, setResolvedAnime] = useState<PersonalLibraryAnime | null>(null);
   const [resolvingAnime, setResolvingAnime] = useState(false);
-  const [lookupFailed, setLookupFailed] = useState(false);
   const closeMenu = useCallback(() => setMenu(null), []);
   // An episode card opens its own page at once; the title page finds the series.
   // Only saving (the Watchlist button and the menu) asks the provider which
@@ -263,25 +267,24 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
   const percent = seen?.duration ? Math.min(100, (seen.time / seen.duration) * 100) : 0;
   const kind = shelf ? "rail" : "catalog";
 
-  useEffect(() => {
-    if (!lookupFailed) return;
-    const timer = window.setTimeout(() => setLookupFailed(false), 6000);
-    return () => window.clearTimeout(timer);
-  }, [lookupFailed]);
+  const lookupFailed = () => notify({
+    id: "series-lookup",
+    title: "Couldn't find this episode's series",
+    text: "Nothing was saved. Check your connection and try again.",
+  });
 
   const resolveMenuAnime = async (): Promise<PersonalLibraryAnime | null> => {
     if (menuAnime) return menuAnime;
     if (!needsResolution || resolvingAnime) return null;
     setResolvingAnime(true);
-    setLookupFailed(false);
     try {
       const resolved = await resolveAnimeForCard(item);
       if (resolved) setResolvedAnime(resolved);
-      else setLookupFailed(true);
+      else lookupFailed();
       return resolved;
     } catch {
       // A failed provider lookup must not create a second, episode-only library title.
-      setLookupFailed(true);
+      lookupFailed();
       return null;
     } finally {
       setResolvingAnime(false);
@@ -325,17 +328,11 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
           <Icon name={resolvingAnime ? "refresh" : inWatchlist ? "check" : "plus"} size={16} />
         </button>
       )}
-      {lookupFailed && (
-        <p className="card-lookup-error" role="alert">
-          <Icon name="warning" size={14} />
-          Couldn't find this episode's series. Try again.
-        </p>
-      )}
       {!item.episode && !needsResolution && savedAnime && (
         <FavoriteButton anime={savedAnime} className={shelf ? "rail-favorite" : "card-favorite"} />
       )}
       {menuAnime && menu && (
-        <CardContextMenu item={item} anime={menuAnime} isWatching={Boolean(watched)} x={menu.x} y={menu.y} onClose={closeMenu} />
+        <CardContextMenu item={item} anime={menuAnime} isWatching={Boolean(watched)} x={menu.x} y={menu.y} onRemove={onRemove} onClose={closeMenu} />
       )}
       {onRemove && (
         <button

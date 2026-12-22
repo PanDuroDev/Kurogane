@@ -115,7 +115,7 @@ it("Home can retry a failed catalog request without hiding local Continue watchi
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.getByText("Continue Series")).toBeTruthy();
 
-  await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByRole("heading", { name: "Latest Episodes" })).toBeTruthy();
   expect(api.home).toHaveBeenCalledTimes(2);
@@ -154,7 +154,7 @@ it("Search exposes errors, retries the same query, and renders the empty state",
   render(<SearchScreen query="missing" open={vi.fn()} />);
 
   expect(await screen.findByRole("alert")).toBeTruthy();
-  await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByRole("heading", { name: "No results found" })).toBeTruthy();
   expect(await screen.findByText("0 results found for missing.")).toBeTruthy();
@@ -357,7 +357,7 @@ it("Search shows a small notice for a failed provider and keeps the others' resu
   expect(screen.queryByRole("alert")).toBeNull();
 
   arabseedFails = false;
-  await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByTitle("Naruto Shippuden")).toBeTruthy();
   expect(screen.queryByText("ArabSeed could not be searched.")).toBeNull();
   expect(api.search.mock.calls.filter((call) => call[1] === "anime3rb")).toHaveLength(1);
@@ -402,7 +402,7 @@ it("Browse retries failed pages and disables next navigation when no more titles
   render(<BrowseScreen page={1} genre={null} catalogType={null} open={vi.fn()} onPage={vi.fn()} onFilters={vi.fn()} />);
 
   expect(await screen.findByRole("alert")).toBeTruthy();
-  await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByRole("heading", { name: "No titles found" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Next page" }).hasAttribute("disabled")).toBe(true);

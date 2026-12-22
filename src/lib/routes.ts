@@ -31,6 +31,7 @@ export type AppRoute =
   | { kind: "provider-work"; providerId: string; mediaKind: MediaKind; mediaId: string; seasonNumber?: number }
   | { kind: "provider-episode"; providerId: string; mediaId: string; number: number; seasonNumber?: number }
   | { kind: "provider-not-found"; providerId: string; path: string }
+  | { kind: "library" }
   | { kind: "history" }
   | { kind: "music"; tab: "listen" | "search" | "library"; query?: string; source?: MusicRouteSource }
   | { kind: "watchlist" }
@@ -175,6 +176,10 @@ function parseAppUrl(url: URL): AppRoute {
       };
     }
     return notFound(url.pathname);
+  }
+
+  if (segments.length === 1 && segments[0] === "library") {
+    return url.search ? notFound(url.pathname) : { kind: "library" };
   }
 
   if (segments.length === 1 && segments[0] === "history") {
@@ -490,6 +495,8 @@ export function serializeRoute(route: AppRoute): string | null {
       const search = params.toString();
       return "/music/search" + (search ? "?" + search : "");
     }
+    case "library":
+      return "/library";
     case "history":
       return "/history";
     case "watchlist":

@@ -17,6 +17,7 @@ vi.mock("../Img", () => ({
 }));
 
 import { loadRegisteredProviders, reconcileProviderSelection, resetProviderRegistryCache } from "../../lib/api";
+import Toasts from "../Toasts";
 import { CardGrid } from "./Catalog";
 
 const qessetEpisode: Card = {
@@ -85,7 +86,7 @@ describe("episode cards", () => {
 
   it("shows an error and saves nothing when the series lookup fails", async () => {
     api.anime.mockRejectedValue(new Error("offline"));
-    render(<CardGrid items={[qessetEpisode]} open={vi.fn()} />);
+    render(<><CardGrid items={[qessetEpisode]} open={vi.fn()} /><Toasts /></>);
 
     await userEvent.click(await screen.findByRole("button", { name: "Add to Watchlist" }));
 
@@ -96,7 +97,7 @@ describe("episode cards", () => {
 
   it("shows an error when the menu cannot find the series", async () => {
     api.anime.mockRejectedValue(new Error("offline"));
-    render(<CardGrid items={[qessetEpisode]} open={vi.fn()} />);
+    render(<><CardGrid items={[qessetEpisode]} open={vi.fn()} /><Toasts /></>);
     await screen.findByText(qessetEpisode.name, { exact: true });
 
     fireEvent.contextMenu(cardButton(qessetEpisode.name));

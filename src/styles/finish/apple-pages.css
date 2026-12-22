@@ -16,7 +16,7 @@
 /* ---------- Settings: macOS System Settings groups ---------- */
 .settings-intro { margin-bottom: 28px; }
 .settings-section { margin-top: 26px; }
-.settings-section-heading { margin-bottom: 8px; padding-inline: 4px; }
+.settings-section-heading { margin-bottom: 8px; }
 .settings-section-heading h2 { font-size: var(--font-size-callout); font-weight: 600; letter-spacing: -.01em; }
 .settings-section-heading p { margin-top: 2px; }
 .settings-card {
@@ -70,7 +70,7 @@ html body .settings-primary {
 }
 .settings-action:hover:enabled { border: 0; background: var(--line-strong); }
 .settings-action:active:enabled { filter: brightness(1.15); }
-.settings-action[aria-pressed="true"] { border: 0; background: var(--accent); color: var(--accent-contrast); }
+.settings-action[aria-pressed="true"] { border: 0; background: var(--accent-fill); color: var(--accent-contrast); }
 .settings-page select {
   min-height: 30px;
   border-radius: var(--radius-control);
@@ -107,7 +107,6 @@ html body .provider-health-state {
 .settings-working-mark { border-radius: var(--radius-avatar); }
 
 /* ---------- Library pages ---------- */
-.empty-state { border-radius: var(--radius-surface); }
 
 @media (prefers-reduced-motion: reduce) {
   .toggle-switch,
@@ -243,6 +242,16 @@ html body .provider-health-state {
   .home-spotlight-poster { display: none; }
   .home-spotlight-synopsis { -webkit-line-clamp: 2; font-size: var(--font-size-sm); }
   .home-spotlight-actions button { min-height: 44px; }
+}
+
+/* A phone on its side: the banner leaves room for the shelf under it. */
+@media (max-height: 480px) and (min-width: 601px) {
+  .home-spotlight { gap: 20px; min-height: 0; margin-bottom: 20px; padding: 16px 20px; }
+  .home-spotlight-poster { width: 92px; }
+  .home-spotlight-copy { gap: 6px; }
+  .home-spotlight h2 { font-size: 24px; }
+  .home-spotlight-synopsis { display: none; }
+  .home-spotlight-actions { margin-top: 2px; }
 }
 
 .rail-head:has(.rail-see-all) { justify-content: flex-start; }
@@ -388,7 +397,7 @@ html body .provider-health-state {
 @container anime-content (max-width: 639px) {
   .anime-page .anime-head.is-spotlight {
     grid-template-columns: clamp(84px, 26cqi, 132px) minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
+    grid-template-rows: auto 1fr;
     column-gap: 14px;
     row-gap: 10px;
   }
@@ -427,6 +436,24 @@ html body .provider-health-state {
   .anime-page .anime-head.is-spotlight .desc { max-width: 72ch; }
 }
 
+/* Narrow: Play has its own row, and the two lists share the next one with
+   short names, so the episodes start sooner. Next to a long title the cover
+   stays at the top of the card. */
+@container anime-content (max-width: 639px) {
+  .anime-page .anime-head.is-spotlight :is(.poster-lg, h1, .meta) { align-self: start; }
+  .anime-page .anime-head.is-spotlight .desc { -webkit-line-clamp: 3; line-clamp: 3; }
+  .anime-page .anime-head.is-spotlight .anime-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .anime-page .anime-head.is-spotlight .anime-actions > .primary { grid-column: 1 / -1; }
+  .anime-head .action-verb {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* Year, season, status and score sit inside the spotlight card, under the actions. */
 .anime-page .anime-head.is-spotlight .anime-extra-meta {
   display: flex;
@@ -450,6 +477,7 @@ html body .provider-health-state {
 .anime-page .anime-head.is-spotlight .anime-extra-meta-source {
   flex: 1 0 100%;
   margin: 0;
+  padding: 0;
   color: rgba(255, 255, 255, .62);
 }
 .anime-page .anime-head.is-spotlight .anime-extra-meta-source a { color: rgba(255, 255, 255, .78); }
@@ -471,4 +499,12 @@ html body .provider-health-state {
       "actions actions"
       "facts facts";
   }
+}
+@container anime-content (max-width: 639px) {
+  .anime-page .anime-head.is-spotlight .anime-extra-meta { gap: 6px; }
+  .anime-page .anime-head.is-spotlight .anime-extra-meta-item { flex: 1 1 auto; gap: 1px; padding: 6px 10px; }
+}
+@media (max-height: 480px) and (min-width: 601px) {
+  .anime-page .anime-head.is-spotlight { grid-template-columns: 110px minmax(0, 1fr); padding: 16px 20px; }
+  .anime-page .anime-head.is-spotlight .desc { -webkit-line-clamp: 2; line-clamp: 2; }
 }

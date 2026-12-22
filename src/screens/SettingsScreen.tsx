@@ -137,10 +137,10 @@ function ProviderDetails({ provider }: { provider: ProviderHealth }) {
           <summary>Details<Icon name="chevron-down" size={12} /></summary>
           {lastSuccessAt !== null && <p>Last successful request: {new Date(lastSuccessAt).toLocaleString()}</p>}
           {lastFailureAt !== null && <p>Last failed request: {new Date(lastFailureAt).toLocaleString()}</p>}
-          {circuitOpenUntil !== null && <p>Circuit open until: {new Date(circuitOpenUntil).toLocaleTimeString()}</p>}
+          {circuitOpenUntil !== null && <p>Paused after repeated failures until: {new Date(circuitOpenUntil).toLocaleTimeString()}</p>}
         </details>
       )}
-      {provider.lastError && <p className="provider-health-error">{provider.lastError}</p>}
+      {provider.lastError && <p className="provider-health-error">{provider.lastError.replace(" (circuit open)", "")}</p>}
     </>
   );
 }
@@ -438,7 +438,7 @@ export default function SettingsScreen({
         <SettingsCard hasSelect>
           <SelectRow
             title="Content provider"
-            description="Used for Home and Browse, and opened first when a title is on several providers."
+            description="Used for Home and Browse, and opened first when a title is on several providers. It works on this device, for every profile."
             value={selectedProvider}
             options={[
               ...(PROVIDER_DEFINITIONS.some((provider) => provider.id === selectedProvider)
@@ -455,7 +455,7 @@ export default function SettingsScreen({
       <SettingsSection
         id="settings-providers-title"
         title="Providers"
-        note="Turn a provider off to leave it out of search."
+        note="Turn a provider off to leave it out of search. It works on this device, for every profile."
         action={<Button disabled={providersLoading} onClick={refreshProviderHealth}>Refresh</Button>}
       >
         <SettingsCard>
@@ -479,7 +479,8 @@ export default function SettingsScreen({
                       <span className={`provider-health-state is-${provider.status}`}>
                         {healthLabel(provider.status)}
                       </span>
-                      {provider.consecutiveFailures > 0 ? ` · ${countOf(provider.consecutiveFailures, "consecutive failure")}` : ""}
+                      {provider.consecutiveFailures > 0 ? provider.consecutiveFailures === 1 ? " · last request failed" : ` · failed ${provider.consecutiveFailures} times in a row` : ""}
+                      {onlyOne ? " · Search needs at least one provider, so this one stays on." : ""}
                     </>
                   )}
                   details={<ProviderDetails provider={provider} />}
@@ -514,7 +515,7 @@ export default function SettingsScreen({
               <div role="group" aria-label="Review backup import">
                 <SettingsRow
                   title="Backup contents"
-                  description={`This backup has ${pendingSummary.favorites} favorites, ${pendingSummary.watchlist} watchlist titles, ${pendingSummary.progress} watch entries and ${pendingSummary.songs} liked songs.`}
+                  description={`This backup has ${countOf(pendingSummary.favorites, "favorite")}, ${countOf(pendingSummary.watchlist, "watchlist title")}, ${countOf(pendingSummary.progress, "watch entry", "watch entries")} and ${countOf(pendingSummary.songs, "liked song")}.`}
                 />
                 {(pendingBackup.importReport.skippedLibrary > 0 ||
                   pendingBackup.importReport.skippedProgress > 0) && (
