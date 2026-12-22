@@ -20,6 +20,7 @@ import {
 } from "../../lib/music-library";
 import { canDownload, downloadOf, downloadSong, removeDownload, useDownload, useDownloads } from "../../lib/music-downloads";
 import { addToQueue, currentItem, playNext, playQueue, playShuffled, togglePlay, useMusicPlayer } from "../../lib/music-player";
+import { Highlighted } from "../../ui/Highlighted";
 import { Poster } from "../../ui/Poster";
 import { SelectOverlay, type Selection } from "../../ui/Selection";
 import { ScrollerContext, ShelfArrows, useShelfScroller } from "../../ui/Shelf";
@@ -180,14 +181,14 @@ export function TrackRows({ items, numbered = false, folded = false, onRemove, s
                 </span>
                 <span className="music-row-copy">
                   <span className="music-row-title" dir="auto">
-                    {itemTitle(item)}
+                    <Highlighted text={itemTitle(item)} />
                     {track?.explicit && <span className="music-explicit" title="Explicit">E</span>}
                   </span>
                   <span className="music-row-subtitle" dir="auto">
                     {track && downloadOf(downloads, track.id).state === "saved" && (
                       <span className="music-row-saved" role="img" aria-label="Downloaded" title="Downloaded"><Icon name="download" size={11} /></span>
                     )}
-                    {itemSubtitle(item)}
+                    <Highlighted text={itemSubtitle(item)} />
                   </span>
                 </span>
                 <span className="music-row-album" dir="auto">{track?.extra ?? track?.album ?? ""}</span>

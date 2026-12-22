@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { canMove, EASE, exits } from "../lib/motion";
+import { Highlighted } from "./Highlighted";
 import { Icon } from "./Icon";
 
 /** The field's glide between the top bar and the top centre. */
@@ -63,7 +64,7 @@ export type SearchSuggestion = {
   key: string;
   art: ReactNode;
   name: string;
-  meta?: string;
+  meta?: ReactNode;
   /** Read out instead of the row's own words. */
   label?: string;
   className?: string;
@@ -121,6 +122,20 @@ export function SearchField<Scope extends string | null>({
   const scopeName = scopes?.valueLabel ?? scopes?.options.find((option) => option.value === scopes.value)?.label;
 
   useEffect(() => { setHighlighted(-1); }, [query, scopes?.value, setHighlighted]);
+
+  // The list grows while providers answer: the chosen suggestion stays chosen
+  // wherever it lands, so Enter never opens another one.
+  const chosenKey = useRef<string | undefined>(undefined);
+  const keys = suggestions.map((suggestion) => suggestion.key);
+  const keyList = keys.join("\n");
+  useLayoutEffect(() => {
+    if (chosenKey.current !== undefined) setHighlighted(keys.indexOf(chosenKey.current) + 1 || -1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyList]);
+  useLayoutEffect(() => {
+    chosenKey.current = keys[highlighted - 1];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlighted]);
 
   const runSearch = () => {
     if (!query) return;
@@ -271,7 +286,7 @@ export function SearchField<Scope extends string | null>({
               >
                 <span className={`search-suggestion-poster${suggestion.squareArt ? " is-square" : ""}`} aria-hidden="true">{suggestion.art}</span>
                 <span className="search-suggestion-copy">
-                  <span className="search-suggestion-name" dir="auto">{suggestion.name}</span>
+                  <span className="search-suggestion-name" dir="auto"><Highlighted text={suggestion.name} query={query} /></span>
                   {suggestion.meta && <span className="search-suggestion-meta" dir="auto">{suggestion.meta}</span>}
                 </span>
               </div>

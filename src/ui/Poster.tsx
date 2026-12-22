@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Highlighted } from "./Highlighted";
 
 /** A card's picture with its name over the bottom of it. */
 export function Poster({ art, name, badge, subtitle, percent = 0 }: {
@@ -15,7 +16,7 @@ export function Poster({ art, name, badge, subtitle, percent = 0 }: {
       {art}
       <span className="poster-caption">
         {badge && <span className="badge">{badge}</span>}
-        <span className="card-name" dir="auto" title={name}>{name}</span>
+        <span className="card-name" dir="auto" title={name}><Highlighted text={name} /></span>
         {subtitle !== undefined && <span className="music-tile-subtitle" dir="auto">{subtitle}</span>}
       </span>
       {percent > 0 && <span className="pbar"><i style={{ width: `${percent}%` }} /></span>}

@@ -72,6 +72,7 @@ pub(crate) const SITE: crate::providers::site::Site = crate::providers::site::Si
         "arabseed.ink", "www.arabseed.ink", "asd.homes", "www.asd.homes",
     ],
     max_page_bytes: 4 * 1024 * 1024,
+    moves_to: None,
 };
 
 /// Older and mirror domains that saved links may still hold. They all

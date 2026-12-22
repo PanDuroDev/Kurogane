@@ -132,9 +132,10 @@ function maturityKeyForCard(item: Card): string | null {
 /**
  * Resolve visibility before rendering cards so adult titles never flash.
  * With `early`, a list whose cards are mostly known shows those at once, and
- * the few that are new join when their answers arrive.
+ * the few that are new join when their answers arrive. With `"any"` one known
+ * card is enough: a list that grows must not blank while its new cards are checked.
  */
-export function useVisibleCatalogItems(items: Card[], early = false): Card[] | null {
+export function useVisibleCatalogItems(items: Card[], early: boolean | "any" = false): Card[] | null {
   const hideAdultContent = getPreference("hideAdultContent");
   const key = JSON.stringify(items);
   const stableItems = useMemo(() => items.map((item) => ({ ...item })), [key]);
@@ -168,6 +169,10 @@ export function useVisibleCatalogItems(items: Card[], early = false): Card[] | n
   if (!hideAdultContent || stableItems.length === 0) return stableItems;
   if (resolved?.key === key && resolved.hideAdultContent) return resolved.items;
   // Cards seen before show at once from remembered verdicts.
+  if (early === "any") {
+    const known = filterFromRememberedVerdicts(stableItems, maturityKeyForCard, 0);
+    return known?.length ? known : filterFromRememberedVerdicts(stableItems, maturityKeyForCard);
+  }
   return filterFromRememberedVerdicts(stableItems, maturityKeyForCard, early ? 0.5 : 1);
 }
 
@@ -350,6 +355,7 @@ export function CardGrid({
   open,
   footer,
   selection,
+  early,
 }: {
   items: Card[];
   open: (url: string) => void;
@@ -357,11 +363,13 @@ export function CardGrid({
   footer?: (item: Card) => ReactNode;
   /** While choosing, a card is chosen instead of opened; its key is its URL. */
   selection?: Selection;
+  /** See `useVisibleCatalogItems`. */
+  early?: boolean | "any";
 }) {
   const library = usePersonalLibrary();
   // Cards of a provider the registry disables stop opening once start-up has read it.
   useRegisteredProviders();
-  const visibleItems = useVisibleCatalogItems(items);
+  const visibleItems = useVisibleCatalogItems(items, early);
 
   if (visibleItems === null) {
     return (

@@ -163,9 +163,12 @@ export const providerRegistry = () => invoke<ProviderEntry[]>("provider_registry
  * kept, so the next caller asks again.
  */
 let registryRequest: Promise<ProviderEntry[]> | null = null;
+let registryEntries: ProviderEntry[] | null = null;
+/** The registry if it was read already, for a first render that must not wait. */
+export const readProviderRegistry = () => registryEntries;
 export function loadProviderRegistry(): Promise<ProviderEntry[]> {
   registryRequest ??= Promise.resolve().then(providerRegistry).then(
-    (entries) => (Array.isArray(entries) ? entries : []),
+    (entries) => (registryEntries = Array.isArray(entries) ? entries : []),
     (error: unknown) => {
       registryRequest = null;
       throw error;
@@ -175,6 +178,7 @@ export function loadProviderRegistry(): Promise<ProviderEntry[]> {
 }
 /** Forgets the shared registry read (tests). */
 export function resetProviderRegistryCache() {
+  registryEntries = null;
   registryRequest = null;
 }
 /**

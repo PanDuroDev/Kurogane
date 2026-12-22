@@ -58,6 +58,7 @@ pub(crate) const SITE: crate::providers::site::Site = crate::providers::site::Si
     hosts: &[HOST],
     image_hosts: &["img-akwam.dl365s.com"],
     max_page_bytes: 4 * 1024 * 1024,
+    moves_to: None,
 };
 
 /// A title page links one watch page per quality, and each watch page lists
