@@ -106,6 +106,23 @@ describe("choices", () => {
     expect(effects.isSlowerDevice()).toBe(false);
     expect(effects.glassLight()).toBe(false);
   });
+
+  it("picks light glass in the Linux app, whose WebView draws blur slowly", async () => {
+    system({ touch: false });
+    vi.stubGlobal("navigator", { ...navigator, userAgent: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)", hardwareConcurrency: 16 });
+    const effects = await fresh();
+    expect(effects.isSlowerDevice()).toBe(true);
+    expect(effects.glassLight()).toBe(true);
+    effects.writeVisualEffects({ glass: "full" });
+    expect(effects.glassLight()).toBe(false);
+  });
+
+  it("keeps full glass on an Android phone that is not slow", async () => {
+    system({ touch: true });
+    vi.stubGlobal("navigator", { ...navigator, userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/131 Mobile", deviceMemory: 8, hardwareConcurrency: 8 });
+    const effects = await fresh();
+    expect(effects.isSlowerDevice()).toBe(false);
+  });
 });
 
 describe("applyVisualEffects", () => {

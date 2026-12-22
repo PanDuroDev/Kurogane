@@ -1,0 +1,32 @@
+name: Proofs
+
+# Proves the app's small pure rules for every possible value, not a few
+# examples: the byte ranges behind playing downloaded and proxied files, and
+# the music island's place. Each proof states what must hold before and after,
+# and what each step of a loop keeps true. Only runs when they change.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src-tauri/src/ranges.rs"
+      - "src-tauri/src/island_place.rs"
+      - ".github/workflows/proofs.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  kani:
+    name: Kani
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Kani
+        run: |
+          cargo install --locked kani-verifier --version 0.68.0
+          cargo kani setup
+      - name: Byte ranges
+        run: RUSTFLAGS="--edition 2024" kani src-tauri/src/ranges.rs
+      - name: The island's place
+        run: RUSTFLAGS="--edition 2024" kani src-tauri/src/island_place.rs

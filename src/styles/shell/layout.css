@@ -719,3 +719,18 @@
   padding: 0 var(--app-gutter) var(--space-8);
   overflow-x: clip;
 }
+
+/* WindowEdges: the Linux window's resize strips, above everything. */
+.window-edges { position: fixed; inset: 0; pointer-events: none; z-index: 2147483000; }
+.window-edge { position: absolute; pointer-events: auto; }
+.window-edge.is-north, .window-edge.is-south { left: 10px; right: 10px; height: 5px; cursor: ns-resize; }
+.window-edge.is-east, .window-edge.is-west { top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
+.window-edge.is-north { top: 0; }
+.window-edge.is-south { bottom: 0; }
+.window-edge.is-east { right: 0; }
+.window-edge.is-west { left: 0; }
+.window-edge.is-northeast, .window-edge.is-northwest, .window-edge.is-southeast, .window-edge.is-southwest { width: 10px; height: 10px; }
+.window-edge.is-northwest { top: 0; left: 0; cursor: nwse-resize; }
+.window-edge.is-southeast { bottom: 0; right: 0; cursor: nwse-resize; }
+.window-edge.is-northeast { top: 0; right: 0; cursor: nesw-resize; }
+.window-edge.is-southwest { bottom: 0; left: 0; cursor: nesw-resize; }

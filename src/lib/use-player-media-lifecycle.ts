@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { IS_MOBILE } from "./platform";
+import { missingDecoderHint } from "./linux-codecs";
+import { isStreamUrl, streamUrl } from "./stream-url";
 import Hls from "hls.js";
-import { convertFileSrc } from "@tauri-apps/api/core";
 import hlsWorkerUrl from "hls.js/dist/hls.worker.js?url";
 import {
   CnoFragmentLoader,
@@ -55,12 +56,6 @@ import { YouTubeMedia } from "./youtube-media";
 const SOURCE_FALLBACK_MESSAGE = "This source failed. Trying another server or quality…";
 const PROXIED_RECONNECT_MESSAGE = "Reconnecting to the video server…";
 const PROXIED_RECONNECT_ATTEMPTS = 3;
-
-/** A URL built by `convertFileSrc(..., "stream")`: http://stream.localhost/ on Windows and Android, stream://localhost/ elsewhere. */
-export function isStreamProtocolUrl(value: string | null | undefined): boolean {
-  return typeof value === "string" &&
-    (value.startsWith("http://stream.localhost/") || value.startsWith("https://stream.localhost/") || value.startsWith("stream://localhost/"));
-}
 
 type ProgressMeta = {
   anime: string;
@@ -604,7 +599,7 @@ export function usePlayerMediaLifecycle({
   ): boolean => {
     const node = video.current;
     const src = activeSourceUrlRef.current;
-    if (failureKind !== "network" || !node || !isStreamProtocolUrl(src)) return false;
+    if (failureKind !== "network" || !node || !isStreamUrl(src)) return false;
     const attempts = proxiedReconnectsRef.current.get(failedIndex) ?? 0;
     if (attempts >= PROXIED_RECONNECT_ATTEMPTS) return false;
     proxiedReconnectsRef.current.set(failedIndex, attempts + 1);
@@ -684,9 +679,9 @@ export function usePlayerMediaLifecycle({
       sourceFailureKindsRef.current,
       sourceRefreshAttemptedRef.current,
     );
-    setPlaybackMessage(sourceRefreshNeededRef.current
+    setPlaybackMessage(missingDecoderHint() ?? (sourceRefreshNeededRef.current
       ? "All video sources failed. Tap Play to refresh the source list."
-      : "Unable to play this video. Select another quality or tap Play to retry.");
+      : "Unable to play this video. Select another quality or tap Play to retry."));
   }, [reconnectProxiedFile]);
   failSourceRef.current = failSource;
 
@@ -1072,7 +1067,7 @@ export function usePlayerMediaLifecycle({
     } else {
       // A proxied file needs a Referer the video element cannot send; the
       // Rust `stream` protocol fetches it in byte ranges with that Referer.
-      node.src = sourceData.proxied === true ? convertFileSrc(sourceData.src, "stream") : sourceData.src;
+      node.src = sourceData.proxied === true ? streamUrl(sourceData.src) : sourceData.src;
       activeSourceUrlRef.current = node.src;
       node.load();
     }

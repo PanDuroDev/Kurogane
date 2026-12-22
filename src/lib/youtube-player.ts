@@ -13,6 +13,18 @@
 
 export const YOUTUBE_EMBED_ORIGIN = "https://www.youtube-nocookie.com";
 
+/**
+ * Whether YouTube's embedded player can play here. It refuses (error 152/153,
+ * "player configuration") a page that sends no Referer, and a WebView sends
+ * none from a page that isn't on http(s): the Linux and macOS apps run on
+ * tauri://localhost (Windows on http://tauri.localhost). There songs go
+ * straight to yt-dlp instead of failing in the player first.
+ */
+export function youTubeEmbedPlays(): boolean {
+  const protocol = globalThis.location?.protocol ?? "https:";
+  return protocol === "https:" || protocol === "http:";
+}
+
 export type YouTubeEvents = {
   onReady: () => void;
   /** -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued. */

@@ -4,6 +4,7 @@ import type { YouTubeEvents } from "./youtube-player";
 
 const tube = vi.hoisted(() => ({
   ready: false,
+  embedPlays: true,
   loadYouTube: vi.fn(),
   closeYouTube: vi.fn(),
   invoke: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock("./youtube-player", () => ({
   loadYouTube: tube.loadYouTube,
   closeYouTube: tube.closeYouTube,
   youTubeReady: () => tube.ready,
+  youTubeEmbedPlays: () => tube.embedPlays,
   playYouTube: vi.fn(),
   pauseYouTube: vi.fn(),
   seekYouTube: vi.fn(),
@@ -31,6 +33,7 @@ beforeEach(async () => {
   vi.resetModules();
   localStorage.clear();
   tube.ready = false;
+  tube.embedPlays = true;
   tube.loadYouTube.mockClear();
   tube.invoke.mockReset().mockRejectedValue(new Error("not in the app"));
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
@@ -72,6 +75,20 @@ it("plays a song the owner keeps off other players as plain audio, where yt-dlp 
   events().onError(150);
   await vi.waitFor(() => expect(state().status).toBe("error"));
   expect(state().error).toContain("doesn't allow it");
+});
+
+it("plays through yt-dlp from the start where YouTube's player can't play (the Linux app)", async () => {
+  tube.embedPlays = false;
+  const type = new TextEncoder().encode("audio/mp4");
+  tube.invoke.mockResolvedValue(new Uint8Array([type.length, ...type, 1, 2, 3]).buffer);
+  URL.createObjectURL = vi.fn(() => "blob:song");
+  URL.revokeObjectURL = vi.fn();
+  const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+  player.playQueue([song("a"), song("b")]);
+  await vi.waitFor(() => expect(play).toHaveBeenCalledTimes(1));
+  expect(tube.invoke).toHaveBeenCalledWith("music_youtube_audio", { id: "youtube:a", url: null });
+  expect(tube.loadYouTube).not.toHaveBeenCalled();
+  expect(state()).toMatchObject({ index: 0, error: null });
 });
 
 it("readies the next song a little into this one, and starts it without YouTube's player", async () => {

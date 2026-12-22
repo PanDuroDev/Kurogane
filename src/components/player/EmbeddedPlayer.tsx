@@ -6,6 +6,7 @@ import {
 import { sleepVolume, type SleepState } from "../../lib/sleep-mode";
 import { Icon } from "../../ui/Icon";
 import { YouTubeEmbed } from "./YouTubeEmbed";
+import { IS_LINUX_DESKTOP } from "../../lib/platform";
 
 type PlayerJsMessage = {
   context?: unknown;
@@ -358,8 +359,10 @@ function PlayerJsEmbed({
         src={target.url}
         title={title}
         sandbox={sandboxed ? "allow-scripts allow-forms allow-presentation" : undefined}
-        allow="autoplay; encrypted-media; fullscreen"
-        allowFullScreen
+        // WebKitGTK's fullscreen can take the Linux app down; the player's own
+        // button fills the screen there.
+        allow={IS_LINUX_DESKTOP ? "autoplay; encrypted-media" : "autoplay; encrypted-media; fullscreen"}
+        allowFullScreen={!IS_LINUX_DESKTOP}
         referrerPolicy="no-referrer"
         loading="eager"
         onLoad={handleFrameLoad}
