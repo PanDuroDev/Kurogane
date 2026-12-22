@@ -24,6 +24,8 @@ export type IslandState = {
   track?: MusicTrack | null;
   /** When `position` was read (ms since the epoch), so the island can run the clock. */
   at: number;
+  /** Added by Rust: whether the island is wanted; it plays its way out before its window hides. */
+  shown?: boolean;
   /** Added by Rust: another app (a game, a browser…) is in front, so the pill tucks away above it. */
   tucked?: boolean;
   /** Added by Rust: the desktop is blurred behind the pill, so it can be see-through. */

@@ -38,6 +38,8 @@ import {
 import { startPressFeedback } from "./lib/press-feedback";
 import { closePhoneKeyboard } from "./lib/phone-keyboard";
 import type { MediaKind } from "./lib/providers";
+import { providerSection, type ProviderSection } from "./lib/provider-definitions";
+import { getSectionProvider } from "./lib/provider-selection";
 import HomeScreen from "./screens/HomeScreen";
 // Home and Who's watching? open first and stay in the main bundle. Every other
 // screen (the watch page brings the player and hls.js) loads on first visit,
@@ -84,8 +86,9 @@ import { useBottomBarsHidden } from "./lib/bottom-bars";
 
 type View =
   | { kind: "home" }
-  | { kind: "search"; query: string; draft: string; provider?: string }
-  | { kind: "browse"; page: number; genre: string | null; catalogType: string | null; sort?: string | null; ascending?: boolean | null }
+  | { kind: "movies" }
+  | { kind: "search"; query: string; draft: string; provider?: string; section?: ProviderSection }
+  | { kind: "browse"; provider?: string; page: number; genre: string | null; catalogType: string | null; sort?: string | null; ascending?: boolean | null }
   | { kind: "anime"; url: string; episodeQuery: string; episodePage: number; providerId?: string; mediaId?: string; mediaKind?: MediaKind; seasonNumber?: number }
   | { kind: "watch"; url: string; number: number; seasonNumber?: number; providerId?: string; mediaId?: string }
   | { kind: "watch-media"; url: string; mediaId: string; providerId?: string }
@@ -107,7 +110,9 @@ type View =
 type ShellMode = "desktop" | "rail" | "tablet" | "phone";
 
 type NavigationDestination =
+  /** The Anime page, where the app opens. */
   | "home"
+  | "movies"
   | "browse"
   | "music"
   | "schedule"
@@ -123,43 +128,38 @@ type NavigationItem = {
   icon: IconName;
 };
 
-const NAVIGATION_GROUPS: ReadonlyArray<{ label: string; items: ReadonlyArray<NavigationItem> }> = [
-  {
-    label: "Discover",
-    items: [
-      { destination: "home", label: "Home", icon: "home" },
-      { destination: "browse", label: "Browse", icon: "compass" },
-      { destination: "music", label: "Music", icon: "music" },
-      { destination: "schedule", label: "Schedule", icon: "calendar" },
-    ],
-  },
-  {
-    label: "Library",
-    items: [
-      { destination: "history", label: "History", icon: "history" },
-      { destination: "favorites", label: "Favorites", icon: "heart" },
-      { destination: "watchlist", label: "Watchlist", icon: "bookmark" },
-      { destination: "downloads", label: "Downloads", icon: "download" },
-    ],
-  },
-  {
-    label: "Preferences",
-    items: [{ destination: "settings", label: "Settings", icon: "settings" }],
-  },
-];
-
+/** What is kept, and what is coming of it. The phone lists these on its Library tab. */
 const LIBRARY_DESTINATIONS: ReadonlyArray<NavigationItem> = [
+  { destination: "schedule", label: "Schedule", icon: "calendar" },
   { destination: "history", label: "History", icon: "history" },
   { destination: "favorites", label: "Favorites", icon: "heart" },
   { destination: "watchlist", label: "Watchlist", icon: "bookmark" },
   { destination: "downloads", label: "Downloads", icon: "download" },
 ];
 
+const NAVIGATION_GROUPS: ReadonlyArray<{ label: string; items: ReadonlyArray<NavigationItem> }> = [
+  {
+    label: "Discover",
+    items: [
+      { destination: "home", label: "Anime", icon: "tv" },
+      { destination: "movies", label: "Movies & TV", icon: "cinema" },
+      { destination: "browse", label: "Browse", icon: "compass" },
+      { destination: "music", label: "Music", icon: "music" },
+    ],
+  },
+  { label: "Library", items: LIBRARY_DESTINATIONS },
+  {
+    label: "Preferences",
+    items: [{ destination: "settings", label: "Settings", icon: "settings" }],
+  },
+];
+
+/** Five with Library, which is all a phone's tab bar has room for. */
 const PHONE_NAV_ITEMS: ReadonlyArray<NavigationItem> = [
-  { destination: "home", label: "Home", icon: "home" },
+  { destination: "home", label: "Anime", icon: "tv" },
+  { destination: "movies", label: "Movies", icon: "cinema" },
   { destination: "browse", label: "Browse", icon: "compass" },
   { destination: "music", label: "Music", icon: "music" },
-  { destination: "schedule", label: "Schedule", icon: "calendar" },
 ];
 
 /**
@@ -180,7 +180,7 @@ function isNavigationDestination(kind: View["kind"]): boolean {
 }
 
 function isLibraryDestination(kind: View["kind"]): boolean {
-  return kind === "history" || kind === "favorites" || kind === "watchlist" || kind === "downloads";
+  return LIBRARY_DESTINATIONS.some((item) => item.destination === kind);
 }
 
 /**
@@ -214,8 +214,40 @@ function phonePlaceOf(kind: View["kind"]): PhonePlace {
  * everywhere except full-screen tasks, the account and error pages.
  */
 function showsSearch(kind: View["kind"], phone: boolean): boolean {
-  if (phone) return kind === "home" || kind === "browse" || kind === "search" || kind === "music";
+  if (phone) return kind === "home" || kind === "movies" || kind === "browse" || kind === "search" || kind === "music";
   return phonePlaceOf(kind) !== "task" && !["account", "provider-not-found", "not-found"].includes(kind);
+}
+
+/** The catalogue page a view belongs to, when it belongs to one. */
+function sectionOf(view: View): ProviderSection | undefined {
+  switch (view.kind) {
+    case "home":
+      return "anime";
+    case "movies":
+      return "movies";
+    case "browse":
+      return providerSection(view.provider);
+    case "search":
+      return view.section ?? providerSection(view.provider);
+    case "anime":
+    case "watch":
+    case "watch-media":
+      return providerSection(view.providerId);
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Whose providers a search looks in: the page's own, or, on Library, Schedule
+ * and the like, those of the catalogue page seen last. Never both at once.
+ */
+function searchSectionOf({ entries, index }: NavigationHistory<View>): ProviderSection {
+  for (let at = index; at >= 0; at--) {
+    const section = sectionOf(entries[at]);
+    if (section) return section;
+  }
+  return "anime";
 }
 
 /** How long the navigation drawer stays mounted for its closing slide. */
@@ -230,16 +262,20 @@ function viewFromRoute(route: AppRoute): View {
   switch (route.kind) {
     case "home":
       return { kind: "home" };
+    case "movies":
+      return { kind: "movies" };
     case "search":
       return {
         kind: "search",
         query: route.query,
         draft: route.query,
         ...(route.provider ? { provider: route.provider } : {}),
+        ...(route.section ? { section: route.section } : {}),
       };
     case "browse":
       return {
         kind: "browse",
+        ...(route.provider ? { provider: route.provider } : {}),
         page: route.page,
         genre: route.genre ?? null,
         catalogType: route.catalogType ?? null,
@@ -357,8 +393,15 @@ function routeFromView(view: View): AppRoute {
   switch (view.kind) {
     case "home":
       return { kind: "home" };
+    case "movies":
+      return { kind: "movies" };
     case "search":
-      return { kind: "search", query: view.query, ...(view.provider ? { provider: view.provider } : {}) };
+      return {
+        kind: "search",
+        query: view.query,
+        ...(view.provider ? { provider: view.provider } : {}),
+        ...(view.section ? { section: view.section } : {}),
+      };
     case "music":
       return {
         kind: "music",
@@ -369,6 +412,7 @@ function routeFromView(view: View): AppRoute {
     case "browse":
       return {
         kind: "browse",
+        ...(view.provider ? { provider: view.provider } : {}),
         page: view.page,
         ...(view.genre ? { genre: view.genre } : {}),
         ...(view.catalogType ? { catalogType: view.catalogType } : {}),
@@ -474,7 +518,7 @@ function stateWithNavigationId(state: unknown, id: number): Record<string, unkno
 
 /** Pages with content to load again. Not the player, Settings or sign-in, which would lose what the person is doing. */
 const REFRESHABLE_PAGES: ReadonlySet<View["kind"]> = new Set([
-  "home", "browse", "search", "anime", "music", "schedule", "history", "favorites", "watchlist", "downloads",
+  "home", "movies", "browse", "search", "anime", "music", "schedule", "history", "favorites", "watchlist", "downloads",
 ] as const);
 /** A provider that never answers must not keep the refresh mark on screen. */
 const REFRESH_LIMIT_MS = 12_000;
@@ -577,7 +621,9 @@ export default function App() {
     lastSidebarLinkRef.current = link;
   }, [view.kind]);
   useEffect(() => () => window.clearTimeout(navigationMenuLeaveTimerRef.current), []);
-  const activeViewKey = view.kind === "library"
+  const activeViewKey = view.kind === "movies"
+    ? "movies"
+    : view.kind === "library"
     ? "library"
     : view.kind === "watchlist"
     ? "watchlist"
@@ -596,7 +642,7 @@ export default function App() {
       : view.kind === "search"
         ? `search:${view.provider ?? ""}:${view.query}`
         : view.kind === "browse"
-          ? "browse:" + view.page + ":" + (view.genre ?? "") + ":" + (view.catalogType ?? "")
+          ? "browse:" + (view.provider ?? "") + ":" + view.page + ":" + (view.genre ?? "") + ":" + (view.catalogType ?? "")
           : view.kind === "history"
             ? "history"
             : view.kind === "music"
@@ -831,8 +877,20 @@ export default function App() {
       case "home":
         go({ kind: "home" }, operation(current.kind === "home"));
         break;
+      case "movies":
+        go({ kind: "movies" }, operation(current.kind === "movies"));
+        break;
       case "browse":
-        go({ kind: "browse", page: 1, genre: null, catalogType: null }, operation(current.kind === "browse"));
+        // From Movies & TV it opens on what that page shows.
+        go({
+          kind: "browse",
+          ...(sectionOf(current) === "movies"
+            ? { provider: current.kind === "browse" && current.provider ? current.provider : getSectionProvider("movies") }
+            : {}),
+          page: 1,
+          genre: null,
+          catalogType: null,
+        }, operation(current.kind === "browse"));
         break;
       case "history":
         go({ kind: "history" }, operation(current.kind === "history"));
@@ -884,8 +942,13 @@ export default function App() {
     if (navigationMenuOpenRef.current) closeNavigationMenu(false);
   }, [shellMode, closeNavigationMenu]);
 
-  // A page opened from a link has nothing behind it, so Back leads Home.
-  const leavePage = () => { if (!back()) go({ kind: isLibraryDestination(view.kind) ? "library" : "home" }, "replace"); };
+  // A page opened from a link has nothing behind it, so Back leads to the page it belongs to.
+  const leavePage = () => {
+    if (back()) return;
+    const parent = isLibraryDestination(view.kind) ? "library"
+      : view.kind === "anime" && providerSection(view.providerId) === "movies" ? "movies" : "home";
+    go({ kind: parent }, "replace");
+  };
 
   const openAccountRoute = useCallback((kind: "signin" | "signup" | "profiles" | "account", accountId?: string) => {
     setAccountMenuOpen(false);
@@ -1143,14 +1206,14 @@ export default function App() {
     }
   };
 
-  const runSearch = (value: string, provider?: string) => {
+  const runSearch = (value: string, provider?: string, section = searchSectionOf(navigationRef.current)) => {
     const current = currentNavigation(navigationRef.current);
     const text = cleanSearchText(value);
     if (!text) return;
 
     setQuery(text);
     go(
-      { kind: "search", query: text, draft: text, ...(provider ? { provider } : {}) },
+      { kind: "search", query: text, draft: text, ...(provider ? { provider } : {}), section },
       current.kind === "search" ? "replace" : "push",
     );
   };
@@ -1291,6 +1354,7 @@ export default function App() {
                 <SearchBox
                   value={searchInputValue}
                   provider={view.kind === "search" ? view.provider : undefined}
+                  section={searchSectionOf(navigation)}
                   onChange={updateSearchInput}
                   onSearch={runSearch}
                   onOpenTitle={openCard}
@@ -1421,11 +1485,14 @@ export default function App() {
             This page doesn't exist, or this version of Kurogane can't open it.
           </EmptyState>
         )}
-        {view.kind === "home" && (
+        {(view.kind === "home" || view.kind === "movies") && (
           <HomeScreen
+            key={view.kind}
+            section={view.kind === "home" ? "anime" : "movies"}
             open={openCard}
-            browseTo={(selection) => go({
+            browseTo={(selection, provider) => go({
               kind: "browse",
+              ...(view.kind === "movies" ? { provider } : {}),
               page: 1,
               genre: selection.genre,
               catalogType: selection.catalogType,
@@ -1443,7 +1510,7 @@ export default function App() {
             }}
           />
         )}
-        {view.kind === "library" && <LibraryScreen items={LIBRARY_DESTINATIONS} onOpen={(destination) => navigateTo(destination as NavigationDestination)} />}
+        {view.kind === "library" && <LibraryScreen items={LIBRARY_DESTINATIONS} onOpenTitle={openCard} onOpen={(destination) => navigateTo(destination as NavigationDestination)} />}
         {view.kind === "history" && (
           <HistoryScreen
             onOpenTitle={openCard}
@@ -1521,9 +1588,19 @@ export default function App() {
             }}
           />
         )}
-        {view.kind === "search" && <SearchScreen query={view.query} provider={view.provider} open={openCard} />}
+        {view.kind === "search" && (
+          <SearchScreen
+            query={view.query}
+            provider={view.provider}
+            section={searchSectionOf(navigation)}
+            onSection={(section) => go({ kind: "search", query: view.query, draft: view.draft, section }, "replace")}
+            open={openCard}
+          />
+        )}
         {view.kind === "browse" && (
           <BrowseScreen
+            provider={view.provider}
+            onProvider={(provider) => go({ kind: "browse", provider, page: 1, genre: null, catalogType: null }, "replace")}
             page={view.page}
             genre={view.genre}
             catalogType={view.catalogType}

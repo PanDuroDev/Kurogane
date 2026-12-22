@@ -1,0 +1,89 @@
+/* ---------- Phones smaller than an iPhone ----------
+   Every size in the app is drawn for an iPhone, whose narrowest screen is
+   375 x 667. Many Android phones are 360 wide, and some, or any phone with
+   its display zoomed in, are 320 or less. Below 375 the text, buttons and
+   margins step down a little, so a row that fits on an iPhone fits there too
+   instead of dropping a button onto the next line. */
+@media (max-width: 374px), (max-height: 374px) and (pointer: coarse) {
+  :root {
+    --font-size-xs: .75rem;
+    --font-size-sm: .875rem;
+    --font-size-md: 1rem;
+    --font-size-callout: 1rem;
+    --font-size-base: 1rem;
+    --font-size-lg: 1.125rem;
+    --font-size-xl: 1.25rem;
+    --font-size-page: 1.625rem;
+    --font-size-display: 1.875rem;
+  }
+}
+
+@media (max-width: 374px) {
+  .app { --app-gutter: 12px; }
+
+  /* Controls: 40 instead of 44. */
+  html body .app[data-shell="phone"] .topbar :is(.searchbox, .brand) { min-height: 40px; }
+  html body .topbar-back { width: 40px; height: 40px; }
+  html body .app .watch-nav.watch-nav > button.ghost { min-width: 38px; min-height: 40px; height: 40px; }
+  html body .app .watch-bar.watch-bar .back.back { width: 40px; min-width: 40px; height: 40px; min-height: 40px; }
+  html body .account-gate .account-submit { min-height: 42px; }
+  .confirm-sheet :is(.confirm-sheet-action, .confirm-sheet-cancel) { min-height: 48px; }
+
+  /* The two spotlight buttons share the row by their words, not in halves. */
+  html body .home-spotlight .home-spotlight-actions button {
+    flex: 1 1 auto;
+    min-height: 40px;
+    padding-inline: 8px;
+    font-size: var(--font-size-sm);
+  }
+  .home-spotlight { padding: 18px 16px; }
+
+  /* An icon never gives up its width to the words beside it. */
+  html body .anime-page .anime-head.is-spotlight .anime-actions > button {
+    min-height: 40px;
+    padding-inline: 10px;
+    font-size: var(--font-size-sm);
+  }
+
+  /* Three themes in one row. */
+  html body .settings-page .theme-options { flex-wrap: nowrap; justify-content: space-between; gap: 10px; }
+  html body .settings-page .theme-option { flex: 0 1 auto; }
+
+  .selection-bar-button { padding-inline: 10px; }
+}
+
+/* 320 and under: old phones, a zoomed-in display, the outer screen of a foldable. */
+@media (max-width: 339px) {
+  :root {
+    --font-size-sm: .8125rem;
+    --font-size-lg: 1.0625rem;
+    --font-size-xl: 1.125rem;
+    --font-size-page: 1.4375rem;
+    --font-size-display: 1.625rem;
+  }
+  .app { --app-gutter: 10px; }
+
+  /* The icon says it; the button keeps its name for screen readers. */
+  .music-section-actions .pill-word { display: none; }
+  .music-section-actions .music-pill:has(.pill-word) { justify-content: center; width: 38px; padding: 0; }
+  .app[data-shell="phone"] .library-head-side .library-count { display: none; }
+
+  .browse-page .browse-select-trigger { white-space: nowrap; }
+  /* The sort menu gives way, so its direction stays beside it. */
+  .browse-page .browse-sort-controls { flex-wrap: nowrap; }
+  .browse-page .browse-sort-select { flex: 1 1 0; min-width: 0; }
+  .browse-page .browse-sort-select .browse-select-control { flex: 1 1 0; min-width: 0; max-width: none; }
+  .selection-bar { inset-inline: 8px; gap: 2px; }
+  .selection-bar-button { padding-inline: 8px; font-size: var(--font-size-sm); }
+}
+
+/* The outer screen of the first foldables, 280 wide. */
+@media (max-width: 299px) {
+  html body .home-spotlight .home-spotlight-actions { flex-wrap: wrap; }
+  .home-spotlight-copy { width: 100%; }
+  .watch-title h1 { overflow: hidden; font-size: var(--font-size-md); text-overflow: ellipsis; white-space: nowrap; }
+  html body .app .watch-nav.watch-nav > button.ghost { width: 30px; min-width: 30px; padding-inline: 0; }
+  html body .app .watch-page .watch-bar { gap: 4px; padding-inline: 6px; }
+  .now-playing-controls { gap: 0; }
+  .now-playing-controls .music-play { width: 60px; height: 60px; }
+}

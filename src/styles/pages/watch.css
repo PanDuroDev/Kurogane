@@ -106,6 +106,14 @@
   }
 }
 
+/* A film has no list beside it. The player stops where its controls would leave the window. */
+.watch-layout.is-single {
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: max(480px, calc((100dvh - 170px) * 16 / 9));
+  margin-inline: auto;
+}
+
 /* Short landscape viewports need a stacked page and a naturally scrollable episode panel. */
 @media (max-height: 480px) {
   .watch-layout {

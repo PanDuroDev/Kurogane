@@ -275,8 +275,8 @@ export type HomeRequest =
  * Home has something to show before the provider answers. One that is still
  * fresh also answers the request itself, and nothing is downloaded.
  */
-export async function keptAnswers(requests: readonly HomeRequest[]): Promise<unknown[]> {
-  const provider = resolveProvider();
+export async function keptAnswers(requests: readonly HomeRequest[], from?: string): Promise<unknown[]> {
+  const provider = resolveProvider(from);
   const plans = requests.map((request) => {
     if (request.kind === "home") return { key: `home:${provider}`, ttl: HOME_TTL, ask: { kind: request.kind, provider } };
     if (request.kind === "browseFilters") {

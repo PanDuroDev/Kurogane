@@ -31,16 +31,20 @@
   .player .controls :is(.scrub, .row, .player-tools) { pointer-events: none; }
   .player:not(.is-locked) .controls :is(.pills .pill, .seek-wrap, .btn, .settings) { pointer-events: auto; }
 
-  /* Bottom: one line. The row above it is only for the next episode, in full screen. */
-  .player .controls .pills { order: 1; }
+  /* Bottom: one line. The row above it is only for the next episode, in full
+     screen, and shares its place with Skip and Next: Skip stays on one line
+     whether the next-episode button is there or the Next pill took over. */
+  .player .controls .pills { grid-row: 1; grid-column: 1; align-self: end; }
   .player .controls .row {
-    order: 2;
+    grid-row: 1;
+    grid-column: 1;
+    align-self: end;
     display: flex;
     flex-wrap: nowrap;
     justify-content: flex-end;
     gap: 0;
   }
-  .player .controls .scrub { order: 3; min-height: 44px; padding-inline: 6px 48px; }
+  .player .controls .scrub { grid-row: 3; grid-column: 1; min-height: 44px; padding-inline: 6px 48px; }
   .player .controls .fullscreen-toggle {
     position: absolute;
     right: var(--right);
@@ -145,7 +149,8 @@
 /* A narrow window with a mouse: no swipe or volume keys to lean on, so the
    volume and the next episode stay in the row, in mouse-size buttons. */
 @media (max-width: 600px) and (hover: hover) and (pointer: fine) {
-  .player .controls .row { justify-content: flex-start; min-height: 36px; }
+  /* The row has buttons all along it here, so Skip goes above them. */
+  .player .controls .row { grid-row: 2; justify-content: flex-start; min-height: 36px; }
   .player .controls .transport { margin-inline-start: auto; }
   .player:not(.hide, [data-top-cue], :fullscreen, .theater, .is-native-fullscreen) video::-webkit-media-text-track-container { transform: translateY(-78px) !important; }
   .player .controls .next-toggle { display: grid; }

@@ -86,6 +86,7 @@ const ICONS = {
   "sign-out": "exit-fill",
   "skip-next": "skip-forward-fill",
   "skip-previous": "skip-previous-fill",
+  "tv": "tv-2-fill",
   "unlock": "unlock-fill",
   "volume": "volume-fill",
   "volume-mute": "volume-mute-fill",

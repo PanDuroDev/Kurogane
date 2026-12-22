@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import EpisodeCard from "../components/anime/EpisodeCard";
+import EpisodeDownloadButton from "../components/anime/EpisodeDownloadButton";
 import { Icon } from "../ui/Icon";
 import { Img } from "../components/Img";
-import { readProgress, setEpisodeManualWatched } from "../lib/api";
+import { readProgress, setEpisodeManualWatched, type Episode } from "../lib/api";
 import { episodeToPlay } from "../lib/continue-watching";
 import { cleanSearchText } from "../lib/search-text";
 import { usePersonalLibrary } from "../lib/use-personal-library";
@@ -19,6 +20,7 @@ import FavoriteButton from "../components/anime/FavoriteButton";
 import { Select } from "../ui/Select";
 import { canonicalWorkIdFromMetadata } from "../lib/media-identity";
 import { providerDefinition } from "../lib/provider-definitions";
+import { movieEpisode, progressIdentityFor } from "../lib/title-video";
 import AnimeThemes from "../components/music/AnimeThemes";
 
 const metadataStatusLabels: Record<string, string> = {
@@ -133,10 +135,21 @@ export default function AnimeScreen({
       : <AnimeSkeleton />;
   }
 
-  const { episode: nextEpisode, resume } = episodeToPlay(
-    mediaKind === "series" && selectedSeason ? selectedSeason.episodes : data.episodes,
-    seen,
-  );
+  const movie = movieEpisode(data);
+  const listed = mediaKind === "series" && selectedSeason ? selectedSeason.episodes : data.episodes;
+  // A title with one video needs no list to look through, only the video.
+  const only = mediaKind === "movie" ? movie : seasons.length < 2 && listed.length === 1 ? listed[0] : null;
+  const { episode: nextEpisode, resume } = episodeToPlay(movie ? [movie] : listed, seen);
+  const markWatched = (item: Episode, watched: boolean) => {
+    setEpisodeManualWatched({
+      url: item.url,
+      name: mediaKind === "movie" ? data.name : `Episode ${item.number}`,
+      anime: data.name,
+      image: data.image,
+      ...progressIdentityFor(data, item),
+    }, watched);
+    setProgressRevision((revision) => revision + 1);
+  };
   const next = nextEpisode?.number ?? 1;
   const metadata = data.metadata;
   const description = englishDescription(data.description, metadata?.synopsis, data.provider);
@@ -188,10 +201,10 @@ export default function AnimeScreen({
                 className="primary"
                 type="button"
                 onClick={() => data.id && onSelectMovie?.(data.id)}
-                disabled={!data.id || !data.playbackItem || !onSelectMovie}
+                disabled={!data.id || !movie || !onSelectMovie}
               >
                 <Icon name="play" size={18} />
-                Play movie
+                {resume ? "Continue" : "Play"} movie
               </button>
             ) : (
               <button
@@ -241,10 +254,40 @@ export default function AnimeScreen({
       </section>
 
 
-      {mediaKind !== "movie" && (
+      {only ? (
+      <section className="episodes is-single" aria-labelledby="episodes-heading">
+        <SectionHead id="episodes-heading" title={mediaKind === "movie" ? "Movie" : "Episode"} />
+        <div className="ep-single">
+          <EpisodeCard
+            animeUrl={url}
+            animeName={data.name}
+            providerId={data.provider}
+            fallbackImage={banner ?? data.image}
+            item={only}
+            current={false}
+            progress={seen.get(only.url)}
+            onPlay={(number, seasonNumber) => {
+              if (mediaKind !== "movie") onSelectEpisode(number, seasonNumber);
+              else if (data.id) onSelectMovie?.(data.id);
+            }}
+            onToggleWatched={(watched) => markWatched(only, watched)}
+            movie={mediaKind === "movie"}
+            layout="single"
+          />
+          <EpisodeDownloadButton anime={data} episode={only} />
+        </div>
+      </section>
+      ) : listed.length === 0 && seasons.length < 2 ? (
+      <section className="episodes is-single" aria-labelledby="episodes-heading">
+        <SectionHead id="episodes-heading" title={mediaKind === "movie" ? "Movie" : "Episodes"} />
+        <EmptyState compact icon="play" title={mediaKind === "movie" ? "Nothing to play yet" : "No episodes yet"}>
+          {providerName} lists this title without a video. Add it to your Watchlist to find it again.
+        </EmptyState>
+      </section>
+      ) : (
       <section className="episodes" aria-labelledby="episodes-heading">
         <div className="episodes-toolbar">
-          <SectionHead id="episodes-heading" title="Episodes" count={mediaKind === "series" && selectedSeason ? selectedSeason.episodes.length : data.episodes.length}>
+          <SectionHead id="episodes-heading" title="Episodes" count={listed.length}>
             {mediaKind === "series" && seasons.length > 1 && (
               <div className="season-select">
                 <Select
@@ -289,15 +332,7 @@ export default function AnimeScreen({
                 current={false}
                 progress={seen.get(item.url)}
                 onPlay={onSelectEpisode}
-                onToggleWatched={(watched) => {
-                  setEpisodeManualWatched({
-                    url: item.url,
-                    name: `Episode ${item.number}`,
-                    anime: data.name,
-                    image: data.image,
-                  }, watched);
-                  setProgressRevision((revision) => revision + 1);
-                }}
+                onToggleWatched={(watched) => markWatched(item, watched)}
                 layout="grid"
               />
             ))}

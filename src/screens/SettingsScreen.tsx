@@ -17,14 +17,14 @@ import { readYouTubeControlsPreference, writeYouTubeControlsPreference } from ".
 import { IS_WINDOWS } from "../lib/platform";
 import { floatingIslandAvailable, setFloatingIsland, useFloatingIsland } from "../lib/floating-island";
 import { providerHealth } from "../lib/api";
-import { PROVIDER_CATEGORIES, PROVIDER_DEFINITIONS, providerDisplayName } from "../lib/provider-definitions";
+import { PROVIDER_CATEGORIES, PROVIDER_DEFINITIONS, PROVIDER_SECTIONS, SECTION_NAMES, sectionProviders } from "../lib/provider-definitions";
 import type { ProviderHealth } from "../lib/providers";
 import {
   getExcludedSearchProviders,
-  getSelectedProvider,
+  getSectionProvider,
   searchedProviders,
   setExcludedSearchProviders,
-  setSelectedProvider,
+  setSectionProvider,
   subscribeProvider,
   withProviderSearched,
 } from "../lib/provider-selection";
@@ -173,7 +173,6 @@ export default function SettingsScreen({
   const [providers, setProviders] = useState<ProviderHealth[]>([]);
   const [providersLoading, setProvidersLoading] = useState(true);
   const [providersError, setProvidersError] = useState<string | null>(null);
-  const [selectedProvider, setSelectedProviderId] = useState(getSelectedProvider);
   const [excludedFromSearch, setExcludedFromSearch] = useState(getExcludedSearchProviders);
   const [backgroundRevision, setBackgroundRevision] = useState(0);
   const backgroundUrl = usePickerBackground(backgroundRevision);
@@ -229,7 +228,7 @@ export default function SettingsScreen({
 
   useEffect(
     () => subscribeProvider(() => {
-      setSelectedProviderId(getSelectedProvider());
+      // The provider of each page is read while rendering.
       setExcludedFromSearch(getExcludedSearchProviders());
     }),
     []
@@ -417,17 +416,16 @@ export default function SettingsScreen({
 
       <SettingsSection id="settings-content-title" title="Content">
         <SettingsCard hasSelect>
-          <SelectRow
-            title="Content provider"
-            value={selectedProvider}
-            options={[
-              ...(PROVIDER_DEFINITIONS.some((provider) => provider.id === selectedProvider)
-                ? []
-                : [{ value: selectedProvider, label: providerDisplayName(selectedProvider) }]),
-              ...PROVIDER_DEFINITIONS.map((provider) => ({ value: provider.id, label: provider.name })),
-            ]}
-            onChange={setSelectedProvider}
-          />
+          {/* A page with one provider has nothing to choose. */}
+          {PROVIDER_SECTIONS.map((section) => [section, sectionProviders(section)] as const).filter(([, choices]) => choices.length > 1).map(([section, choices]) => (
+            <SelectRow
+              key={section}
+              title={`${SECTION_NAMES[section]} provider`}
+              value={getSectionProvider(section)}
+              options={choices.map(({ id, name }) => ({ value: id, label: name }))}
+              onChange={(id) => setSectionProvider(section, id)}
+            />
+          ))}
           <SwitchRow title="Hide adult content" {...hideAdultContent} />
         </SettingsCard>
       </SettingsSection>

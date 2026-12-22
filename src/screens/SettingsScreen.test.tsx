@@ -28,7 +28,7 @@ import { PREFERENCES_STORAGE_KEY, readPreferences } from "../lib/preferences";
 import { getAccountStorage } from "../lib/accounts";
 import { render, screen, userEvent, within } from "../test/test-utils";
 import SettingsScreen from "./SettingsScreen";
-import { getExcludedSearchProviders, getSelectedProvider } from "../lib/provider-selection";
+import { getExcludedSearchProviders, getSectionProvider } from "../lib/provider-selection";
 
 beforeEach(() => {
   platformState.isDesktop = true;
@@ -183,7 +183,7 @@ it("shows degraded and unavailable states with provider diagnostics", async () =
   expect(screen.getByText("circuit open")).toBeTruthy();
 });
 
-it("picks the content provider from the pop-up menu", async () => {
+it("picks the provider of Movies & TV from the pop-up menu", async () => {
   vi.mocked(providerHealth).mockResolvedValue([
     { id: "anime3rb", name: "Anime3rb", status: "healthy", consecutiveFailures: 0, lastSuccessAt: null, lastFailureAt: null, lastError: null, circuitOpenUntil: null },
     { id: "topcinema", name: "TopCinema", status: "healthy", consecutiveFailures: 0, lastSuccessAt: null, lastFailureAt: null, lastError: null, circuitOpenUntil: null },
@@ -196,12 +196,15 @@ it("picks the content provider from the pop-up menu", async () => {
     />,
   );
 
-  const picker = await screen.findByRole("combobox", { name: "Content provider" });
+  // Anime has one provider, so it offers no choice.
+  expect(screen.queryByRole("combobox", { name: "Anime provider" })).toBeNull();
+  const picker = await screen.findByRole("combobox", { name: "Movies & TV provider" });
   await user.click(picker);
-  await user.click(await screen.findByRole("option", { name: "TopCinema" }));
+  await user.click(await screen.findByRole("option", { name: "Akwam" }));
 
-  expect(getSelectedProvider()).toBe("topcinema");
-  expect(screen.getByRole("combobox", { name: "Content provider" }).textContent).toContain("TopCinema");
+  expect(getSectionProvider("movies")).toBe("akwam");
+  expect(getSectionProvider("anime")).toBe("anime3rb");
+  expect(screen.getByRole("combobox", { name: "Movies & TV provider" }).textContent).toContain("Akwam");
 });
 
 it("lists providers under their kind, in order", async () => {
@@ -281,9 +284,9 @@ it("keeps content-provider names available when the health check fails", async (
   );
 
   expect(await screen.findByText("Provider health unavailable")).toBeTruthy();
-  const picker = screen.getByRole("combobox", { name: "Content provider" });
+  const picker = screen.getByRole("combobox", { name: "Movies & TV provider" });
   await userEvent.click(picker);
   const ahwak = await screen.findByRole("option", { name: "Ahwak TV" });
   expect(ahwak.getAttribute("aria-selected")).toBe("true");
-  expect(screen.getByRole("option", { name: "Anime3rb" })).toBeTruthy();
+  expect(screen.getByRole("option", { name: "TopCinema" })).toBeTruthy();
 });

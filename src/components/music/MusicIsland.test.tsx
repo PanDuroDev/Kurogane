@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useTucked } from "./MusicIsland";
+import { useIslandPhase, useTucked } from "./MusicIsland";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -49,5 +49,54 @@ describe("useTucked", () => {
     expect(result.current.hidden).toBe(false);
     rerender({ tucked: true });
     expect(result.current.hidden).toBe(true);
+  });
+});
+
+describe("useIslandPhase", () => {
+  const start = (shown: boolean, ready = true) =>
+    renderHook((props: { shown: boolean; ready: boolean }) => useIslandPhase(props.shown, props.ready), { initialProps: { shown, ready } });
+  const wait = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+
+  it("arrives as a circle, then widens, and leaves the same way back", () => {
+    const { result, rerender } = start(true);
+    expect(result.current).toBe("out");
+    wait(60);
+    expect(result.current).toBe("dot");
+    wait(500);
+    expect(result.current).toBe("in");
+    rerender({ shown: false, ready: true });
+    expect(result.current).toBe("dot");
+    wait(350);
+    expect(result.current).toBe("out");
+  });
+
+  it("waits a little for the cover, but never long", () => {
+    const { result, rerender } = start(true, false);
+    wait(200);
+    expect(result.current).toBe("out");
+    rerender({ shown: true, ready: true });
+    wait(60);
+    expect(result.current).toBe("dot");
+
+    const late = start(true, false);
+    wait(750);
+    expect(late.result.current).toBe("dot");
+  });
+
+  it("turns round when the app is left again halfway", () => {
+    const { result, rerender } = start(true);
+    wait(60);
+    wait(500);
+    rerender({ shown: false, ready: true });
+    wait(100);
+    rerender({ shown: true, ready: true });
+    wait(500);
+    expect(result.current).toBe("in");
+  });
+
+  it("stays away until it is wanted", () => {
+    const { result } = start(false);
+    wait(5000);
+    expect(result.current).toBe("out");
   });
 });

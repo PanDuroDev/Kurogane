@@ -4,8 +4,9 @@
  * screen: a spotlight, top rated, new releases, movies, genre collections and
  * "Because you watched".
  */
-import { browseOptionLabel } from "./browse-labels";
-import type { BrowseFilterOptions, BrowseSelection, BrowseSortOption, Card } from "./api";
+import { browseFilterLabel, browseOptionLabel } from "./browse-labels";
+import type { ProviderSection } from "./provider-definitions";
+import type { BrowseFilterOption, BrowseFilterOptions, BrowseSelection, BrowseSortOption, Card } from "./api";
 
 export type DiscoverPlan = {
   key: string;
@@ -35,6 +36,8 @@ export const GENRE_SHELVES = [
   "supernatural",
 ] as const;
 export const MAX_GENRE_SHELVES = 6;
+/** Movies & TV already gets a shelf per kind from its provider. */
+export const MAX_MOVIE_GENRE_SHELVES = 4;
 export const SHELF_SIZE = 20;
 
 const NO_FILTERS: BrowseSelection = { genre: null, catalogType: null };
@@ -48,10 +51,14 @@ export function findSortValue(options: readonly BrowseSortOption[], hints: reado
   return null;
 }
 
+/** "Action", also from CNo's "Action (movies)". */
+const englishGenre = (option: BrowseFilterOption) => browseFilterLabel(option).replace(/ \((?:movies|series)\)$/, "");
+
 /** The sections to request, given the provider's filters and sort options. */
 export function discoverPlans(
   filters: BrowseFilterOptions | null,
   sortOptions: readonly BrowseSortOption[] | null | undefined,
+  section: ProviderSection = "anime",
 ): DiscoverPlan[] {
   sortOptions = sortOptions ?? [];
   const plans: DiscoverPlan[] = [];
@@ -63,17 +70,22 @@ export function discoverPlans(
   if (release) {
     plans.push({ key: "new-releases", title: "New releases", filters: NO_FILTERS, sortValue: release, ascending: false, seeAll: { ...NO_FILTERS, sort: release } });
   }
-  const movie = filters?.types?.find((option) => /^movies?$/.test(option.value));
+  // Movies & TV's own shelves already include its movies.
+  const movie = section === "anime" && filters?.types?.find((option) => /^movies?$/.test(option.value));
   if (movie) {
     const selection = { genre: null, catalogType: movie.value };
     plans.push({ key: "movies", title: "Movies", filters: selection, sortValue: null, ascending: null, seeAll: selection });
   }
-  const genres = new Set(filters?.genres?.map((option) => option.value) ?? []);
-  for (const genre of GENRE_SHELVES.filter((value) => genres.has(value)).slice(0, MAX_GENRE_SHELVES)) {
+  // Anime3rb names a genre by its slug; the others by a number or path of their own, with an English label.
+  const genres = GENRE_SHELVES.flatMap((name) => {
+    const option = filters?.genres?.find((entry) => entry.value === name || englishGenre(entry) === browseOptionLabel(name));
+    return option ? [{ name, genre: option.value }] : [];
+  });
+  for (const { name, genre } of genres.slice(0, section === "anime" ? MAX_GENRE_SHELVES : MAX_MOVIE_GENRE_SHELVES)) {
     const selection = { genre, catalogType: null };
     plans.push({
       key: `genre-${genre}`,
-      title: `${browseOptionLabel(genre)} anime`,
+      title: section === "anime" ? `${browseOptionLabel(name)} anime` : browseOptionLabel(name),
       filters: selection,
       sortValue: null,
       ascending: null,

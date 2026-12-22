@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
+import { BACK_DISMISSAL_PRIORITY, registerBackDismissal } from "../lib/navigation-history";
+import { usePhoneWidth } from "../lib/phone-width";
 import { countOf } from "../lib/text";
 import { Button } from "./Button";
+import { ConfirmSheet } from "./ConfirmSheet";
+import { ContextMenu, type ContextMenuPoint } from "./ContextMenu";
 import { Icon } from "./Icon";
 
 /**
@@ -56,6 +61,10 @@ type Asking = null | "all" | "selected";
  * The controls of a saved list: Select and Clear all, and while choosing, the
  * number chosen, Select all, Remove and Done. Both removals ask first, in
  * place: Remove or Cancel. `noun` counts the items ("episode", "title").
+ *
+ * On phones the title needs that room, so one button opens a menu with Select
+ * and Clear all, choosing has its own bar over the tab bar, and the questions
+ * come up as a sheet.
  */
 export function SelectionTools({ selection, total, noun, listName, note, onRemove }: {
   selection: Selection;
@@ -68,9 +77,11 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
   onRemove: (keys: string[] | "all") => void;
 }) {
   const [asking, setAsking] = useState<Asking>(null);
+  const [menuAt, setMenuAt] = useState<ContextMenuPoint | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   const count = selection.selected.size;
+  const phone = usePhoneWidth();
 
   useEffect(() => {
     if (!asking && returning.current) opener.current?.focus();
@@ -85,13 +96,67 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
     returning.current = true;
     setAsking(null);
   };
+  const closeMenu = useCallback(() => setMenuAt(null), []);
 
   if (total === 0) return null;
 
+  const question = asking === "all"
+    ? `Remove all ${countOf(total, noun)} from ${listName}?`
+    : `Remove ${countOf(count, noun)} from ${listName}?`;
+  const confirm = () => {
+    onRemove(asking === "all" ? "all" : [...selection.selected]);
+    setAsking(null);
+    selection.stop();
+  };
+
+  if (phone) {
+    return (
+      <div className="selection-tools">
+        {selection.active ? (
+          <Button variant="pill" className="is-accent" onClick={selection.stop}>Done</Button>
+        ) : (
+          <button
+            ref={opener}
+            type="button"
+            className="music-pill is-icon selection-more"
+            aria-label={`Options for ${listName}`}
+            aria-haspopup="menu"
+            aria-expanded={menuAt !== null}
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              setMenuAt({ x: box.right, y: box.bottom + 6 });
+            }}
+          >
+            <Icon name="more" size={18} />
+          </button>
+        )}
+        {menuAt && (
+          <ContextMenu
+            x={menuAt.x}
+            y={menuAt.y}
+            label={`Options for ${listName}`}
+            onClose={closeMenu}
+            items={[
+              { label: "Select", icon: "check", onSelect: selection.start },
+              { label: "Clear all", icon: "delete", destructive: true, onSelect: () => setAsking("all") },
+            ]}
+          />
+        )}
+        {selection.active && <SelectionBar selection={selection} noun={noun} removeRef={opener} onRemove={() => setAsking("selected")} />}
+        {asking && (
+          <ConfirmSheet
+            question={question}
+            note={note}
+            action={asking === "all" ? "Remove all" : "Remove"}
+            onConfirm={confirm}
+            onCancel={cancel}
+          />
+        )}
+      </div>
+    );
+  }
+
   if (asking) {
-    const question = asking === "all"
-      ? `Remove all ${countOf(total, noun)} from ${listName}?`
-      : `Remove ${countOf(count, noun)} from ${listName}?`;
     return (
       <div
         className="selection-tools selection-confirm"
@@ -109,11 +174,7 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
           variant="pill"
           className="is-danger"
           autoFocus
-          onClick={() => {
-            onRemove(asking === "all" ? "all" : [...selection.selected]);
-            setAsking(null);
-            selection.stop();
-          }}
+          onClick={confirm}
         >
           {asking === "all" ? "Remove all" : "Remove"}
         </Button>
@@ -159,6 +220,44 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
         <Icon name="delete" size={14} /> Clear all
       </button>
     </div>
+  );
+}
+
+/** A phone's bar for the chosen items, in the tab bar's place until Done. */
+function SelectionBar({ selection, noun, removeRef, onRemove }: {
+  selection: Selection;
+  noun: string;
+  removeRef: RefObject<HTMLButtonElement | null>;
+  onRemove: () => void;
+}) {
+  const count = selection.selected.size;
+  const { stop } = selection;
+  // Escape, or Android's Back, is Done.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      stop();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    const release = registerBackDismissal(stop, BACK_DISMISSAL_PRIORITY.selection);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      release();
+    };
+  }, [stop]);
+  return createPortal(
+    <div className="selection-bar" role="group" aria-label={`Choose ${noun}s to remove`}>
+      <button type="button" className="selection-bar-button" onClick={selection.toggleAll}>
+        {selection.allSelected ? "Select none" : "Select all"}
+      </button>
+      <span className="selection-count" aria-live="polite">{count ? `${count} selected` : `Choose ${noun}s`}</span>
+      <button ref={removeRef} type="button" className="selection-bar-button is-danger" disabled={count === 0} onClick={onRemove}>
+        Remove
+      </button>
+    </div>,
+    // Inside the app, for the tab bar's height and the player's place.
+    document.querySelector(".app") ?? document.body,
   );
 }
 

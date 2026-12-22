@@ -133,10 +133,6 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
   isolation: isolate;
   /* Fuller than the menus' glass: small labels sit right over the posters. */
   --goo-fill: color-mix(in srgb, var(--panel) 72%, transparent);
-  /* Its glass (ui/Goo.tsx) has the border. */
-  padding: 7px;
-  border: 0;
-  border-radius: 22px;
 }
 
 .app[data-shell="phone"] .bottom-nav-item.is-active {

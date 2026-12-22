@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Select } from "../ui/Select";
 import { browse, browseFilters } from "../lib/api";
 import { browseFilterLabel, browseOptionLabel } from "../lib/browse-labels";
-import { getSelectedProvider } from "../lib/provider-selection";
 import type { BrowseFilterOptions, BrowseResult } from "../lib/api";
 import { createLatestRequest, type RequestState } from "../lib/request-lifecycle";
 import { CardGrid, CardSkeletonGrid } from "../components/anime/Catalog";
@@ -10,19 +9,13 @@ import { countOf } from "../lib/text";
 import { ArrowPair, Button } from "../ui/Button";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
 import { Notice } from "../ui/Notice";
-import { providerDefinition } from "../lib/provider-definitions";
+import { PROVIDER_SECTIONS, providerDefinition, sectionProviders } from "../lib/provider-definitions";
+import { useRegisteredProviders, useSectionProvider } from "../lib/use-registered-providers";
 
-export default function BrowseScreen({
-  page,
-  genre,
-  catalogType,
-  open,
-  onPage,
-  onFilters,
-  onSortChange,
-  sort = null,
-  ascending,
-}: {
+export type BrowseScreenProps = {
+  /** Whose catalogue; without one, the Anime page's provider's. */
+  provider?: string;
+  onProvider?: (provider: string) => void;
   /** Opening sort from a Home shelf's "See all" (newest or best first). */
   sort?: string | null;
   /** Persisted direction; undefined uses the provider's default. */
@@ -34,7 +27,30 @@ export default function BrowseScreen({
   onPage: (page: number) => void;
   onFilters: (filters: { genre: string | null; catalogType: string | null }) => void;
   onSortChange?: (sort: string | null, ascending: boolean | null) => void;
-}) {
+};
+
+export default function BrowseScreen(props: BrowseScreenProps) {
+  const animeProvider = useSectionProvider("anime");
+  const provider = props.provider ?? animeProvider;
+  // Filters, sorting and pages belong to one provider.
+  return <Catalogue key={provider} {...props} provider={provider} />;
+}
+
+function Catalogue({
+  provider,
+  onProvider,
+  page,
+  genre,
+  catalogType,
+  open,
+  onPage,
+  onFilters,
+  onSortChange,
+  sort = null,
+  ascending,
+}: BrowseScreenProps & { provider: string }) {
+  useRegisteredProviders();
+  const providers = PROVIDER_SECTIONS.flatMap(sectionProviders);
   const requests = useRef(createLatestRequest<BrowseResult>());
   const filterRequests = useRef(createLatestRequest<BrowseFilterOptions>());
   const [localSortValue, setLocalSortValue] = useState<string | null>(sort);
@@ -57,8 +73,8 @@ export default function BrowseScreen({
   });
 
   const load = useCallback(
-    () => browse(page, { genre, catalogType }, selectedSortValue, requestAscending),
-    [page, genre, catalogType, selectedSortValue, requestAscending],
+    () => browse(page, { genre, catalogType }, selectedSortValue, requestAscending, provider),
+    [provider, page, genre, catalogType, selectedSortValue, requestAscending],
   );
   const publish = useCallback((state: RequestState<BrowseResult>) => {
     setResult({ key: requestKey, state });
@@ -67,7 +83,7 @@ export default function BrowseScreen({
     void requests.current.run(load, publish);
   }, [load, publish]);
 
-  const loadFilterOptions = useCallback(() => browseFilters(), []);
+  const loadFilterOptions = useCallback(() => browseFilters(provider), [provider]);
   const publishFilterOptions = useCallback((state: RequestState<BrowseFilterOptions>) => {
     setFilterState(state);
   }, []);
@@ -168,6 +184,17 @@ export default function BrowseScreen({
           <h1>Browse</h1>
         </header>
         <div className="browse-filters" role="group" aria-label="Catalog filters">
+          {onProvider && providers.length > 1 && (
+            <label className="browse-filter">
+              <span>Provider</span>
+              <Select
+                label="Provider"
+                value={provider}
+                options={providers.map(({ id, name }) => ({ value: id, label: name }))}
+                onChange={onProvider}
+              />
+            </label>
+          )}
           <label className="browse-filter">
             <span>Genre</span>
             <Select
@@ -206,7 +233,7 @@ export default function BrowseScreen({
         </div>
 
         <div className="section-head browse-head">
-          <h2 id="browse-heading">{activeFilterLabel ?? (providerDefinition(getSelectedProvider())?.anime !== false ? "All anime" : "All titles")}</h2>
+          <h2 id="browse-heading">{activeFilterLabel ?? (providerDefinition(provider)?.anime !== false ? "All anime" : "All titles")}</h2>
           <div className="browse-sort-controls" role="group" aria-label="Browse sorting">
             {state.status === "success" && state.data.sortOptions.length > 0 && (
               <label className="browse-sort-select">

@@ -9,7 +9,7 @@ import { Button } from "../ui/Button";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
 import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/Heading";
-import { providerDefinition } from "../lib/provider-definitions";
+import { formatAirDate, localDateKey, scheduledAnime } from "../lib/air-dates";
 
 type LoadState =
   | { status: "idle" }
@@ -83,31 +83,6 @@ function observeNearViewport(target: Element, onVisible: () => void) {
   );
   observer.observe(target);
   return () => observer.disconnect();
-}
-
-function localDateKey(): string {
-  const now = new Date();
-  const year = String(now.getFullYear()).padStart(4, "0");
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function formatAirDate(value: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return value;
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12);
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
-  const days = Math.round((date.getTime() - today.getTime()) / 86_400_000);
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  return new Intl.DateTimeFormat(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-  }).format(date);
 }
 
 /** One line under the title once the dates are known. */
@@ -238,7 +213,7 @@ function ScheduleEntry({ item, queue }: { item: PersonalLibraryRecord; queue: Lo
 
 export default function ScheduleScreen({ onBrowse }: { onBrowse: () => void }) {
   const watchlist = useWatchlist();
-  const items = watchlist.filter((item) => providerDefinition(item.providerId)?.anime === true);
+  const items = scheduledAnime(watchlist);
   const [queue] = useState(() => createLookupQueue(SCHEDULE_LOOKUP_LIMIT));
 
   return (

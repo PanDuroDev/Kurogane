@@ -18,6 +18,9 @@ import {
 } from "../lib/continue-watching";
 import { animeUrlForEpisode as animeUrlFor, episodeNumber } from "../lib/episode-url";
 import { HomeSkeleton, Rail } from "../components/anime/Catalog";
+import ProviderPicker from "../components/anime/ProviderPicker";
+import { providerSection, SECTION_NAMES, type ProviderSection } from "../lib/provider-definitions";
+import { useSectionProvider } from "../lib/use-registered-providers";
 import { Button } from "../ui/Button";
 import { ErrorState } from "../ui/EmptyState";
 import { Notice } from "../ui/Notice";
@@ -28,16 +31,34 @@ const DISCOVER_CONCURRENCY = 3;
 
 type BecauseYouWatched = { title: string; items: Card[]; seeAll: BrowseSelection };
 
-export default function HomeScreen({
-  open,
-  resume,
-  browseTo,
-}: {
+/** A catalogue page: Anime, or Movies & TV, each with its own providers. */
+export default function HomeScreen({ section = "anime", ...actions }: {
+  section?: ProviderSection;
+} & CatalogueActions) {
+  const provider = useSectionProvider(section);
+  return (
+    <div className="home-page">
+      <header className="catalog-page-heading">
+        <h1>{SECTION_NAMES[section]}</h1>
+      </header>
+      <ProviderPicker section={section} provider={provider} />
+      {/* Another provider is another catalogue: nothing of the last one stays. */}
+      <Shelves key={provider} section={section} provider={provider} {...actions} />
+    </div>
+  );
+}
+
+type CatalogueActions = {
   open: (url: string) => void;
   resume: (url: string, play: number) => void;
   /** Opens Browse with a genre or type, for a shelf's "See all". */
-  browseTo?: (selection: BrowseSelection) => void;
-}) {
+  browseTo?: (selection: BrowseSelection, provider: string) => void;
+};
+
+function Shelves({ section, provider, open, resume, browseTo }: {
+  section: ProviderSection;
+  provider: string;
+} & CatalogueActions) {
   const [filters, setFilters] = useState<BrowseFilterOptions | null>(null);
   const [discover, setDiscover] = useState<DiscoverSection[]>([]);
   // The spotlight waits for the top-rated titles, so it never changes its mind on screen.
@@ -62,7 +83,7 @@ export default function HomeScreen({
   };
   const watching = useMemo<Card[]>(
     () =>
-      latestContinueWatchingProgress(history).map((item) => ({
+      latestContinueWatchingProgress(history).filter((item) => providerSection(item.providerId) === section).map((item) => ({
         name: item.anime,
         url: item.url,
         image: item.image,
@@ -72,13 +93,13 @@ export default function HomeScreen({
         canonicalWorkId: item.canonicalWorkId,
         playbackItemId: item.playbackItemId,
       })),
-    [history]
+    [history, section]
   );
   const load = useCallback(async () => {
-    const [last] = await keptAnswers([{ kind: "home" }]);
+    const [last] = await keptAnswers([{ kind: "home" }], provider);
     setKept(last as Home | null);
-    return fetchHome();
-  }, []);
+    return fetchHome(provider);
+  }, [provider]);
   const publish = useCallback((next: RequestState<Home>) => setState(next), []);
   const retry = useCallback(() => {
     void requests.current.run(load, publish);
@@ -107,25 +128,25 @@ export default function HomeScreen({
     const show = (plans: readonly DiscoverPlan[]) =>
       setDiscover(plans.flatMap((plan) => shelves.get(plan.key) ?? []));
     void (async () => {
-      const [lastFilters, lastPage] = await keptAnswers([{ kind: "browseFilters" }, { kind: "browse", filters: NO_FILTERS }]);
+      const [lastFilters, lastPage] = await keptAnswers([{ kind: "browseFilters" }, { kind: "browse", filters: NO_FILTERS }], provider);
       if (!live) return;
       if (lastFilters && lastPage) {
-        const plans = discoverPlans(lastFilters as BrowseFilterOptions, (lastPage as BrowseResult).sortOptions);
-        const answers = await keptAnswers(plans.map(({ filters, sortValue, ascending }) => ({ kind: "browse", filters, sortValue, ascending })));
+        const plans = discoverPlans(lastFilters as BrowseFilterOptions, (lastPage as BrowseResult).sortOptions, section);
+        const answers = await keptAnswers(plans.map(({ filters, sortValue, ascending }) => ({ kind: "browse", filters, sortValue, ascending })), provider);
         if (!live) return;
         setFilters(lastFilters as BrowseFilterOptions);
         plans.forEach((plan, index) => { if (answers[index]) add(plan, answers[index] as BrowseResult); });
         show(plans);
         if (plans[0]?.key !== "top-rated") setSpotlightReady(true);
       }
-      const [filterResult, firstPage] = await Promise.allSettled([browseFilters(), browse(1, NO_FILTERS)]);
+      const [filterResult, firstPage] = await Promise.allSettled([browseFilters(provider), browse(1, NO_FILTERS, null, null, provider)]);
       // Without an answer, last time's genres still name the shelves.
       const options = (filterResult.status === "fulfilled" ? filterResult.value : lastFilters as BrowseFilterOptions) ?? null;
       const page = firstPage.status === "fulfilled" ? firstPage.value : lastPage as BrowseResult | null;
       if (!live) return;
       // The same genres again would only build "Because you watched" a second time.
       setFilters((current) => (JSON.stringify(current) === JSON.stringify(options) ? current : options));
-      const plans = discoverPlans(options, page?.sortOptions);
+      const plans = discoverPlans(options, page?.sortOptions, section);
       if (plans[0]?.key !== "top-rated") setSpotlightReady(true);
       let next = 0;
       const worker = async () => {
@@ -133,7 +154,7 @@ export default function HomeScreen({
           const plan = plans[next++];
           let result: BrowseResult | null = null;
           try {
-            result = await browse(1, plan.filters, plan.sortValue, plan.ascending);
+            result = await browse(1, plan.filters, plan.sortValue, plan.ascending, provider);
           } catch {
             // Left out, or last time's shelf stays.
           }
@@ -145,7 +166,7 @@ export default function HomeScreen({
       await Promise.all(Array.from({ length: DISCOVER_CONCURRENCY }, worker));
     })();
     return () => { live = false; };
-  }, []);
+  }, [provider, section]);
 
   // "Because you watched": more from the main genre of the latest title.
   const lastWatched = watching[0];
@@ -161,7 +182,7 @@ export default function HomeScreen({
         const details = await fetchAnime(lastWatchedAnimeUrl);
         const genre = (details?.genres ?? []).map((label) => genreValueForLabel(filters, label)).find(Boolean);
         if (!genre) return;
-        const result = await browse(1, { genre, catalogType: null });
+        const result = await browse(1, { genre, catalogType: null }, null, null, "anime3rb");
         const items = shelfItems(result?.items ?? [], details.url || lastWatchedAnimeUrl);
         if (live && items.length) {
           setBecause({
@@ -179,7 +200,7 @@ export default function HomeScreen({
 
   const libraryShelf = (list: "watchlist" | "favorites"): Card[] =>
     library.entries
-      .filter((entry) => entry.lists.includes(list))
+      .filter((entry) => entry.lists.includes(list) && providerSection(entry.providerId) === section)
       .sort((left, right) => right.updatedAt - left.updatedAt)
       .slice(0, 20)
       .map((entry) => ({
@@ -193,10 +214,11 @@ export default function HomeScreen({
   const watchlist = libraryShelf("watchlist");
   const favorites = libraryShelf("favorites");
 
-  const section = (key: string) => discover.find((entry) => entry.key === key);
+  const discovered = (key: string) => discover.find((entry) => entry.key === key);
   const shown = state.status === "success" ? state.data : kept;
   const recentlyAdded = shown?.rails.find((rail) => rail.title === "Recently added")?.items ?? [];
-  if (spotlightReady && recentlyAdded.length) spotlightItems.current ??= recentlyAdded;
+  const newest = section === "anime" ? recentlyAdded : shown?.rails[0]?.items ?? [];
+  if (spotlightReady && newest.length) spotlightItems.current ??= newest;
   const spotlight = spotlightReady ? spotlightPick(spotlightItems.current ?? []) : null;
   const shelf = (entry: DiscoverSection | undefined) => entry && (
     <Rail
@@ -204,7 +226,7 @@ export default function HomeScreen({
       title={entry.title}
       items={entry.items}
       open={(item) => open(item.url)}
-      onSeeAll={entry.seeAll && browseTo ? () => browseTo(entry.seeAll as BrowseSelection) : undefined}
+      onSeeAll={entry.seeAll && browseTo ? () => browseTo(entry.seeAll as BrowseSelection, provider) : undefined}
     />
   );
   const remoteRail = (title: string) => {
@@ -216,10 +238,7 @@ export default function HomeScreen({
   ) ?? [];
 
   return (
-    <div className="home-page">
-      <header className="catalog-page-heading">
-        <h1>Home</h1>
-      </header>
+    <>
       {spotlight
         ? <HomeSpotlight item={spotlight} onOpen={(item) => open(item.url)} />
         : !spotlightReady && state.status !== "error" && <div className="home-spotlight is-loading" aria-hidden="true" />}
@@ -249,7 +268,7 @@ export default function HomeScreen({
               Their own shelves don't need the provider, so they stay when it fails. */}
           {state.status === "error" && !shown && <ErrorState message={state.message} onRetry={retry} />}
           {state.status === "error" && shown && (
-            <Notice title="Home could not be refreshed" action={<Button variant="pill" onClick={retry}>Try again</Button>}>
+            <Notice title={`${SECTION_NAMES[section]} could not be refreshed`} action={<Button variant="pill" onClick={retry}>Try again</Button>}>
               This is what it showed last time.
             </Notice>
           )}
@@ -267,11 +286,11 @@ export default function HomeScreen({
               title={because.title}
               items={because.items}
               open={(item) => open(item.url)}
-              onSeeAll={browseTo ? () => browseTo(because.seeAll) : undefined}
+              onSeeAll={browseTo ? () => browseTo(because.seeAll, provider) : undefined}
             />
           )}
-          {shown && shelf(section("new-releases"))}
-          {shown && shelf(section("top-rated"))}
+          {shown && shelf(discovered("new-releases"))}
+          {shown && shelf(discovered("top-rated"))}
           {favorites.length > 0 && (
             <Rail title="Your Favorites" items={favorites} open={(item) => open(item.url)} />
           )}
@@ -281,7 +300,7 @@ export default function HomeScreen({
               {otherRemoteRails.map((rail) => (
                 <Rail key={rail.title} title={rail.title} items={rail.items} open={(item) => open(item.url)} />
               ))}
-              {shelf(section("movies"))}
+              {shelf(discovered("movies"))}
               {/* "Because you watched" already shows its genre. */}
               {discover
                 .filter((entry) => entry.key.startsWith("genre-") && entry.key !== `genre-${because?.seeAll.genre}`)
@@ -290,6 +309,6 @@ export default function HomeScreen({
           )}
         </>
       )}
-    </div>
+    </>
   );
 }

@@ -89,6 +89,10 @@ export function createBackDismissalStack(): BackDismissalStack {
 }
 
 export const BACK_DISMISSAL_PRIORITY = {
+  /** Choosing items of a list: Back is Done. */
+  selection: 5,
+  /** The app's own menus and questions, over everything. */
+  menu: 70,
   playerContextMenu: 60,
   playerMenu: 50,
   playerFullscreen: 40,

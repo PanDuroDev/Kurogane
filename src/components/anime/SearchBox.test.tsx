@@ -53,6 +53,14 @@ async function typeAndWait(text: string) {
   return field;
 }
 
+it("names the page, not every provider, when it searches one page's providers", async () => {
+  render(<SearchBox value="" section="movies" onChange={vi.fn()} onSearch={vi.fn()} onOpenTitle={vi.fn()} />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  fireEvent.focus(screen.getByRole("combobox", { name: "Search" }));
+  fireEvent.click(screen.getByRole("button", { name: "Search provider: Movies & TV" }));
+  expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual(["Movies & TV", "Akwam", "ArabSeed"]);
+});
+
 it("lifts the field over a blurred page when it is focused", () => {
   const { container } = render(<Harness onSearch={vi.fn()} onOpenTitle={vi.fn()} />);
   const field = screen.getByRole("combobox", { name: "Search" });

@@ -5,11 +5,14 @@ import { countOf } from "../lib/text";
 import { Button } from "../ui/Button";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
 import { Notice } from "../ui/Notice";
-import { getSelectedProvider, subscribeProvider } from "../lib/provider-selection";
+import { getSectionProvider, getSelectedProvider, subscribeProvider } from "../lib/provider-selection";
 import { groupCard, type SearchGroup } from "../lib/search-grouping";
 import { providerProblem, useUnifiedSearch, type ProviderSearch } from "../lib/unified-search";
-import { providerDisplayName } from "../lib/provider-definitions";
+import {
+  PROVIDER_SECTIONS, providerDisplayName, providerSection, SECTION_NAMES, type ProviderSection,
+} from "../lib/provider-definitions";
 import { useRegisteredProviders, useSearchTargets } from "../lib/use-search-providers";
+import { Chips } from "../ui/Chips";
 import { HighlightMatches } from "../ui/Highlighted";
 
 /** The providers a title was found on; the first opens with the title. */
@@ -70,16 +73,24 @@ function ProviderNotices({
 export default function SearchScreen({
   query,
   provider,
+  section,
+  onSection,
   open,
 }: {
   query: string;
   /** A provider picked in the search field. Absent, every provider switched on in Settings is searched. */
   provider?: string;
+  /** The page the search is for: only its providers are searched. */
+  section?: ProviderSection;
+  onSection?: (section: ProviderSection) => void;
   open: (url: string) => void;
 }) {
   const registered = useRegisteredProviders();
-  const targets = useSearchTargets(provider);
-  const preferredProvider = useSyncExternalStore(subscribeProvider, getSelectedProvider, getSelectedProvider);
+  const targets = useSearchTargets(provider, section);
+  const preferredProvider = useSyncExternalStore(
+    subscribeProvider,
+    () => (section ? getSectionProvider(section) : getSelectedProvider()),
+  );
   const search = useUnifiedSearch(query, targets, { preferredProvider });
   const { groups, providers, failed, done, retry } = search;
   const multiple = (targets?.length ?? 0) > 1;
@@ -104,6 +115,7 @@ export default function SearchScreen({
   const everyProviderFailed = done && groups.length === 0 && providers.length > 0 && failed.length === providers.length;
   const pending = providers.filter((entry) => entry.state.status === "loading");
   const pickedName = provider ? providerDisplayName(provider, registered ?? []) : null;
+  const bothSections = PROVIDER_SECTIONS.every((name) => registered?.some(({ id }) => providerSection(id) === name));
   const errorMessage = failed.length === 1 && failed[0].state.status === "error"
     ? failed[0].state.message
     : "None of the providers answered. Check your connection, or try again in a moment.";
@@ -128,6 +140,18 @@ export default function SearchScreen({
           <span className="count">{countOf(groups.length, "result")}</span>
         )}
       </div>
+      {/* The same words, looked for on the other page. */}
+      {onSection && !provider && bothSections && (
+        <Chips
+          label="Search in"
+          groups={[{
+            name: "Search in",
+            options: PROVIDER_SECTIONS.map((name) => ({ value: name, label: SECTION_NAMES[name] })),
+          }]}
+          value={section ?? "anime"}
+          onChange={onSection}
+        />
+      )}
       {multiple && !loading && pending.length > 0 && (
         <p className="search-provider-pending" aria-live="polite">
           Still searching {pending.map((entry) => entry.name).join(", ")}…

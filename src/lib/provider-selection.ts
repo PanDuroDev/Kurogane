@@ -1,3 +1,5 @@
+import { providerSection, sectionProviders, type ProviderSection } from "./provider-definitions";
+
 const STORAGE_KEY = "anime3rb.provider";
 const listeners = new Set<() => void>();
 
@@ -17,6 +19,39 @@ export function setSelectedProvider(providerId: string) {
     localStorage.setItem(STORAGE_KEY, value);
   } catch {
     // Storage can be unavailable; the in-memory default still applies.
+  }
+  for (const listener of listeners) listener();
+}
+
+const SECTION_DEFAULTS: Readonly<Record<ProviderSection, string>> = {
+  anime: DEFAULT_PROVIDER_ID,
+  movies: "topcinema",
+};
+
+/**
+ * The provider a catalogue page shows. Until one is picked there, it is the
+ * one chosen in Settings before the pages were separate, when it is of this
+ * section. A picked provider that is switched off in this run is passed over.
+ */
+export function getSectionProvider(section: ProviderSection): string {
+  const available = sectionProviders(section).map(({ id }) => id);
+  let picked: string | null = null;
+  try {
+    picked = localStorage.getItem(`${STORAGE_KEY}.${section}`);
+  } catch {
+    // Storage can be unavailable; the section's default still applies.
+  }
+  return [picked, getSelectedProvider(), SECTION_DEFAULTS[section]].find((id) => id !== null && available.includes(id))
+    ?? available[0]
+    ?? SECTION_DEFAULTS[section];
+}
+
+export function setSectionProvider(section: ProviderSection, providerId: string) {
+  if (providerSection(providerId) !== section) return;
+  try {
+    localStorage.setItem(`${STORAGE_KEY}.${section}`, providerId);
+  } catch {
+    // Storage can be unavailable; the page keeps its default.
   }
   for (const listener of listeners) listener();
 }

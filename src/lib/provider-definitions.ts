@@ -19,6 +19,11 @@ export type ProviderUrlIdentity = {
 /** The kinds of provider, in the order Settings lists them. */
 export const PROVIDER_CATEGORIES = ["Anime", "Movies and series", "Turkish and Arabic series"] as const;
 
+/** The app's two catalogue pages: Anime, and Movies & TV. Each has its own providers. */
+export type ProviderSection = "anime" | "movies";
+export const PROVIDER_SECTIONS: readonly ProviderSection[] = ["anime", "movies"];
+export const SECTION_NAMES: Readonly<Record<ProviderSection, string>> = { anime: "Anime", movies: "Movies & TV" };
+
 export type ProviderDefinition = {
   id: string;
   name: string;
@@ -332,6 +337,20 @@ const youtube: ProviderDefinition = {
 export const PROVIDER_DEFINITIONS: readonly ProviderDefinition[] = [
   anime3rb, cno, topcinema, akwam, arabseed, wyn, qesset, youtube,
 ];
+
+/**
+ * The page a provider's titles belong to. Saved items without a provider, or
+ * with one this build does not know, are from when the app had only anime.
+ */
+export function providerSection(id: string | null | undefined): ProviderSection {
+  const category = PROVIDER_DEFINITIONS.find((definition) => definition.id === id)?.category;
+  return category === undefined || category === "Anime" ? "anime" : "movies";
+}
+
+/** The section's providers that are switched on in this run, in the order of the list above. */
+export function sectionProviders(section: ProviderSection): ProviderDefinition[] {
+  return PROVIDER_DEFINITIONS.filter(({ id }) => providerSection(id) === section && isProviderRegistered(id));
+}
 
 let registeredProviderIds: ReadonlySet<string> | null = null;
 const registryListeners = new Set<() => void>();

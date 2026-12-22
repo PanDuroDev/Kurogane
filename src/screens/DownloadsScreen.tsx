@@ -21,7 +21,9 @@ import { listLocalTracks, removeLocalTrack, subscribeLocalTracks } from "../lib/
 import { formatBytes } from "../lib/update";
 import { PlayAll, Section, trackItems, TrackRows } from "../components/music/MusicLists";
 import { countOf, errorText } from "../lib/text";
+import { usePhoneWidth } from "../lib/phone-width";
 import { Button } from "../ui/Button";
+import { ConfirmSheet } from "../ui/ConfirmSheet";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
 import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/Heading";
@@ -125,10 +127,11 @@ function Jobs({ jobs }: { jobs: Job[] }) {
 /**
  * An episode row's Remove, which asks first: it turns into "Delete from this
  * device?" with Delete and Cancel. Focus goes to Delete; Cancel or Escape
- * puts it back on Remove.
+ * puts it back on Remove. On phones the question comes up as a sheet.
  */
 function RemoveEpisode({ label, onRemove }: { label: string; onRemove: () => void }) {
   const [asking, setAsking] = useState(false);
+  const phone = usePhoneWidth();
   const remove = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   useEffect(() => {
@@ -139,11 +142,14 @@ function RemoveEpisode({ label, onRemove }: { label: string; onRemove: () => voi
     returning.current = true;
     setAsking(false);
   };
-  if (!asking) {
+  if (!asking || phone) {
     return (
-      <button ref={remove} type="button" className="music-control is-small" aria-label={`Remove ${label}`} title="Remove" onClick={() => setAsking(true)}>
-        <Icon name="delete" size={16} />
-      </button>
+      <>
+        <button ref={remove} type="button" className="music-control is-small" aria-label={`Remove ${label}`} title="Remove" onClick={() => setAsking(true)}>
+          <Icon name="delete" size={16} />
+        </button>
+        {asking && <ConfirmSheet question="Delete from this device?" note={label} action="Delete" onConfirm={onRemove} onCancel={cancel} />}
+      </>
     );
   }
   return (

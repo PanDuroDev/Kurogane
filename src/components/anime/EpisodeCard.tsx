@@ -153,8 +153,9 @@ function EpisodeArtwork({
 }
 
 /** The right-click or long-press menu, as on Home's cards. */
-function EpisodeMenu({ item, animeUrl, animeName, watched, at, onPlay, onToggleWatched, onClose }: {
+function EpisodeMenu({ item, movie, animeUrl, animeName, watched, at, onPlay, onToggleWatched, onClose }: {
   item: Episode;
+  movie: boolean;
   animeUrl: string;
   animeName: string;
   watched: boolean;
@@ -165,12 +166,12 @@ function EpisodeMenu({ item, animeUrl, animeName, watched, at, onPlay, onToggleW
 }) {
   const [choosing, setChoosing] = useState(false);
   const downloadItems = useDownloadItems(item.url, () => setChoosing(true));
-  const title = `${animeName} · Episode ${item.number}`;
+  const title = movie ? animeName : `${animeName} · Episode ${item.number}`;
   if (choosing) return <EpisodeDownloadMenu url={item.url} titleUrl={animeUrl} title={title} {...at} onClose={onClose} />;
   return (
     <ContextMenu
       {...at}
-      label={`Actions for episode ${item.number}`}
+      label={movie ? "Actions for the movie" : `Actions for episode ${item.number}`}
       title={title}
       onClose={onClose}
       items={[
@@ -195,6 +196,7 @@ export default function EpisodeCard({
   onPlay,
   onToggleWatched,
   layout = "grid",
+  movie = false,
   thumbnailRoot,
 }: {
   animeUrl: string;
@@ -207,10 +209,14 @@ export default function EpisodeCard({
   progress?: Progress;
   onPlay: (number: number, seasonNumber?: number) => void;
   onToggleWatched?: (watched: boolean) => void;
-  layout?: "grid" | "sidebar";
+  /** `single`: one wide row, for a title with one video. */
+  layout?: "grid" | "sidebar" | "single";
+  /** The video is a whole film, not a numbered episode. */
+  movie?: boolean;
   thumbnailRoot?: Element | null;
 }) {
-  const title = episodeTitle(item.name, item.number, providerId);
+  const title = movie ? "" : episodeTitle(item.name, item.number, providerId);
+  const noun = movie ? "movie" : `episode ${item.number}`;
   const percent = progress?.duration ? Math.min(100, (progress.time / progress.duration) * 100) : 0;
   const watched = isEpisodeCompleted(
     progress?.time ?? 0,
@@ -255,7 +261,7 @@ export default function EpisodeCard({
           )}
         </span>
         <span className="ep-text">
-          <span className="ep-num">Episode {item.number}</span>
+          <span className="ep-num">{movie ? "Full movie" : `Episode ${item.number}`}</span>
           {title && <span className="ep-name" title={title} dir="auto">{title}</span>}
           {note && <span className="ep-note">{note}</span>}
           {item.filler && (
@@ -272,7 +278,7 @@ export default function EpisodeCard({
       <button
         className={`ep-status-toggle${watched ? " is-watched" : ""}`}
         type="button"
-        aria-label={watched ? `Mark episode ${item.number} as unwatched` : `Mark episode ${item.number} as watched`}
+        aria-label={watched ? `Mark ${noun} as unwatched` : `Mark ${noun} as watched`}
         aria-pressed={watched}
         title={watched ? "Mark as unwatched" : "Mark as watched"}
         onClick={() => onToggleWatched?.(!watched)}
@@ -282,6 +288,7 @@ export default function EpisodeCard({
       {menuAt && (
         <EpisodeMenu
           item={item}
+          movie={movie}
           animeUrl={animeUrl}
           animeName={animeName}
           watched={watched}

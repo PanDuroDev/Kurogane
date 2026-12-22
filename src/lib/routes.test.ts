@@ -332,3 +332,18 @@ describe("search provider in the URL", () => {
     expect(serializeRoute({ kind: "search", query: "naruto" })).toBe("/search?q=naruto");
   });
 });
+
+describe("Movies & TV", () => {
+  it.each([
+    ["/movies", { kind: "movies" }],
+    ["/search?q=sample&in=movies", { kind: "search", query: "sample", section: "movies" }],
+    ["/browse?provider=akwam&page=2", { kind: "browse", provider: "akwam", page: 2 }],
+  ] as const)("reads and writes %s", (path, route) => {
+    expect(parseRoute(path)).toEqual(route);
+    expect(serializeRoute(route)).toBe(path);
+  });
+
+  it.each(["/movies?x=1", "/search?q=sample&in=music", "/browse?provider=nobody"])("rejects %s", (path) => {
+    expect(parseRoute(path).kind).toBe("not-found");
+  });
+});

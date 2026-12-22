@@ -186,7 +186,7 @@ it("Browse forwards card selection and page navigation while preserving the acti
 
   await userEvent.setup().click(screen.getByRole("button", { name: "Browse Fixture" }));
   expect(open).toHaveBeenCalledWith(browseCard.url);
-  expect(api.browse).toHaveBeenCalledWith(2, { genre: null, catalogType: null }, null, null);
+  expect(api.browse).toHaveBeenCalledWith(2, { genre: null, catalogType: null }, null, null, "anime3rb");
 });
 
 it("Browse switches between provider-backed genre and type filters", async () => {
@@ -204,7 +204,7 @@ it("Browse switches between provider-backed genre and type filters", async () =>
   view.rerender(
     <BrowseScreen page={1} genre={null} catalogType="tv" open={vi.fn()} onPage={vi.fn()} onFilters={onFilters} />
   );
-  await waitFor(() => expect(api.browse).toHaveBeenLastCalledWith(1, { genre: null, catalogType: "tv" }, null, null));
+  await waitFor(() => expect(api.browse).toHaveBeenLastCalledWith(1, { genre: null, catalogType: "tv" }, null, null, "anime3rb"));
 });
 
 it("drops a genre the active provider does not offer before requesting the catalog", async () => {
@@ -239,7 +239,7 @@ it("Browse requests the catalog without waiting for filter options when no filte
   render(<BrowseScreen page={1} genre={null} catalogType={null} open={vi.fn()} onPage={vi.fn()} onFilters={vi.fn()} />);
 
   await waitFor(() => expect(api.browse).toHaveBeenCalledTimes(1));
-  expect(api.browse).toHaveBeenCalledWith(1, { genre: null, catalogType: null }, null, null);
+  expect(api.browse).toHaveBeenCalledWith(1, { genre: null, catalogType: null }, null, null, "anime3rb");
   expect(api.browseFilters).toHaveBeenCalledTimes(1);
 
   await act(async () => {
@@ -263,7 +263,7 @@ it("Browse requests a supported filtered page once after the filter options load
     await filters.promise;
   });
   await waitFor(() => expect(api.browse).toHaveBeenCalledTimes(1));
-  expect(api.browse).toHaveBeenCalledWith(2, { genre: "action", catalogType: null }, null, null);
+  expect(api.browse).toHaveBeenCalledWith(2, { genre: "action", catalogType: null }, null, null, "anime3rb");
   expect(onFilters).not.toHaveBeenCalled();
 });
 
@@ -392,8 +392,8 @@ it("Browse keeps the new page loading and ignores the previous page response", a
   await act(async () => latest.resolve({ items: [latestCard], sortOptions: [], selectedSort: null, ascending: null }));
   expect(await screen.findByText("Latest Browse Result")).toBeTruthy();
   expect(screen.queryByText("Stale Browse Result")).toBeNull();
-  expect(api.browse).toHaveBeenNthCalledWith(1, 1, { genre: null, catalogType: null }, null, null);
-  expect(api.browse).toHaveBeenNthCalledWith(2, 2, { genre: null, catalogType: null }, null, null);
+  expect(api.browse).toHaveBeenNthCalledWith(1, 1, { genre: null, catalogType: null }, null, null, "anime3rb");
+  expect(api.browse).toHaveBeenNthCalledWith(2, 2, { genre: null, catalogType: null }, null, null, "anime3rb");
 });
 
 it("Browse retries failed pages and disables next navigation when no more titles exist", async () => {
@@ -436,23 +436,23 @@ it("applies only provider-declared sorting, resets to page one, and preserves it
   const view = render(<BrowseScreen page={3} {...props} />);
 
   expect(await screen.findByRole("combobox", { name: "Sort by" })).toBeTruthy();
-  expect(api.browse).toHaveBeenLastCalledWith(3, { genre: "action", catalogType: null }, null, null);
+  expect(api.browse).toHaveBeenLastCalledWith(3, { genre: "action", catalogType: null }, null, null, "anime3rb");
 
   await userEvent.setup().click(screen.getByRole("combobox", { name: "Sort by" }));
   await userEvent.setup().click(screen.getByRole("option", { name: "Score" }));
   expect(onPage).toHaveBeenCalledWith(1);
   view.rerender(<BrowseScreen page={1} {...props} />);
   await screen.findByText("Sorted Fixture");
-  await waitFor(() => expect(api.browse).toHaveBeenLastCalledWith(1, { genre: "action", catalogType: null }, "score", null));
+  await waitFor(() => expect(api.browse).toHaveBeenLastCalledWith(1, { genre: "action", catalogType: null }, "score", null, "anime3rb"));
 
   await userEvent.setup().click(await screen.findByRole("checkbox", { name: "Sort ascending" }));
   expect(onPage).toHaveBeenCalledWith(1);
   await screen.findByText("Sorted Fixture");
-  await waitFor(() => expect(api.browse).toHaveBeenLastCalledWith(1, { genre: "action", catalogType: null }, "score", true));
+  await waitFor(() => expect(api.browse).toHaveBeenLastCalledWith(1, { genre: "action", catalogType: null }, "score", true, "anime3rb"));
 
   await userEvent.setup().click(screen.getByRole("button", { name: "Next page" }));
   expect(onPage).toHaveBeenLastCalledWith(2);
   view.rerender(<BrowseScreen page={2} {...props} />);
   await screen.findByText("Sorted Fixture");
-  await waitFor(() => expect(api.browse).toHaveBeenLastCalledWith(2, { genre: "action", catalogType: null }, "score", true));
+  await waitFor(() => expect(api.browse).toHaveBeenLastCalledWith(2, { genre: "action", catalogType: null }, "score", true, "anime3rb"));
 });

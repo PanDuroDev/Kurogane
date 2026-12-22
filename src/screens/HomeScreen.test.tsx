@@ -38,7 +38,7 @@ function homeAnswers(kept: unknown, home: () => Promise<unknown>) {
 it("keeps last time's Home when the provider fails, and says so", async () => {
   homeAnswers(homeWith("last-time"), () => Promise.reject(new Error("HTTP 503")));
   const { container } = render(<HomeScreen open={vi.fn()} resume={vi.fn()} />);
-  expect(await screen.findByText("Home could not be refreshed")).toBeTruthy();
+  expect(await screen.findByText("Anime could not be refreshed")).toBeTruthy();
   expect([...container.querySelectorAll(".rail")].pop()?.textContent).toContain("last-time");
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
