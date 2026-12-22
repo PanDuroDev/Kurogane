@@ -134,10 +134,15 @@ fn window(app: &AppHandle) -> Result<WebviewWindow, String> {
         .focusable(false)
         // Created visible: WebView2 doesn't start pages in windows created
         // hidden reliably (Tauri issue #15652). It is hidden right after.
-        .visible(true);
-    #[cfg(target_os = "windows")]
+        // Not on Linux: hiding a window the desktop has only just been given
+        // loses its place and its being kept above the others.
+        .visible(cfg!(not(target_os = "linux")));
+    // Linux: the window is the pill's size (TRANSPARENT is Windows only), but
+    // its corners must be see-through, or the round pill sits on a black
+    // rectangle. macOS needs a private API for this and stays black.
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     let builder = builder.transparent(true);
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     let builder = builder.background_color(tauri::window::Color(0, 0, 0, 255));
     let window = builder.build().map_err(|error| error.to_string())?;
     if TRANSPARENT {
@@ -149,10 +154,26 @@ fn window(app: &AppHandle) -> Result<WebviewWindow, String> {
     Ok(window)
 }
 
+/// GTK makes a window that can't be resized at least 200 pixels high unless a
+/// size is asked for by name. The pill's window was that high, and took the
+/// clicks meant for whatever was below the pill.
+#[cfg(target_os = "linux")]
+fn ask_gtk_for(window: &WebviewWindow, width: i32, height: i32) {
+    use gtk::prelude::WidgetExt;
+    let island = window.clone();
+    let _ = window.run_on_main_thread(move || {
+        if let Ok(window) = island.gtk_window() {
+            window.set_size_request(width, height);
+        }
+    });
+}
+
 /// Top centre of the screen the app is on.
 #[cfg(desktop)]
 fn place(app: &AppHandle, window: &WebviewWindow, expanded: bool) {
     let (width, height) = window_size(expanded);
+    #[cfg(target_os = "linux")]
+    ask_gtk_for(window, width as i32, height as i32);
     let _ = window.set_size(LogicalSize::new(width, height));
     let monitor = app
         .get_webview_window("main")
@@ -160,7 +181,7 @@ fn place(app: &AppHandle, window: &WebviewWindow, expanded: bool) {
         .or_else(|| window.primary_monitor().ok().flatten());
     if let Some(monitor) = monitor {
         let scale = monitor.scale_factor();
-        let x = monitor.position().x + ((monitor.size().width as f64 - width * scale) / 2.0).round() as i32;
+        let x = crate::island_place::centred(monitor.position().x, monitor.size().width, width, scale);
         let gap = if TRANSPARENT { 0.0 } else { TOP };
         let y = monitor.position().y + (gap * scale).round() as i32;
         let _ = window.set_position(PhysicalPosition::new(x, y));
@@ -395,6 +416,12 @@ pub async fn music_island_set(app: AppHandle, state: Option<Value>, show: bool) 
     if show && !was_shown {
         let window = window(&app)?;
         place(&app, &window, false);
+        // A hidden X11 window forgets both.
+        #[cfg(target_os = "linux")]
+        {
+            let _ = window.set_always_on_top(true);
+            let _ = window.set_visible_on_all_workspaces(true);
+        }
         window.show().map_err(|error| error.to_string())?;
         ask_now(&window);
         follow_pointer(app.clone());

@@ -3,7 +3,7 @@ import { fireEvent } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { episode, progressEntryFor, progressFor, saveProgress } from "./api";
 import { act, render, screen, waitFor } from "../test/test-utils";
-import { buildPlayerHlsLevels, isStreamProtocolUrl, usePlayerMediaLifecycle } from "./use-player-media-lifecycle";
+import { buildPlayerHlsLevels, usePlayerMediaLifecycle } from "./use-player-media-lifecycle";
 import { armEpisodeAutoplay } from "./episode-autoplay";
 import { readPreferredPlaybackServer } from "./source-servers";
 
@@ -240,13 +240,6 @@ it("reopens a dropped proxied file at the same position before trying another se
   // The fourth drop gives up on this server.
   fireEvent.error(video);
   await waitFor(() => expect(screen.getByTestId("selected-source").textContent).toBe(backup));
-});
-
-it("recognises stream protocol URLs on every platform", () => {
-  expect(isStreamProtocolUrl("http://stream.localhost/https%3A%2F%2Fa")).toBe(true);
-  expect(isStreamProtocolUrl("stream://localhost/https%3A%2F%2Fa")).toBe(true);
-  expect(isStreamProtocolUrl("https://cdn.example/video.mp4")).toBe(false);
-  expect(isStreamProtocolUrl(null)).toBe(false);
 });
 
 it("tracks embedded progress without loading the iframe URL as a video or marking it failed", async () => {

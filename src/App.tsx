@@ -5,6 +5,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import UpdateBanner from "./components/update/UpdateBanner";
 import { WindowControls } from "./components/WindowControls";
+import { WindowEdges } from "./components/WindowEdges";
 import { Icon, type IconName } from "./ui/Icon";
 import MusicSearchBox from "./components/music/MusicSearchBox";
 import SearchBox from "./components/anime/SearchBox";
@@ -1286,6 +1287,7 @@ export default function App() {
             <WindowControls />
           </div>
         )}
+        {IS_DESKTOP && <WindowEdges />}
         <div className="app-shell">
           {(shellMode === "desktop" || shellMode === "rail") && (
             <aside className="app-sidebar" data-tauri-drag-region="deep">

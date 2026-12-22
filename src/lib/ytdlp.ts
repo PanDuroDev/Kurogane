@@ -66,7 +66,20 @@ export async function ytdlpAudio(track: Pick<MusicTrack, "id">): Promise<Blob> {
   }
 }
 
+/**
+ * Whether the song should come as Opus (webm) instead of AAC (m4a): only when
+ * this WebView can't play AAC but can play Opus. A Linux WebView (WebKitGTK)
+ * plays through GStreamer, whose AAC decoder (gst-libav) many systems lack.
+ */
+export function opusInstead(): boolean {
+  if (typeof document === "undefined") return false;
+  const audio = document.createElement("audio");
+  if (typeof audio.canPlayType !== "function") return false;
+  return audio.canPlayType('audio/mp4; codecs="mp4a.40.2"') === "" && audio.canPlayType('audio/webm; codecs="opus"') !== "";
+}
+
 async function fetchAudio(track: Pick<MusicTrack, "id">): Promise<Blob> {
   const url = onAndroid() ? (await askAndroid<{ url: string }>("audio", track.id.slice("youtube:".length))).url : null;
-  return unframe(await invoke<ArrayBuffer>("music_youtube_audio", { id: track.id, url }), "audio");
+  const args = !url && opusInstead() ? { id: track.id, url, opus: true } : { id: track.id, url };
+  return unframe(await invoke<ArrayBuffer>("music_youtube_audio", args), "audio");
 }

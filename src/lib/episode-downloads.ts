@@ -1,6 +1,7 @@
 import { oneAtATime } from "./work-queue.ts";
 import { useEffect, useSyncExternalStore } from "react";
-import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { streamUrl } from "./stream-url";
 import { ACCOUNT_CHANGE_EVENT, getCurrentAccountId, keptProfileIds } from "./accounts";
 import type { Anime, Episode, EpisodeData } from "./api";
 import { mediaIdentityFromUrl, providerIdFromUrl, sameMediaIdentity } from "./media-identity";
@@ -145,7 +146,7 @@ export async function downloadedEpisode(address: string): Promise<EpisodeData | 
   const kept = state.saved.find((entry) => entry.episode.url === url);
   if (!kept) return null;
   const isStream = kept.kind === "stream";
-  const src = isStream ? keptStreamUrl(kept.file) : convertFileSrc(`episode/${kept.file}`, "stream");
+  const src = isStream ? keptStreamUrl(kept.file) : streamUrl(`episode/${kept.file}`);
   return {
     sources: [{
       label: qualityLabel(kept.res),

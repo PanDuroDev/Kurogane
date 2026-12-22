@@ -2,6 +2,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sleepVolume, type SleepState } from "../../lib/sleep-mode";
 import { YOUTUBE_EMBED_ORIGIN } from "../../lib/youtube-player";
+import { IS_LINUX_DESKTOP } from "../../lib/platform";
 
 /*
  * An episode in YouTube's own player, visible and with YouTube's controls.
@@ -225,8 +226,10 @@ export function YouTubeEmbed(props: Props) {
       className="player-embed"
       src={src}
       title={title}
-      allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-      allowFullScreen
+      // WebKitGTK's fullscreen can take the Linux app down; the player's own
+      // button fills the screen there.
+      allow={IS_LINUX_DESKTOP ? "autoplay; encrypted-media; picture-in-picture" : "autoplay; encrypted-media; fullscreen; picture-in-picture"}
+      allowFullScreen={!IS_LINUX_DESKTOP}
       // YouTube refuses to play for a page that doesn't say who it is.
       referrerPolicy="strict-origin-when-cross-origin"
       loading="eager"

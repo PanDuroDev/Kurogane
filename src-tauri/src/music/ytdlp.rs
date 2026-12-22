@@ -26,7 +26,7 @@ mod program {
     pub async fn videos(_id: &str, _limit: usize) -> Result<Vec<Value>, String> {
         Err(NOT_HERE.to_owned())
     }
-    pub async fn address(_id: &str) -> Result<String, String> {
+    pub async fn address(_id: &str, _opus: bool) -> Result<String, String> {
         Err(NOT_HERE.to_owned())
     }
 }
@@ -296,11 +296,14 @@ mod program {
     }
 
     /// Where the song's file is, for a few hours and this connection only.
-    pub async fn address(id: &str) -> Result<String, String> {
+    /// AAC (m4a) unless `opus`: a Linux WebView without GStreamer's AAC
+    /// decoder (gst-libav) can't play it, but plays Opus (webm) with the
+    /// plugins every desktop has.
+    pub async fn address(id: &str, opus: bool) -> Result<String, String> {
         let page = format!("https://www.youtube.com/watch?v={id}");
         let answer = run(&[
             "--format",
-            "140/bestaudio[ext=m4a][protocol^=http]/bestaudio[protocol^=http]",
+            audio_format(opus),
             "--extractor-args",
             "youtube:skip=hls,dash",
             "--get-url",
@@ -311,10 +314,25 @@ mod program {
         answer.lines().find_map(https_url).ok_or_else(|| "yt-dlp found no audio".to_owned())
     }
 
+    pub(super) fn audio_format(opus: bool) -> &'static str {
+        if opus {
+            "251/bestaudio[ext=webm][protocol^=http]/bestaudio[protocol^=http]"
+        } else {
+            "140/bestaudio[ext=m4a][protocol^=http]/bestaudio[protocol^=http]"
+        }
+    }
+
     #[cfg(test)]
     mod tests {
         use super::*;
         use serde_json::json;
+
+        #[test]
+        fn asks_for_opus_only_when_told() {
+            assert!(audio_format(false).starts_with("140/"));
+            assert!(audio_format(true).starts_with("251/"));
+            assert!(audio_format(true).contains("[ext=webm]"));
+        }
 
         #[test]
         fn finds_the_published_hash() {
@@ -358,7 +376,7 @@ mod program {
             let found = search("عمرو دياب تملي معاك", 5).await.unwrap();
             println!("{:?}", found.iter().map(|track| (&track.artist, &track.title)).collect::<Vec<_>>());
             assert!(!found.is_empty());
-            let (mime, song) = super::super::audio(&address("TqyfmFaZlqw").await.unwrap()).await.unwrap();
+            let (mime, song) = super::super::audio(&address("TqyfmFaZlqw", false).await.unwrap()).await.unwrap();
             println!("{mime} {} bytes", song.len());
             assert!(song.len() > 3_000_000);
             assert!(playlist("PL4fGSI1pDJn6t3TXLGiiJdD-sZbrG3tG0", 10).await.unwrap().len() > 5);

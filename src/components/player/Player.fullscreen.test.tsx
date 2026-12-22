@@ -20,6 +20,12 @@ const media = vi.hoisted(() => ({
   selectHlsSubtitleTrack: vi.fn(),
 }));
 
+const platform = vi.hoisted(() => ({ linux: false }));
+vi.mock("../../lib/platform", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/platform")>()),
+  get IS_LINUX_DESKTOP() { return platform.linux; },
+}));
+
 let nativeFullscreen = false;
 let domFullscreenElement: Element | null = null;
 
@@ -68,6 +74,7 @@ const exitFullscreenDescriptor = Object.getOwnPropertyDescriptor(document, "exit
 const fullscreenElementDescriptor = Object.getOwnPropertyDescriptor(document, "fullscreenElement");
 
 beforeEach(() => {
+  platform.linux = false;
   nativeFullscreen = false;
   domFullscreenElement = null;
   nativeWindow.isFullscreen.mockImplementation(async () => nativeFullscreen);
@@ -196,6 +203,44 @@ it("uses the player element's real DOM fullscreen mode before the native fallbac
   });
 });
 
+it("fills the screen with the window on Linux, never through WebKitGTK's own fullscreen", async () => {
+  platform.linux = true;
+  const requestFullscreen = vi.fn(async function (this: HTMLElement) {
+    domFullscreenElement = this;
+  });
+  Object.defineProperty(Element.prototype, "requestFullscreen", {
+    configurable: true,
+    value: requestFullscreen,
+  });
+
+  const user = userEvent.setup();
+  render(
+    <Player
+      url={episode.url}
+      animeName="Fullscreen fixture"
+      animeImage=""
+      episode={episode}
+      onNext={vi.fn()}
+      onProgressSaved={vi.fn()}
+    />,
+  );
+
+  await user.click(screen.getByRole("button", { name: "Fullscreen" }));
+  await waitFor(() => {
+    expect(nativeWindow.setFullscreen).toHaveBeenCalledWith(true);
+    expect(nativeFullscreen).toBe(true);
+    expect(document.documentElement.hasAttribute(fullscreenAttribute)).toBe(true);
+  });
+  expect(requestFullscreen).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("button", { name: "Exit fullscreen" }));
+  await waitFor(() => {
+    expect(nativeWindow.setFullscreen).toHaveBeenLastCalledWith(false);
+    expect(nativeFullscreen).toBe(false);
+    expect(document.documentElement.hasAttribute(fullscreenAttribute)).toBe(false);
+  });
+  expect(requestFullscreen).not.toHaveBeenCalled();
+});
 
 it("exits the native fullscreen fallback when Escape is pressed", async () => {
   const user = userEvent.setup();

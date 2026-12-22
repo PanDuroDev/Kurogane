@@ -156,6 +156,13 @@ assert.ok(!sources(development, "connect-src").has("http:"), "Network requests m
 assertExactSources(development, "style-src", ["'self'", "'unsafe-inline'"]);
 assertExactSources(development, "script-src", ["'self'"]);
 assertExactSources(development, "media-src", ["'self'", "blob:", "https:", "http://stream.localhost", "stream:"]);
+// Linux alone plays its own files over 127.0.0.1 (src-tauri/src/stream_server.rs), and changes nothing else.
+const linux = JSON.parse(await readFile("src-tauri/tauri.linux.conf.json", "utf8")).app.security;
+for (const policy of [linux.csp, linux.devCsp]) {
+  assert.deepEqual(Object.keys(policy), ["media-src"]);
+  assertExactSources(policy, "media-src", [...sources(production, "media-src"), "http://127.0.0.1:*"]);
+}
+
 assertExactSources(development, "img-src", [
   "'self'",
   "data:",
