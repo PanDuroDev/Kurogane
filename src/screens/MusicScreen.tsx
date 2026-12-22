@@ -348,13 +348,13 @@ function Library() {
           <>
             <SelectionTools selection={likedSelection} total={likedItems.length} noun="item" listName="Liked" onRemove={removeLikedItems} />
             {!likedSelection.active && likedItems.length > 1 && (
-              <button type="button" className="music-pill" onClick={() => playShuffled(likedItems)}>
-                <Icon name="shuffle" size={14} /> Shuffle
+              <button type="button" className="music-pill" aria-label="Shuffle Liked" onClick={() => playShuffled(likedItems)}>
+                <Icon name="shuffle" size={14} /> <span className="pill-word">Shuffle</span>
               </button>
             )}
             {!likedSelection.active && (
-              <button type="button" className="music-pill is-accent" onClick={() => playQueue(likedItems)}>
-                <Icon name="play" size={14} /> Play
+              <button type="button" className="music-pill is-accent" aria-label="Play Liked" onClick={() => playQueue(likedItems)}>
+                <Icon name="play" size={14} /> <span className="pill-word">Play</span>
               </button>
             )}
           </>

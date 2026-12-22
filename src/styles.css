@@ -35,4 +35,5 @@
 @import "./styles/shell/phone-keyboard.css";
 @import "./styles/finish/apple-sizes.css";
 @import "./styles/ui/messages.css";
+@import "./styles/finish/small-phones.css"; /* after every size it steps down */
 @import "./styles/ui/icon-buttons.css";

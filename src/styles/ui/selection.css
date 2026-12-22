@@ -99,16 +99,110 @@
 .history-list.is-selecting .history-side,
 .music-rows.is-selecting .music-row-more,
 .music-rows.is-selecting .music-row-time { visibility: hidden; }
+/* The playing song's button has the circle's corner. */
+.music-tile:has(.select-overlay) .music-tile-play { visibility: hidden; }
 /* A card's own buttons stay hidden under the overlay while choosing. */
 .grid.is-selecting .card-select .card-favorite,
 .grid.is-selecting .card-select .catalog-watchlist { visibility: hidden; }
 
-/* Phones: the title keeps its line, and the controls go under it. */
-html body .app[data-shell="phone"] .library-section-head:has(.library-head-side) {
-  flex-wrap: wrap;
-  row-gap: 10px;
+/* ---------- Phones: a menu, a bar for the chosen items and a question sheet ---------- */
+
+/* The controls stay on the title's line, which gives way to them. */
+.app[data-shell="phone"] .library-head-side { flex: 0 0 auto; flex-wrap: nowrap; }
+.app[data-shell="phone"] .selection-tools { flex: 0 0 auto; flex-wrap: nowrap; }
+
+/* The bar takes the tab bar's place, so nothing else moves. */
+.selection-bar {
+  position: fixed;
+  inset-inline: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 41;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  min-height: var(--bottom-nav-height);
+  padding: 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
+  animation: selection-bar-in var(--motion-menu) var(--ease-out);
 }
-.app[data-shell="phone"] .library-section-head:has(.library-head-side) .library-heading-copy { flex: 1 0 100%; }
-.app[data-shell="phone"] .library-head-side { flex: 1 1 100%; justify-content: flex-start; }
-.app[data-shell="phone"] .library-head-side .selection-tools { justify-content: flex-start; }
-.app[data-shell="phone"] .selection-confirm .selection-question { text-align: start; flex: 1 0 100%; }
+@keyframes selection-bar-in { from { opacity: 0; translate: 0 16px; } }
+.selection-bar .selection-count { white-space: nowrap; }
+.selection-bar-button {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-surface);
+  background: transparent;
+  color: var(--accent-text, var(--accent));
+  font: inherit;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.selection-bar-button.is-danger { justify-self: end; color: var(--destructive); }
+.selection-bar-button:disabled { color: var(--muted); opacity: .6; cursor: default; }
+.selection-bar-button:not(:disabled):active { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.app:has(> .selection-bar) .bottom-nav { visibility: hidden; }
+/* The bar counts what is chosen, so the title gets the count's room. */
+.app:has(> .selection-bar) .library-count { display: none; }
+/* Nothing shows between the question sheet's two cards. */
+body:has(> .confirm-layer) :is(.selection-bar, .bottom-nav) { visibility: hidden; }
+/* The small player stays above the bar while the page scrolls. */
+html body .app[data-shell="phone"]:has(> .selection-bar) { --bottom-bars-drop: 0px; }
+
+.confirm-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 12px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--window-overlay-radius, 0px);
+  background: rgba(0, 0, 0, .45);
+  animation: card-menu-layer-in var(--motion-fast) ease-out;
+}
+.confirm-sheet {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 420px);
+  max-height: 100%;
+  overflow-y: auto;
+  animation: confirm-sheet-in var(--motion-menu) var(--ease-sheet);
+}
+@keyframes confirm-sheet-in { from { translate: 0 100%; } }
+.confirm-sheet-card,
+.confirm-sheet-cancel { border-radius: 16px; background: var(--panel); }
+.confirm-sheet-card { overflow: hidden; }
+.confirm-sheet-text { display: grid; gap: 4px; padding: 16px 20px 14px; text-align: center; }
+.confirm-sheet-text p { margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.confirm-sheet-question { color: var(--text); font-size: var(--font-size-md); font-weight: 600; line-height: 1.35; }
+.confirm-sheet-note { color: var(--muted); font-size: var(--font-size-xs); line-height: 1.4; }
+.confirm-sheet-action,
+.confirm-sheet-cancel {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+.confirm-sheet-action { border-block-start: 1px solid var(--line); background: transparent; color: var(--destructive); }
+.confirm-sheet :is(button):active { background: color-mix(in srgb, var(--text) 10%, var(--panel)); }
+.confirm-sheet :is(button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .selection-bar,
+  .confirm-layer,
+  .confirm-sheet { animation: none; }
+}

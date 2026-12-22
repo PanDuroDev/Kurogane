@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactM
 import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
 import { exits } from "../lib/motion";
+import { BACK_DISMISSAL_PRIORITY, registerBackDismissal } from "../lib/navigation-history";
 
 export type ContextMenuItem = {
   label: string;
@@ -62,6 +63,8 @@ export function ContextMenu({
     const index = items.findIndex((item) => item.label === focusItem);
     if (index >= 0) menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]')[index]?.focus();
   }, [focusItem, placed]); // eslint-disable-line react-hooks/exhaustive-deps -- only when the item to focus changes
+
+  useEffect(() => registerBackDismissal(onClose, BACK_DISMISSAL_PRIORITY.menu), [onClose]);
 
   useLayoutEffect(() => {
     const box = menu.current;

@@ -297,7 +297,7 @@ export function PlayAll({ items, title }: { items: PlayableItem[]; title: string
         </button>
       )}
       <button type="button" className="music-pill is-accent" aria-label={`Play ${title}`} onClick={() => playQueue(items)}>
-        <Icon name="play" size={14} /> Play
+        <Icon name="play" size={14} /> <span className="pill-word">Play</span>
       </button>
     </>
   );
