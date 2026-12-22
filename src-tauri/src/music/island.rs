@@ -59,6 +59,15 @@ const FOLLOW_EVERY: Duration = Duration::from_millis(33);
 /// (island.css matches this).
 #[cfg(desktop)]
 const PEEK: f64 = 12.0;
+/// How long a transparent window stays after the island is no longer wanted:
+/// the page plays the pill's way out (MusicIsland.tsx), also when it only
+/// hears of it at its next regular question.
+#[cfg(desktop)]
+const LEAVE: Duration = Duration::from_millis(1200);
+/// Checks of the pointer (about three seconds) in which a pill that has just
+/// arrived still shows its song (GREET_MS in MusicIsland.tsx) before it tucks away.
+#[cfg(desktop)]
+const GREETING: u32 = 90;
 /// Checks which app is in front every this many pointer checks (about a second).
 #[cfg(desktop)]
 const FRONT_APP_EVERY: u32 = 30;
@@ -69,6 +78,8 @@ struct Island {
     /// What the island shows; `None` while nothing plays.
     state: Option<Value>,
     shown: bool,
+    /// How many times it was shown, so an earlier leaving can't hide a later pill.
+    turn: u32,
     expanded: bool,
     /// Whether the pointer loop is running.
     following: bool,
@@ -81,6 +92,7 @@ struct Island {
 static ISLAND: Mutex<Island> = Mutex::new(Island {
     state: None,
     shown: false,
+    turn: 0,
     expanded: false,
     following: false,
     tucked: false,
@@ -290,15 +302,20 @@ fn follow_pointer(app: AppHandle) {
         let mut ticks = 0u32;
         loop {
             tokio::time::sleep(FOLLOW_EVERY).await;
+            // Read and given up together, so a pill shown right after starts its own loop.
             let (shown, place) = {
-                let island = lock();
+                let mut island = lock();
+                island.following = island.shown;
                 (island.shown, pill_place(&island))
             };
-            let Some(window) = app.get_webview_window(LABEL) else { break };
+            let window = app.get_webview_window(LABEL);
             if !shown {
-                let _ = window.set_ignore_cursor_events(true);
-                break;
+                if let Some(window) = window {
+                    let _ = window.set_ignore_cursor_events(true);
+                }
+                return;
             }
+            let Some(window) = window else { break };
             let (Ok(pointer), Ok(origin), Ok(scale)) =
                 (app.cursor_position(), window.outer_position(), window.scale_factor())
             else {
@@ -314,7 +331,8 @@ fn follow_pointer(app: AppHandle) {
                     let mut island = lock();
                     if island.tucked != front {
                         island.tucked = front;
-                        island.peeking = false;
+                        // The page says when it goes up ("unpeek").
+                        island.peeking = front && ticks < GREETING;
                         island.expanded = false;
                     }
                 }
@@ -329,6 +347,34 @@ fn follow_pointer(app: AppHandle) {
     });
 }
 
+/// Has the page ask for the song now instead of at its next regular question.
+#[cfg(desktop)]
+fn ask_now(window: &WebviewWindow) {
+    let _ = window.eval("window.islandAsk?.()");
+}
+
+/// Hides the window; a transparent one once the page has played the pill's way out.
+#[cfg(desktop)]
+fn leave(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(LABEL) else { return };
+    if !TRANSPARENT {
+        let _ = window.hide();
+        return;
+    }
+    ask_now(&window);
+    let turn = lock().turn;
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(LEAVE).await;
+        let gone = {
+            let island = lock();
+            !island.shown && island.turn == turn
+        };
+        if gone {
+            let _ = window.hide();
+        }
+    });
+}
+
 /// From the main window: what to show, and whether the island is wanted.
 #[cfg(desktop)]
 #[tauri::command]
@@ -339,8 +385,10 @@ pub async fn music_island_set(app: AppHandle, state: Option<Value>, show: bool) 
         let was = island.shown;
         island.shown = show;
         if show && !was {
+            island.turn = island.turn.wrapping_add(1);
             island.expanded = false;
-            island.peeking = false;
+            // It arrives in full, also over another app.
+            island.peeking = island.tucked;
         }
         was
     };
@@ -348,12 +396,10 @@ pub async fn music_island_set(app: AppHandle, state: Option<Value>, show: bool) 
         let window = window(&app)?;
         place(&app, &window, false);
         window.show().map_err(|error| error.to_string())?;
+        ask_now(&window);
         follow_pointer(app.clone());
-    } else if !show
-        && was_shown
-        && let Some(window) = app.get_webview_window(LABEL)
-    {
-        let _ = window.hide();
+    } else if !show && was_shown {
+        leave(&app);
     }
     Ok(())
 }
@@ -364,13 +410,15 @@ pub async fn music_island_set(_app: AppHandle, _state: Option<Value>, _show: boo
     Ok(())
 }
 
-/// From the island window: what to show now, whether to tuck away because
+/// From the island window: what to show now, whether it is wanted at all
+/// (if not, it plays its way out), whether to tuck away because
 /// another app is in front, and whether the desktop is blurred behind the pill.
 #[tauri::command]
 pub fn music_island_state() -> Option<Value> {
     let island = lock();
     let mut state = island.state.clone()?;
     if let Some(fields) = state.as_object_mut() {
+        fields.insert("shown".into(), Value::Bool(island.shown));
         fields.insert("tucked".into(), Value::Bool(island.tucked));
         #[cfg(target_os = "windows")]
         fields.insert("blurred".into(), Value::Bool(super::island_glass::is_on()));
@@ -428,10 +476,8 @@ pub async fn music_island_command(app: AppHandle, command: Value) -> Result<(), 
             }
         }
         if name == "dismiss" {
-            if let Some(window) = app.get_webview_window(LABEL) {
-                let _ = window.hide();
-            }
             lock().shown = false;
+            leave(&app);
         }
     }
     app.emit_to("main", COMMAND_EVENT, command).map_err(|error| error.to_string())
@@ -488,7 +534,7 @@ mod tests {
 
     #[test]
     fn the_place_follows_the_app_in_front_and_the_pointer() {
-        let island = |tucked, peeking, expanded| Island { state: None, shown: true, expanded, following: true, tucked, peeking };
+        let island = |tucked, peeking, expanded| Island { state: None, shown: true, turn: 0, expanded, following: true, tucked, peeking };
         assert_eq!(pill_place(&island(false, false, false)), PillPlace::Resting);
         assert_eq!(pill_place(&island(false, false, true)), PillPlace::Open);
         assert_eq!(pill_place(&island(true, false, true)), PillPlace::Tucked);

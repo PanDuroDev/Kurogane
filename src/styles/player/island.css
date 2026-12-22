@@ -22,7 +22,7 @@ body.island-body {
 
 /* A real spring where the engine can draw one. */
 @supports (transition-timing-function: linear(0, 1)) {
-  .island-stage.island-stage { --spring: linear(0, 0.04, 0.137, 0.263, 0.398, 0.529, 0.647, 0.749, 0.832, 0.898, 0.947, 0.982, 1.006, 1.021, 1.029, 1.031, 1.031, 1.028, 1.024, 1.02, 1.016, 1.012, 1.009, 1.006, 1.004, 1.002, 1.001, 1, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 1); }
+  .island-stage.island-stage { --spring: linear(0, 0.031, 0.109, 0.214, 0.332, 0.451, 0.565, 0.668, 0.757, 0.832, 0.893, 0.941, 0.977, 1.003, 1.021, 1.031, 1.037, 1.038, 1.037, 1.034, 1.03, 1.026, 1.021, 1.017, 1.013, 1.009, 1.006, 1.004, 1.002, 1.001, 1, 0.999, 0.999, 0.999, 0.999, 0.999, 1); --close: linear(0, 0.023, 0.081, 0.159, 0.249, 0.343, 0.435, 0.522, 0.602, 0.674, 0.737, 0.791, 0.837, 0.875, 0.907, 0.932, 0.952, 0.968, 0.981, 0.99, 0.996, 1.001, 1.004, 1.006, 1.007, 1.008, 1.008, 1.007, 1.007, 1.006, 1.005, 1.005, 1.004, 1.003, 1.003, 1.002, 1); }
 }
 
 /* The pill. Its two sizes match COMPACT and EXPANDED in music/island.rs;
@@ -45,6 +45,7 @@ body.island-body {
   --peek: 12px;
   --spring: cubic-bezier(.3, 1.28, .48, 1);
   --settle: cubic-bezier(.32, .72, 0, 1);
+  --close: cubic-bezier(.3, 1.08, .5, 1);
   position: fixed;
   inset: 0;
   display: flex;
@@ -71,6 +72,14 @@ body.island-body {
   transition: --lift .75s var(--spring);
 }
 
+/* Off the screen, shadow and all. It drops in with the spring above, and
+   speeds up on its way out. */
+.island-stage.is-out {
+  --lift: calc(-24px - var(--gap) - var(--compact-h));
+  transition: --lift .3s cubic-bezier(.5, 0, .9, .6);
+}
+.island-stage.is-dot:not(.is-away) { transition-duration: .5s; }
+
 /* The shell has the pill's outline and shadow; the glass (ui/Goo.tsx) lies
    under the pill's contents and melts into the screen's edge as it nears. */
 .island-shell {
@@ -83,16 +92,18 @@ body.island-body {
      would otherwise cut them off. */
   box-shadow: 0 4px 12px rgba(0, 0, 0, .25);
   transform: translateY(var(--lift));
-  animation: island-in .55s var(--spring);
-  transition: border-radius .42s var(--settle), box-shadow .42s var(--settle), --cover .7s ease;
+  transform-origin: 50% 0;
+  transition: border-radius .42s var(--settle), box-shadow .42s var(--settle), scale .4s var(--spring), --cover .7s ease;
 }
+/* It answers the pointer at once, before it opens. */
+.island-stage:not(.is-dot, .is-out, .is-away, .is-fill) .island-shell:hover:not(.is-open) { scale: 1.045; }
 .island-shell.is-open {
   --goo-line: color-mix(in srgb, var(--cover) 28%, rgba(255, 255, 255, .18));
   border-radius: 30px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, .38);
-  transition: border-radius .62s var(--spring), box-shadow .4s ease, --cover .7s ease;
+  transition: border-radius .5s var(--settle), box-shadow .4s ease, scale .4s var(--spring), --cover .7s ease;
 }
-.island-stage.is-fill .island-shell { width: 100%; height: 100%; transform: none; animation: none; background: var(--panel); }
+.island-stage.is-fill .island-shell { width: 100%; height: 100%; transform: none; background: var(--panel); }
 /* Brought down, the pill sits below the screen's edge, where the pointer came
    from: this strip keeps that gap part of it (as over_pill does in Rust). */
 .island-stage.is-tucked .island-shell::before {
@@ -120,23 +131,44 @@ body.island-body {
   height: var(--compact-h);
   overflow: hidden;
   border-radius: inherit;
-  /* Closing settles without overshoot; opening springs (below). */
+  /* Opening, the sides lead and the bottom follows; closing, the bottom
+     comes up first and the sides follow, with hardly a bounce. */
   transition:
-    width .42s var(--settle),
-    height .42s var(--settle);
+    width .54s var(--close),
+    height .44s var(--close);
 }
 .island.is-open {
   width: var(--open-w);
   height: var(--open-h);
   transition:
-    width .62s var(--spring),
-    height .62s var(--spring);
+    width .56s var(--spring),
+    height .66s var(--spring);
 }
+/* The circle it arrives and leaves as, filled by the cover. */
+.island-stage:is(.is-dot, .is-out) .island { width: var(--compact-h); --narrow: .34s cubic-bezier(.4, 0, .2, 1); transition: width var(--narrow), height var(--narrow); }
+.island-stage:is(.is-dot, .is-out) .island .island-art { top: 2px; left: 2px; width: 28px; height: 28px; border-radius: 14px; transition: top var(--narrow), left var(--narrow), width var(--narrow), height var(--narrow), border-radius var(--narrow), box-shadow .2s ease; }
+.island-stage:is(.is-dot, .is-out) .island :is(.island-compact, .island-meter, .island-expanded) { opacity: 0; transition: opacity .1s ease; }
 /* Without a transparent window, the window is the pill and takes its size. */
 .island-stage.is-fill .island,
 .island-stage.is-fill .island.is-open { width: 100%; height: 100%; transition: none; }
-/* `scale`, since the shell's transform is its lift. */
-@keyframes island-in { from { scale: .4 .6; opacity: 0; } to { scale: none; opacity: 1; } }
+
+/* Everything in the pill goes a little out of focus while it moves, and is
+   sharp again as it settles. Each state has its own name for the same blur,
+   so changing from any one to any other plays it. */
+.island { --blur: island-blur-rest; --blur-for: .38s; }
+.island.is-open { --blur: island-blur-open; --blur-for: .42s; }
+.has-lyrics .island.is-open { --blur: island-blur-lyrics; }
+.island-stage.is-away .island:not(.is-open) { --blur: island-blur-away; }
+.island-stage.is-dot .island { --blur: island-blur-dot; --blur-for: .3s; }
+.island-stage.is-out .island { --blur: island-blur-out; --blur-for: .3s; }
+.island > :not(.island-glow) { animation: var(--blur) var(--blur-for) ease-out; }
+@keyframes island-blur-rest { 28% { filter: blur(2px); } }
+@keyframes island-blur-open { 28% { filter: blur(2px); } }
+@keyframes island-blur-lyrics { 28% { filter: blur(2px); } }
+@keyframes island-blur-away { 28% { filter: blur(2px); } }
+@keyframes island-blur-dot { 28% { filter: blur(2px); } }
+/* It leaves out of focus. */
+@keyframes island-blur-out { to { filter: blur(2px); } }
 
 .island button {
   display: inline-grid;
@@ -180,10 +212,20 @@ body.island-body {
   width: var(--compact-w);
   height: var(--compact-h);
   padding: 0 34px 0 35px;
-  /* Back in once the closing pill is nearly there. */
-  transition: opacity .22s ease .16s, filter .22s ease .16s;
+  transition: opacity .16s ease;
 }
-.island.is-open .island-compact { opacity: 0; filter: blur(3px); pointer-events: none; transition: opacity .12s ease, filter .12s ease; }
+.island.is-open .island-compact { opacity: 0; pointer-events: none; transition: opacity .16s ease .04s; }
+/* A pill just arrived has to widen before the title fits beside the cover. */
+.island-stage.is-new .island:not(.is-open) .island-compact { transition: opacity .22s ease .22s; }
+/* The title is one to the eye: the resting and the open one travel together
+   between their two places while one fades into the other. */
+.island-stage { --title-x: 28px; --title-y: 11px; --title-size: 1.167; }
+.island-stage.has-lyrics { --title-x: 42px; --title-y: 7px; --title-size: 1.04; }
+.island-compact-title,
+.island-titles { transform-origin: 0 50%; transition: transform .48s var(--close); }
+.island.is-open :is(.island-compact-title, .island-titles) { transition: transform .58s var(--spring); }
+.island.is-open .island-compact-title { transform: translate(calc(-1 * var(--title-x)), var(--title-y)) scale(var(--title-size)); }
+.island:not(.is-open) .island-titles { transform-origin: 0 9px; transform: translate(var(--title-x), calc(-1 * var(--title-y))) scale(calc(1 / var(--title-size))); }
 .island-compact-title {
   flex: 1;
   min-width: 0;
@@ -210,24 +252,28 @@ body.island-body {
   transition: grid-template-columns .4s var(--settle);
 }
 .has-lyrics .island-expanded { grid-template-columns: 152px; padding: 12px 14px 8px; }
-/* The rows follow the pill one after another, and leave together. */
+/* The rows come down out of the pill as its lower edge uncovers them, and
+   are drawn back up into it. */
 .island-expanded > * {
   opacity: 0;
-  filter: blur(5px);
-  transform: translateY(-8px) scale(.96);
-  transition: opacity .14s ease, filter .14s ease, transform .2s ease;
+  transform: translateY(var(--from, 0px)) scale(var(--small, 1));
+  transform-origin: 50% 0;
+  transition: opacity .16s ease, transform .4s var(--close);
 }
+/* The song goes last, once the resting title has taken its place. */
+.island-expanded > .island-head { transition: opacity .16s ease .08s; }
+.island-expanded > :nth-child(2) { --from: -26px; --small: .8; }
+.island-expanded > :nth-child(3) { --from: -44px; --small: .8; }
 .island.is-open .island-expanded { pointer-events: auto; }
 .island.is-open .island-expanded > * {
   opacity: 1;
-  filter: none;
   transform: none;
-  transition: opacity .3s ease var(--wait), filter .3s ease var(--wait), transform .55s var(--spring) var(--wait);
+  transition: opacity .2s ease var(--wait), transform .6s var(--spring);
 }
-.island-expanded > :nth-child(1) { --wait: .07s; }
-.island-expanded > :nth-child(2) { --wait: .11s; }
-.island-expanded > :nth-child(3) { --wait: .15s; }
-.island-expanded > :nth-child(4) { --wait: .19s; }
+.island-expanded > :nth-child(1) { --wait: .02s; }
+.island-expanded > :nth-child(2) { --wait: .05s; }
+.island-expanded > :nth-child(3) { --wait: .09s; }
+.island-expanded > :nth-child(4) { --wait: .12s; }
 .island-stage.is-fill .island-compact,
 .island-stage.is-fill .island-expanded { width: 100%; height: 100%; }
 
@@ -255,7 +301,7 @@ body.island-body {
   background: #2c2c2e;
   color: rgba(255, 255, 255, .7);
   pointer-events: none;
-  transition: top .42s var(--settle), left .42s var(--settle), width .42s var(--settle), height .42s var(--settle), border-radius .42s var(--settle), box-shadow .3s ease;
+  transition: top .44s var(--close), left .5s var(--close), width .44s var(--close), height .44s var(--close), border-radius .42s var(--settle), box-shadow .3s ease;
 }
 /* At rest the pill's round end crops the corners; a circle follows it. */
 .island:not(.is-open) .island-art { border-radius: 11px; }
@@ -282,7 +328,8 @@ body.island-body {
 /* Beside the cover in either direction of writing. */
 .island-title,
 .island-subtitle { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
-.island-title { font-size: 14px; font-weight: 650; }
+/* The resting title's weight, so one can turn into the other. */
+.island-title { font-size: 14px; font-weight: 600; }
 .island-subtitle { color: rgba(255, 255, 255, .6); font-size: 12px; }
 
 .island-meter {

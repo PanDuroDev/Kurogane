@@ -11,6 +11,7 @@ import { songLyrics } from "../../lib/music-downloads";
 import { formatTime, type MusicLyrics } from "../../lib/music-api";
 import { followWithBlur } from "../../lib/island-glass";
 import { IS_WINDOWS } from "../../lib/platform";
+import { motionReduced } from "../../lib/visual-effects";
 import { Goo } from "../../ui/Goo";
 import { Icon } from "../../ui/Icon";
 import { isLetterboxed, useArtworkAccent, useMusicArt } from "./MusicArt";
@@ -28,6 +29,13 @@ const LYRICS_KEY = "kurogane-island-lyrics";
 
 /** How often the island asks Rust for the song. */
 const POLL_MS = 500;
+
+declare global {
+  interface Window {
+    /** Rust calls this as the island is shown or hidden, so its animation starts at once. */
+    islandAsk?: () => void;
+  }
+}
 
 /** The song's time, run forward between updates while it plays. */
 function useClock(state: IslandState | null, every: number): number {
@@ -92,28 +100,47 @@ export default function MusicIsland() {
     // the two windows proved unreliable on Windows.
     let heard = false;
     let busy = false;
+    let again = false;
     let last = "";
     traceIsland("island page loaded");
     const ask = () => {
-      if (busy) return;
+      if (busy) {
+        again = true;
+        return;
+      }
       busy = true;
       invoke<IslandState | null>("music_island_state")
         .then((next) => {
-          if (!next) return;
+          if (!next) {
+            // Nothing plays any more: the last song leaves with the pill.
+            last = "";
+            setState((song) => (song && song.shown !== false ? { ...song, shown: false } : song));
+            return;
+          }
           if (!heard) traceIsland(`island got the song: ${next.title}`);
           heard = true;
           // Only a change re-renders (the time moves on its own between).
-          const key = `${next.title}|${next.subtitle}|${next.artwork}|${next.status}|${Math.round(next.position)}|${next.duration}|${next.shuffle}|${next.repeat}|${next.tucked}|${next.blurred}`;
+          const key = `${next.title}|${next.subtitle}|${next.artwork}|${next.status}|${Math.round(next.position)}|${next.duration}|${next.shuffle}|${next.repeat}|${next.shown}|${next.tucked}|${next.blurred}`;
           if (key === last) return;
           last = key;
           setState(next);
         })
         .catch(() => {})
-        .finally(() => { busy = false; });
+        .finally(() => {
+          busy = false;
+          if (again) {
+            again = false;
+            ask();
+          }
+        });
     };
+    window.islandAsk = ask;
     ask();
     const timer = window.setInterval(ask, POLL_MS);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      delete window.islandAsk;
+    };
   }, []);
 
   // On Windows the window is transparent and the pill grows inside it;
@@ -165,6 +192,47 @@ export function useTucked(tucked: boolean, send: (command: IslandCommand) => voi
   };
 }
 
+/** Above the screen; a circle with the cover; the pill. */
+export type IslandPhase = "out" | "dot" | "in";
+
+/** Lets a window that has just been shown draw a frame before the circle drops. */
+const START_MS = 50;
+/** The longest a new song's cover holds the circle back. */
+const COVER_WAIT_MS = 700;
+/** The circle's drop (island.css), after which it widens. */
+const DROP_MS = 430;
+/** The pill's narrowing to a circle, before it rises off the screen.
+    Rust hides the window well after both (LEAVE in music/island.rs). */
+const NARROW_MS = 300;
+/** How long a pill that has just arrived shows its song before it tucks away above another app. */
+const GREET_MS = 1900;
+
+/**
+ * The island's way in and out: it drops from the screen's edge as a circle
+ * with the cover, then widens into the pill, and leaves the same way back.
+ * It can turn round at any point.
+ */
+export function useIslandPhase(shown: boolean, coverReady: boolean): IslandPhase {
+  const [phase, setPhase] = useState<IslandPhase>("out");
+  const waiting = phase === "out" && !coverReady;
+  useEffect(() => {
+    const target = shown ? "in" : "out";
+    if (phase === target) return;
+    if (motionReduced()) {
+      setPhase(target);
+      return;
+    }
+    if (phase === "in") {
+      setPhase("dot");
+      return;
+    }
+    const wait = !shown ? NARROW_MS : phase === "dot" ? DROP_MS : waiting ? COVER_WAIT_MS : START_MS;
+    const timer = window.setTimeout(() => setPhase(phase === "out" ? "dot" : target), wait);
+    return () => window.clearTimeout(timer);
+  }, [shown, phase, waiting]);
+  return phase;
+}
+
 /** The pill itself; it opens under the pointer. */
 function IslandPill({ state, stage, send, onState }: {
   state: IslandState;
@@ -173,14 +241,32 @@ function IslandPill({ state, stage, send, onState }: {
   /** Shows a new time at once, before the player's own update. */
   onState: (state: IslandState) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [wantsOpen, setOpen] = useState(false);
   const [dragAt, setDragAt] = useState<number | null>(null);
   const closeTimer = useRef<number | undefined>(undefined);
   const hovered = useRef(false);
-  const tuck = useTucked(Boolean(state.tucked), send);
   const blurred = Boolean(state.blurred);
   const onMove = useMemo(() => (blurred ? followWithBlur(GOO_REACH) : undefined), [blurred]);
   const art = useHeldArt(state.artwork);
+  const shown = state.shown !== false;
+  const moving = useIslandPhase(shown, !state.artwork || art?.src === state.artwork);
+  // Where the window is the pill itself, it just appears.
+  const phase = IS_WINDOWS ? moving : "in";
+  const open = wantsOpen && phase === "in";
+  const tuck = useTucked(Boolean(state.tucked) && phase !== "out", send);
+  // It arrives in full before it tucks away, and leaves from where it is.
+  const [greeted, setGreeted] = useState(!IS_WINDOWS);
+  useEffect(() => {
+    if (phase === "out") setGreeted(false);
+    if (phase !== "in") return;
+    const timer = window.setTimeout(() => setGreeted(true), GREET_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+  const away = tuck.hidden && greeted;
+  // Until then Rust lets the pointer reach the whole pill.
+  useEffect(() => {
+    if (away && shown) send("unpeek");
+  }, [away]);
   const accent = useArtworkAccent(art?.url ?? null);
   const found = useIslandLyrics(state.track);
   // With the song's rests in between, so a line doesn't stay through a solo.
@@ -204,6 +290,15 @@ function IslandPill({ state, stage, send, onState }: {
       setOpen(false);
     }
   }, [tuck.hidden]);
+  useEffect(() => {
+    if (phase !== "in") {
+      window.clearTimeout(closeTimer.current);
+      setOpen(false);
+    } else if (hovered.current) {
+      // The pointer was already there as the pill arrived.
+      onEnter();
+    }
+  }, [phase]);
 
   // A short pause before opening, so passing over the pill doesn't open it,
   // and a longer one before closing, as macOS does.
@@ -261,6 +356,7 @@ function IslandPill({ state, stage, send, onState }: {
 
   const onEnter = () => {
     hovered.current = true;
+    if (phase !== "in") return;
     if (!tuck.enter()) {
       expand();
       return;
@@ -277,7 +373,7 @@ function IslandPill({ state, stage, send, onState }: {
 
   return (
     <div
-      className={`${stage}${state.tucked ? " is-tucked" : ""}${tuck.hidden ? " is-away" : ""}${blurred ? " is-blurred" : ""}${showsLyrics ? " has-lyrics" : ""}`}
+      className={`${stage}${state.tucked ? " is-tucked" : ""}${away ? " is-away" : ""}${greeted ? "" : " is-new"}${phase === "in" ? "" : ` is-${phase}`}${blurred ? " is-blurred" : ""}${showsLyrics ? " has-lyrics" : ""}`}
     >
       {/* The shell moves the pill up and down. */}
       <div
