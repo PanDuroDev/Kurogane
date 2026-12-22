@@ -1,4 +1,8 @@
-//! TopCinema (topcineema.co, formerly topcineema.com and topcinema.guru) provider adapter.
+//! TopCinema (web.topcineema.com, formerly topcineema.co and topcinema.guru) provider adapter.
+//!
+//! The site changes its address every few days. Links the app keeps are always
+//! on [`HOST`]; requests go to the address it answers at now ([`live_url`]),
+//! which is looked up again whenever the site redirects.
 //!
 //! TopCinema is a server-rendered WordPress site (theme `movies2023`) with
 //! Arabic movie and series pages. The site map, as of December 2026:
@@ -35,11 +39,12 @@ use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Rail, Season};
 use dom_query::{Document, Selection};
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 use tauri::AppHandle;
 
 pub const TOPCINEMA_PROVIDER_ID: &str = "topcinema";
+/// The host of every link the app hands out and saves, whatever the address is today.
 const HOST: &str = "topcineema.co";
 const BASE: &str = "https://topcineema.co";
 /// The theme's AJAX handler that returns one server's iframe for a post.
@@ -52,7 +57,72 @@ pub(crate) const SITE: crate::providers::site::Site = crate::providers::site::Si
     hosts: &[HOST],
     image_hosts: &[HOST],
     max_page_bytes: 4 * 1024 * 1024,
+    moves_to: Some(is_own_host),
 };
+
+/// The site's address when this version was written (2026-12-22).
+const FIRST_LIVE_HOST: &str = "web.topcineema.com";
+
+/// `topcineema.<tld>`, with or without a subdomain: the name the site has kept
+/// through its moves. Earlier names are not followed: `topcinema.guru` now
+/// leads to an advertising site.
+fn is_own_host(host: &str) -> bool {
+    matches!(
+        host.split('.').collect::<Vec<_>>().as_slice(),
+        ["topcineema", tld] | [_, "topcineema", tld] if !tld.is_empty()
+    )
+}
+
+fn live_host_slot() -> &'static RwLock<String> {
+    static LIVE: OnceLock<RwLock<String>> = OnceLock::new();
+    LIVE.get_or_init(|| RwLock::new(FIRST_LIVE_HOST.to_owned()))
+}
+
+fn live_host() -> String {
+    live_host_slot()
+        .read()
+        .map(|host| host.clone())
+        .unwrap_or_else(|_| FIRST_LIVE_HOST.to_owned())
+}
+
+/// The same page at the address the site answers at now.
+fn live_url(url: &reqwest::Url) -> Result<reqwest::Url, String> {
+    let mut live = url.clone();
+    live.set_host(Some(&live_host())).map_err(|error| error.to_string())?;
+    Ok(live)
+}
+
+/// How [`crate::providers::site::Site`] words a redirect, which it never follows.
+fn was_redirected(error: &str) -> bool {
+    error.contains("HTTP 3")
+}
+
+/// Runs a request, and once more at the new address when the site has moved.
+/// `request` has to build its URLs with [`live_url`].
+async fn follow_move<T, F, Fut>(request: F) -> Result<T, String>
+where
+    F: Fn() -> Fut,
+    Fut: std::future::Future<Output = Result<T, String>>,
+{
+    let asked = live_host();
+    let error = match request().await {
+        Err(error) if was_redirected(&error) => error,
+        answer => return answer,
+    };
+    // Another request may have found the new address meanwhile.
+    if live_host() == asked {
+        let front = reqwest::Url::parse(&format!("https://{asked}/")).map_err(|error| error.to_string())?;
+        match SITE.moved_host(&front).await {
+            Some(host) if host != asked => {
+                if let Ok(mut live) = live_host_slot().write() {
+                    *live = host;
+                }
+            }
+            _ => return Err(error),
+        }
+    }
+    request().await
+}
 
 /// Posters live under the site's own uploads folder. Saved items may still
 /// name a poster on an earlier host.
@@ -68,7 +138,7 @@ async fn fetch_image(url: &str) -> Result<super::ImageData, String> {
         return Err("Unsupported TopCinema image URL".to_owned());
     }
     let current = site_url(url).ok_or_else(|| "Unsupported TopCinema image URL".to_owned())?;
-    SITE.image(current.as_str()).await
+    follow_move(|| async { SITE.image(live_url(&current)?.as_str()).await }).await
 }
 
 /// A series page can list many seasons; each one is a page request.
@@ -96,13 +166,13 @@ fn clean_text(value: &str) -> String {
     value.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The site moves often: topcinema.guru, then topcineema.com, and on
-/// 2026-12-17 topcineema.net and topcineema.co within hours. Every old host
-/// redirects each path to the same path on the next one, and favourites,
-/// history and downloads still hold the old links, so those move to the
-/// current host. `topcinema` in src/lib/provider-definitions.ts has the same
-/// list.
-const ALIAS_HOSTS: [&str; 7] = [
+/// The site moves often: topcinema.guru, then topcineema.com, on 2026-12-17
+/// topcineema.net and topcineema.co within hours, and web.topcineema.com by
+/// 2026-12-22. Every path stays the same, and favourites, history and
+/// downloads still hold the old links, so all of them become links to
+/// [`HOST`]. `topcinema` in src/lib/provider-definitions.ts has the same list.
+const ALIAS_HOSTS: [&str; 8] = [
+    "web.topcineema.com",
     "www.topcineema.co",
     "topcineema.net",
     "www.topcineema.net",
@@ -118,7 +188,7 @@ fn site_url(value: &str) -> Option<reqwest::Url> {
         .ok()?;
     if parsed
         .host_str()
-        .is_some_and(|host| ALIAS_HOSTS.contains(&host))
+        .is_some_and(|host| is_own_host(host) || ALIAS_HOSTS.contains(&host))
     {
         parsed.set_host(Some(HOST)).ok()?;
     }
@@ -428,7 +498,7 @@ fn category_url(kind: &str, page: u32, genre: Option<&str>) -> Result<String, St
 /// Page loads feed the provider health shown in Settings.
 async fn get_page(path: &str) -> Result<String, String> {
     let url = site_url(path).ok_or_else(|| "Unsupported TopCinema request URL".to_owned())?;
-    SITE.get(&url).await
+    follow_move(|| async { SITE.get(&live_url(&url)?).await }).await
 }
 
 fn ascii_digit(character: char) -> Option<char> {
@@ -854,9 +924,11 @@ async fn fetch_server_embed(
 ) -> Result<Option<String>, String> {
     let endpoint = reqwest::Url::parse(SERVER_ENDPOINT).map_err(|error| error.to_string())?;
     let referer = reqwest::Url::parse(&referer).map_err(|error| error.to_string())?;
-    let body = SITE
-        .post_form(&endpoint, &referer, &[("id", &post_id), ("i", &index)])
-        .await?;
+    let body = follow_move(|| async {
+        SITE.post_form(&live_url(&endpoint)?, &live_url(&referer)?, &[("id", &post_id), ("i", &index)])
+            .await
+    })
+    .await?;
     Ok(parse_server_response(&body))
 }
 
@@ -1251,7 +1323,7 @@ async fn fetch_episode(url: &str) -> Result<EpisodeData, String> {
     let poster = poster(&Document::from(html.as_str()));
     let servers = resolve_servers(&watch, servers).await;
     let sources =
-        crate::providers::embeds::prefer_own_player(sources_from_servers(servers)?, &format!("{BASE}/")).await;
+        crate::providers::embeds::prefer_own_player(sources_from_servers(servers)?, &format!("https://{}/", live_host())).await;
     if sources.is_empty() {
         return Err("TopCinema no longer has a working video for this title. Try another provider.".to_owned());
     }
@@ -2024,6 +2096,34 @@ mod tests {
     }
 
     #[test]
+    fn requests_go_to_the_address_the_site_answers_at() {
+        let kept = work_url("https://web.topcineema.com/series/fringe/").expect("current address");
+        assert_eq!(kept.as_str(), "https://topcineema.co/series/fringe/");
+        let asked = live_url(&kept).expect("live link");
+        assert_eq!(asked.as_str(), "https://web.topcineema.com/series/fringe/");
+        assert!(SITE.owns(&asked));
+        assert!(is_image_host("web.topcineema.com"));
+    }
+
+    #[test]
+    fn a_move_is_followed_only_under_the_sites_own_name() {
+        for host in ["topcineema.co", "web.topcineema.com", "www.topcineema.net", "web2.topcineema.xyz"] {
+            assert!(is_own_host(host), "{host}");
+            let page = work_url(&format!("https://{host}/film/")).expect("a page of the site");
+            assert_eq!(page.as_str(), "https://topcineema.co/film/");
+        }
+        for host in [
+            "hai8g.com", "topcinema.guru", "topcineema.com.evil.example", "topcineema.evil.example",
+            "evil-topcineema.com", "topcineema", "topcineema.", "a.b.topcineema.com",
+        ] {
+            assert!(!is_own_host(host), "{host}");
+        }
+        assert!(was_redirected("TopCinema request failed with HTTP 301 Moved Permanently"));
+        assert!(!was_redirected("TopCinema request failed with HTTP 404 Not Found"));
+        assert!(!was_redirected("TopCinema request failed with HTTP 503 Service Unavailable"));
+    }
+
+    #[test]
     fn a_title_saved_under_an_old_link_opens_like_a_new_one() {
         let html = include_str!("../../tests/fixtures/topcinema/movie.html");
         let old = movie_url().replace(BASE, "https://topcineema.com");
@@ -2105,7 +2205,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires live topcineema.co; run manually or from the live smoke workflow"]
+    #[ignore = "requires the live TopCinema site; run manually or from the live smoke workflow"]
     async fn live_pages_still_match_the_parsers() {
         let home = fetch_home().await.expect("live home parses");
         let movies = &home

@@ -49,6 +49,7 @@ pub(crate) const SITE: Site = Site {
     hosts: &[HOST],
     image_hosts: &[HOST],
     max_page_bytes: 4 * 1024 * 1024,
+    moves_to: None,
 };
 
 /// The browse types: value, label and the listing's path.

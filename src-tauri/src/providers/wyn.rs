@@ -43,6 +43,7 @@ pub(crate) const SITE: Site = Site {
     hosts: &["wyn.ahwaktv.net"],
     image_hosts: &["wyn.ahwaktv.net"],
     max_page_bytes: 4 * 1024 * 1024,
+    moves_to: None,
 };
 
 /// The browse types besides categories.

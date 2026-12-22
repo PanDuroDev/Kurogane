@@ -47,6 +47,7 @@ const SITE: Site = Site {
     hosts: &["www.youtube.com"],
     image_hosts: &["i.ytimg.com", "image.tmdb.org"],
     max_page_bytes: 4 * 1024 * 1024,
+    moves_to: None,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]

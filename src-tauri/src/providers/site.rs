@@ -13,6 +13,8 @@ use std::time::Duration;
 pub(crate) const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const PAGE_TYPES: &str = "text/html,application/xhtml+xml,*/*;q=0.8";
 const IMAGE_MAX_BYTES: usize = 6 * 1024 * 1024;
+/// How many addresses a moved site may pass through.
+const MAX_MOVES: usize = 5;
 
 /// One scraped website.
 pub(crate) struct Site {
@@ -25,6 +27,9 @@ pub(crate) struct Site {
     /// Exact hosts that serve its posters (often a separate CDN).
     pub image_hosts: &'static [&'static str],
     pub max_page_bytes: usize,
+    /// Recognises the site's other hosts, for a site that changes its address
+    /// often. See [`Site::moved_host`].
+    pub moves_to: Option<fn(&str) -> bool>,
 }
 
 fn client() -> Result<&'static reqwest::Client, String> {
@@ -65,12 +70,36 @@ fn status_failure(name: &str, status: reqwest::StatusCode) -> RequestFailure {
 impl Site {
     /// Whether a page URL belongs to this site.
     pub fn owns(&self, url: &reqwest::Url) -> bool {
-        plain_https(url) && host_of(url).is_some_and(|host| self.hosts.contains(&host.as_str()))
+        plain_https(url)
+            && host_of(url).is_some_and(|host| self.hosts.contains(&host.as_str()) || self.may_move_to(&host))
+    }
+
+    fn may_move_to(&self, host: &str) -> bool {
+        self.moves_to.is_some_and(|known| known(host))
+    }
+
+    /// Where the site lives now, found by following the redirects of the page
+    /// `from`. Only hosts the site itself recognises are followed: an address
+    /// it gave up may lead anywhere.
+    pub async fn moved_host(&self, from: &reqwest::Url) -> Option<String> {
+        let mut url = from.clone();
+        for _ in 0..MAX_MOVES {
+            if !self.owns(&url) {
+                return None;
+            }
+            let response = client().ok()?.get(url.clone()).header("accept", PAGE_TYPES).send().await.ok()?;
+            if !response.status().is_redirection() {
+                return if response.status().is_success() { host_of(&url) } else { None };
+            }
+            let location = response.headers().get("location")?.to_str().ok()?;
+            url = url.join(location).ok()?;
+        }
+        None
     }
 
     pub fn owns_image_host(&self, host: &str) -> bool {
         let host = host.trim_end_matches('.').to_ascii_lowercase();
-        self.image_hosts.contains(&host.as_str())
+        self.image_hosts.contains(&host.as_str()) || self.may_move_to(&host)
     }
 
     pub fn layout_changed(&self, flow: &str, expected: &str) -> String {
@@ -256,6 +285,7 @@ mod tests {
         hosts: &["example.com", "www.example.com"],
         image_hosts: &["img.example.com"],
         max_page_bytes: 1024,
+        moves_to: None,
     };
 
     fn url(value: &str) -> reqwest::Url {
@@ -308,5 +338,18 @@ mod tests {
         }
         assert!(SITE.owns_image_host("img.example.com"));
         assert!(!SITE.owns_image_host("example.com"));
+    }
+
+    #[test]
+    fn a_site_that_moves_owns_the_hosts_it_recognises() {
+        fn moved(host: &str) -> bool {
+            host == "example.net"
+        }
+        let site = Site { moves_to: Some(moved), ..SITE };
+        assert!(site.owns(&url("https://example.net/movie/1")));
+        assert!(site.owns_image_host("example.net"));
+        assert!(!site.owns(&url("http://example.net/")));
+        assert!(!site.owns(&url("https://example.org/")));
+        assert!(!SITE.owns(&url("https://example.net/")));
     }
 }
