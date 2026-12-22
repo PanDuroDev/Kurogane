@@ -123,9 +123,9 @@
   gap: 8px;
   box-sizing: border-box;
   min-height: var(--bottom-nav-height);
-  padding: 7px;
+  padding: calc(var(--bottom-nav-gap) - 1px);
   border: 1px solid var(--line-strong);
-  border-radius: 22px;
+  border-radius: var(--bottom-nav-radius);
   background: var(--panel);
   box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
   animation: selection-bar-in var(--motion-menu) var(--ease-out);
@@ -134,10 +134,10 @@
 .selection-bar .selection-count { white-space: nowrap; }
 .selection-bar-button {
   justify-self: start;
-  min-height: 44px;
-  padding: 0 14px;
+  min-height: calc(var(--bottom-nav-height) - 2 * var(--bottom-nav-gap));
+  padding: 0 18px;
   border: 0;
-  border-radius: var(--radius-surface);
+  border-radius: var(--bottom-nav-item-radius);
   background: transparent;
   color: var(--accent-text, var(--accent));
   font: inherit;

@@ -395,7 +395,11 @@
 /* ---------- Floating iOS-inspired phone bottom navigation ---------- */
 
 .app[data-shell="phone"] {
-  --bottom-nav-height: 68px;
+  --bottom-nav-height: 64px;
+  /* The bar is a capsule, and what is in it follows its curve at an even gap. */
+  --bottom-nav-gap: 4px;
+  --bottom-nav-radius: calc(var(--bottom-nav-height) / 2);
+  --bottom-nav-item-radius: calc(var(--bottom-nav-radius) - var(--bottom-nav-gap));
 }
 
 .app[data-shell="phone"][data-phone-nav="true"] .app-main {
@@ -415,10 +419,11 @@
   z-index: 40;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  gap: 2px;
   box-sizing: border-box;
-  padding: 6px;
-  border: 1px solid var(--line-strong);
+  min-height: var(--bottom-nav-height);
+  padding: var(--bottom-nav-gap);
+  border-radius: var(--bottom-nav-radius);
   box-shadow: 0 8px 28px rgba(0, 0, 0, .18), 0 1px 3px rgba(0, 0, 0, .10);
 }
 
@@ -428,10 +433,10 @@
   align-content: center;
   gap: 3px;
   min-width: 0;
-  min-height: 54px;
+  min-height: calc(var(--bottom-nav-height) - 2 * var(--bottom-nav-gap));
   padding: 4px 2px;
   border: 0;
-  border-radius: var(--radius-card);
+  border-radius: var(--bottom-nav-item-radius);
   background: transparent;
   color: var(--muted);
   font-size: 0.6875rem;
@@ -441,11 +446,6 @@
 .app[data-shell="phone"] .bottom-nav-item:hover {
   background: var(--accent-tint);
   color: var(--text);
-}
-
-.app[data-shell="phone"] .bottom-nav-item.is-active {
-  border-radius: var(--radius-card);
-  box-shadow: none;
 }
 
 .app[data-shell="phone"] .bottom-nav-item:focus-visible {
