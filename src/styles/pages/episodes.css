@@ -317,6 +317,57 @@ html body .ep-card.is-sidebar .ep-status-toggle:not(.is-watched) {
   html body .watch-side { position: relative; top: auto; contain: none; }
 }
 
+/* ── A title with one video ─────────────────────────────────────────────
+   One wide row in place of the list: the film or the episode, how far it was
+   watched, and its download. */
+html body .episodes.is-single > .section-head { margin: 0 0 12px; }
+.ep-single {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  padding-inline-end: 14px;
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.ep-card.is-single { flex: 1 1 0; }
+.ep-card.is-single .ep-card-play {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-inline-end: 50px;
+  border-radius: var(--radius-media);
+}
+.ep-card.is-single .ep-card-play:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; }
+.ep-card.is-single .ep-thumb { flex: 0 0 clamp(116px, 26%, 220px); border-radius: var(--radius-media); }
+.ep-card.is-single .ep-text { flex: 1 1 0; gap: 3px 8px; }
+.ep-card.is-single .ep-num { flex: 0 0 100%; font-size: var(--font-size-callout); }
+.ep-card.is-single :is(.ep-name, .ep-note) { color: var(--muted); font-size: var(--font-size-sm); }
+/* The only thing to press here, so it always shows. */
+html body .ep-card.is-single .ep-play-glyph { display: grid; opacity: 1; transform: none; }
+html body .ep-card.is-single .ep-status-toggle {
+  --size: 28px;
+  inset-block: 0;
+  inset-inline-end: 8px;
+  margin-block: auto;
+  opacity: 1;
+}
+html body .ep-card.is-single .ep-status-toggle:not(.is-watched) {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 35%, transparent);
+  color: var(--text);
+}
+
+@media (max-width: 339px) {
+  .ep-single { gap: 2px; padding: 8px; padding-inline-end: 4px; }
+  .ep-card.is-single .ep-card-play { gap: 10px; padding-inline-end: 32px; }
+  .ep-card.is-single .ep-thumb { flex-basis: 76px; }
+  .ep-card.is-single .ep-num { font-size: var(--font-size-md); }
+  html body .ep-card.is-single .ep-play-glyph { width: 28px; height: 28px; }
+  html body .ep-card.is-single .ep-status-toggle { --size: 24px; inset-inline-end: 2px; }
+}
+
 /* ── Pages of episodes ──────────────────────────────────────────────────── */
 .episode-pagination { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 20px 0 8px; }
 .watch-side .episode-pagination { margin: 0; padding: 8px; box-shadow: inset 0 .5px 0 var(--line); }

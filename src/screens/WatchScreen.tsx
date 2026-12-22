@@ -4,9 +4,9 @@ import EpisodeCard, { episodeTitle } from "../components/anime/EpisodeCard";
 import EpisodeDownloadButton from "../components/anime/EpisodeDownloadButton";
 import { Icon } from "../ui/Icon";
 import { canMove } from "../lib/motion";
-import { readProgress, setEpisodeManualWatched, type Anime, type Episode } from "../lib/api";
+import { readProgress, setEpisodeManualWatched, type Anime } from "../lib/api";
 import { armEpisodeAutoplay } from "../lib/episode-autoplay";
-import { canonicalWorkIdFromMetadata, type ProgressIdentityFields } from "../lib/media-identity";
+import { movieEpisode, progressIdentityFor } from "../lib/title-video";
 import { BackButton } from "../ui/Button";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
 import { SectionHead } from "../ui/Heading";
@@ -17,21 +17,25 @@ import { englishDescription, englishGenres, westernDigits } from "../lib/english
 import { providerDefinition } from "../lib/provider-definitions";
 
 
-function progressIdentityFor(
-  data: Anime,
-  item: { id?: string; url: string },
-): ProgressIdentityFields {
-  const providerId = data.provider ?? "anime3rb";
-  return {
-    providerId,
-    mediaId: data.id ?? providerId + ":" + data.url,
-    canonicalWorkId: canonicalWorkIdFromMetadata(data.metadata),
-    playbackItemId: item.id ?? providerId + ":" + item.url,
-    mediaUrl: data.url,
-  };
-}
-
 const normalizeEpisodeNumberQuery = (query: string) => westernDigits(query).trim();
+
+/** Under the player: what the title is about. */
+function WatchDetails({ data, heading }: { data: Anime; heading: string }) {
+  const description = englishDescription(data.description, data.metadata?.synopsis, data.provider);
+  const genres = englishGenres(data.genres, data.provider);
+  if (!description && genres.length === 0) return null;
+  return (
+    <section className="watch-details" aria-labelledby="watch-details-heading">
+      <h2 id="watch-details-heading">{heading}</h2>
+      {genres.length > 0 && (
+        <ul className="watch-details-genres" aria-label="Genres">
+          {genres.map((genre) => <li key={genre} dir="auto">{genre}</li>)}
+        </ul>
+      )}
+      {description && <p className="watch-details-desc" dir="auto">{description}</p>}
+    </section>
+  );
+}
 
 export type WatchScreenProps = {
   url: string;
@@ -136,27 +140,21 @@ export default function WatchScreen({
   if (!data) return <WatchSkeleton onBack={onBack} />;
 
   if (mediaId) {
-    const movie = data.kind === "movie" && data.id === mediaId ? data.playbackItem : null;
-    if (!movie) {
+    const playbackEpisode = data.id === mediaId ? movieEpisode(data) : null;
+    if (!playbackEpisode) {
       return <div className="watch-page">{backBar}<ErrorState message="This movie has no video to play right now." onRetry={retry} /></div>;
     }
-    const playbackEpisode: Episode = {
-      id: movie.id,
-      number: movie.number,
-      name: movie.title,
-      url: movie.url,
-    };
     return (
       <div className="watch-page">
         <div className="watch-bar">
           <BackButton label="Back to movie" onClick={onBack} />
           <div className="watch-title">
-            <h1>{data.name}</h1>
+            <h1 dir="auto">{data.name}</h1>
             <span>Movie</span>
           </div>
           <EpisodeDownloadButton anime={data} episode={playbackEpisode} />
         </div>
-        <div className="watch-layout">
+        <div className="watch-layout is-single">
           <div className="watch-main">
             <Player
               url={playbackEpisode.url}
@@ -169,6 +167,7 @@ export default function WatchScreen({
               progressIdentity={progressIdentityFor(data, playbackEpisode)}
               onProgressSaved={onProgressSaved}
             />
+            <WatchDetails data={data} heading="About this movie" />
           </div>
         </div>
       </div>
@@ -188,8 +187,8 @@ export default function WatchScreen({
   const globalIndex = data.episodes.findIndex((item) =>
     current.id && item.id ? item.id === current.id : item.url === current.url
   );
-  const description = englishDescription(data.description, data.metadata?.synopsis, data.provider);
-  const genres = englishGenres(data.genres, data.provider);
+  // One video: nothing to list beside the player or to go on to.
+  const single = data.episodes.length === 1;
   const isAnime = data.provider == null || providerDefinition(data.provider)?.anime === true;
   const previous = globalIndex > 0 ? data.episodes[globalIndex - 1] : undefined;
   const next = globalIndex >= 0 ? data.episodes[globalIndex + 1] : undefined;
@@ -204,7 +203,7 @@ export default function WatchScreen({
           <span dir="auto">{episodeTitle(current.name, current.number, data.provider)}</span>
         </div>
         <EpisodeDownloadButton anime={data} episode={current} />
-        <nav className="watch-nav" aria-label="Episode navigation">
+        {!single && <nav className="watch-nav" aria-label="Episode navigation">
           <button className="ghost" type="button" disabled={!previous || !onSelectEpisode} onClick={() => {
             if (!previous) return;
             armEpisodeAutoplay(previous.url);
@@ -221,10 +220,10 @@ export default function WatchScreen({
             <span className="watch-nav-label">Next</span>
             <span className="watch-nav-icon"><Icon name="chevron-right" size={16} /></span>
           </button>
-        </nav>
+        </nav>}
       </div>
 
-      <div className="watch-layout">
+      <div className={single ? "watch-layout is-single" : "watch-layout"}>
         <div className="watch-main">
           <Player
             url={current.url}
@@ -236,17 +235,9 @@ export default function WatchScreen({
             progressIdentity={progressIdentityFor(data, current)}
             onProgressSaved={onProgressSaved}
           />
-          <section className="watch-details" aria-labelledby="watch-details-heading">
-            <h2 id="watch-details-heading">{isAnime ? "About this anime" : "About this title"}</h2>
-            {genres.length > 0 && (
-              <ul className="watch-details-genres" aria-label="Genres">
-                {genres.map((genre) => <li key={genre} dir="auto">{genre}</li>)}
-              </ul>
-            )}
-            {description && <p className="watch-details-desc" dir="auto">{description}</p>}
-          </section>
+          <WatchDetails data={data} heading={isAnime ? "About this anime" : "About this title"} />
         </div>
-        <aside className="watch-side" aria-labelledby="watch-episodes-heading">
+        {!single && <aside className="watch-side" aria-labelledby="watch-episodes-heading">
           <SectionHead id="watch-episodes-heading" title="Episodes" count={seasonEpisodes.length}>
             <label className="side-episode-search">
               <input
@@ -297,7 +288,7 @@ export default function WatchScreen({
             )}
           </div>
           <EpisodePager className="watch-episode-pagination" page={activeSidebarPage} perPage={EPISODES_PER_PAGE} total={filteredEpisodes.length} onPage={setSidebarPage} />
-        </aside>
+        </aside>}
       </div>
     </div>
   );

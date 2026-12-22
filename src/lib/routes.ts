@@ -1,5 +1,7 @@
 import type { MediaKind } from "./providers";
-import { CATALOG_TYPES, PROVIDER_DEFINITIONS, providerDefinition } from "./provider-definitions.ts";
+import {
+  CATALOG_TYPES, PROVIDER_DEFINITIONS, PROVIDER_SECTIONS, providerDefinition, type ProviderSection,
+} from "./provider-definitions.ts";
 
 const SITE_HOSTS = new Set(["anime3rb.com", "www.anime3rb.com"]);
 const LOCAL_APP_HOSTS = new Set(["localhost", "127.0.0.1", "tauri.localhost"]);
@@ -22,9 +24,12 @@ const MUSIC_SOURCES: ReadonlySet<string> = new Set(["youtube", "audius", "animet
 const REGISTERED_PROVIDER_IDS = new Set(PROVIDER_DEFINITIONS.map((definition) => definition.id));
 
 export type AppRoute =
+  /** The Anime page. It keeps the address it had as the app's only catalogue page. */
   | { kind: "home" }
-  | { kind: "search"; query: string; provider?: string }
-  | { kind: "browse"; page: number; genre?: string; catalogType?: string; sort?: string; ascending?: boolean | null }
+  | { kind: "movies" }
+  /** `section`: only that page's providers are searched. */
+  | { kind: "search"; query: string; provider?: string; section?: ProviderSection }
+  | { kind: "browse"; page: number; provider?: string; genre?: string; catalogType?: string; sort?: string; ascending?: boolean | null }
   | { kind: "anime"; url: string; seasonNumber?: number }
   | { kind: "watch"; url: string; number: number; seasonNumber?: number }
   | { kind: "watch-media"; url: string; mediaId: string }
@@ -131,13 +136,17 @@ function parseAppUrl(url: URL): AppRoute {
   }
 
   if (segments.length === 1 && segments[0] === "search") {
-    if (!hasOnlyQueryKeys(url, ["q", "provider"])) return notFound(url.pathname);
+    if (!hasOnlyQueryKeys(url, ["q", "provider", "in"])) return notFound(url.pathname);
     const values = url.searchParams.getAll("q");
     if (values.length !== 1) return notFound(url.pathname);
     const providerValues = url.searchParams.getAll("provider");
     if (providerValues.length > 1) return notFound(url.pathname);
     const provider = providerValues[0];
     if (provider !== undefined && !PROVIDER_ID_PATTERN.test(provider)) return notFound(url.pathname);
+
+    const sectionValues = url.searchParams.getAll("in");
+    const section = PROVIDER_SECTIONS.find((name) => name === sectionValues[0]);
+    if (sectionValues.length > 1 || (sectionValues.length === 1 && !section)) return notFound(url.pathname);
 
     const query = values[0].trim();
     if (
@@ -148,7 +157,7 @@ function parseAppUrl(url: URL): AppRoute {
       return notFound(url.pathname);
     }
 
-    return provider ? { kind: "search", query, provider } : { kind: "search", query };
+    return { kind: "search", query, ...(provider ? { provider } : {}), ...(section ? { section } : {}) };
   }
 
   if (segments[0] === "music" && segments.length <= 2) {
@@ -176,6 +185,10 @@ function parseAppUrl(url: URL): AppRoute {
       };
     }
     return notFound(url.pathname);
+  }
+
+  if (segments.length === 1 && segments[0] === "movies") {
+    return url.search ? notFound(url.pathname) : { kind: "movies" };
   }
 
   if (segments.length === 1 && segments[0] === "library") {
@@ -224,7 +237,11 @@ function parseAppUrl(url: URL): AppRoute {
   }
 
   if (segments.length === 1 && segments[0] === "browse") {
-    if (!hasOnlyQueryKeys(url, ["page", "genre", "type", "sort", "ascending"])) return notFound(url.pathname);
+    if (!hasOnlyQueryKeys(url, ["provider", "page", "genre", "type", "sort", "ascending"])) return notFound(url.pathname);
+    const browseProviders = url.searchParams.getAll("provider");
+    if (browseProviders.length > 1 || (browseProviders.length === 1 && !REGISTERED_PROVIDER_IDS.has(browseProviders[0]))) {
+      return notFound(url.pathname);
+    }
     const pageValues = url.searchParams.getAll("page");
     const genreValues = url.searchParams.getAll("genre");
     const typeValues = url.searchParams.getAll("type");
@@ -258,6 +275,7 @@ function parseAppUrl(url: URL): AppRoute {
     return {
       kind: "browse",
       page,
+      ...(browseProviders.length ? { provider: browseProviders[0] } : {}),
       ...(genre ? { genre } : {}),
       ...(catalogType ? { catalogType } : {}),
       ...(sort ? { sort } : {}),
@@ -481,6 +499,7 @@ export function serializeRoute(route: AppRoute): string | null {
         if (!PROVIDER_ID_PATTERN.test(route.provider)) return null;
         params.set("provider", route.provider);
       }
+      if (route.section) params.set("in", route.section);
       return "/search?" + params.toString();
     }
     case "music": {
@@ -495,6 +514,8 @@ export function serializeRoute(route: AppRoute): string | null {
       const search = params.toString();
       return "/music/search" + (search ? "?" + search : "");
     }
+    case "movies":
+      return "/movies";
     case "library":
       return "/library";
     case "history":
@@ -527,11 +548,13 @@ export function serializeRoute(route: AppRoute): string | null {
         (route.genre !== undefined && !isValidGenre(route.genre)) ||
         (route.catalogType !== undefined && !SUPPORTED_CATALOG_TYPES.has(route.catalogType)) ||
         (route.genre !== undefined && route.catalogType !== undefined) ||
-        (route.sort !== undefined && !isValidSortValue(route.sort))
+        (route.sort !== undefined && !isValidSortValue(route.sort)) ||
+        (route.provider !== undefined && !REGISTERED_PROVIDER_IDS.has(route.provider))
       ) {
         return null;
       }
       const params = new URLSearchParams();
+      if (route.provider) params.set("provider", route.provider);
       if (route.page > 1) params.set("page", String(route.page));
       if (route.genre) params.set("genre", route.genre);
       if (route.catalogType) params.set("type", route.catalogType);

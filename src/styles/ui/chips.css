@@ -1,0 +1,46 @@
+/* A row of capsules to choose one from: the provider on Movies & TV, and
+   where a search looks. It scrolls sideways, to the edges of the page. */
+.chips {
+  display: flex;
+  gap: 18px;
+  min-width: 0;
+  margin-block: 0 18px;
+  /* Room for the focus ring, which a scrolling row would cut. */
+  padding: 4px;
+  margin-inline: -4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chips-group { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.chips-group + .chips-group { padding-inline-start: 18px; box-shadow: inset 1px 0 0 var(--line); }
+.chips-name { margin-inline-end: 4px; color: var(--muted); font-size: var(--font-size-sm); white-space: nowrap; }
+html body .chips .chip {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+html body .chips .chip:hover { background: color-mix(in srgb, var(--text) 14%, transparent); }
+html body .chips .chip:active { transform: scale(.96); }
+html body .chips .chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+html body .chips .chip[aria-pressed="true"] { background: var(--accent-fill); color: #fff; }
+
+@media (max-width: 1100px) {
+  .chips { gap: 10px; }
+  .chips-group + .chips-group { padding-inline-start: 10px; }
+  .chips-name { display: none; }
+}
+@media (max-width: 720px) {
+  html body .chips .chip { min-height: 38px; }
+}

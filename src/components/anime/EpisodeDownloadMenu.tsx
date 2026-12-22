@@ -9,6 +9,7 @@ import {
   type EpisodeDownloadOption,
 } from "../../lib/episode-downloads";
 import { episodeNumber } from "../../lib/episode-url";
+import { movieEpisode } from "../../lib/title-video";
 import { providerIdFromUrl } from "../../lib/media-identity";
 import { ContextMenu, type ContextMenuItem } from "../../ui/ContextMenu";
 import { qualityItems } from "./EpisodeDownloadButton";
@@ -23,8 +24,8 @@ async function loadChoices(url: string, titleUrl: string) {
 function episodeOf(anime: Anime, url: string): Episode {
   const listed = anime.episodes.find((entry) => entry.url === url);
   if (listed) return listed;
-  const movie = anime.playbackItem;
-  if (movie?.url === url) return { id: movie.id, number: movie.number, name: movie.title, url };
+  const movie = movieEpisode(anime);
+  if (movie?.url === url) return movie;
   if (providerIdFromUrl(url) !== "anime3rb") throw new Error("This episode is no longer listed. Open its title to download it.");
   const number = episodeNumber(url);
   return { number, name: `Episode ${number}`, url };

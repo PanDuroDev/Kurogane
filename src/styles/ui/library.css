@@ -10,8 +10,12 @@
 /* The Library tab: one row for each list. */
 .library-links { --row-art: 24px; }
 .library-links .library-row-button { min-height: 52px; }
-.library-links svg:first-child { justify-self: center; color: var(--accent); }
-.library-links svg:last-child { color: var(--muted); }
+.library-links .library-row-button > svg { justify-self: center; color: var(--accent); }
+.library-links-end { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.library-links-end .library-row-detail { font-size: var(--font-size-sm); font-variant-numeric: tabular-nums; }
+/* What airs next, under the links to the lists. */
+.library-next { margin-top: 28px; }
+.library-next-when { color: var(--accent-text, var(--accent)); font-size: var(--font-size-sm); font-weight: 600; white-space: nowrap; }
 .library-links .library-row-title { font-weight: 500; }
 
 /* ---------- Grouped list ---------- */

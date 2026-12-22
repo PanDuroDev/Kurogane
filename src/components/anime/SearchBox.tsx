@@ -1,7 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 import type { Card } from "../../lib/api";
-import { getSelectedProvider, subscribeProvider } from "../../lib/provider-selection";
-import { providerDisplayName } from "../../lib/provider-definitions";
+import { getSectionProvider, getSelectedProvider, subscribeProvider } from "../../lib/provider-selection";
+import { providerDisplayName, providerSection, SECTION_NAMES, type ProviderSection } from "../../lib/provider-definitions";
 import { groupCard, type SearchGroup } from "../../lib/search-grouping";
 import { cleanSearchText } from "../../lib/search-text";
 import { SUGGESTION_TIMEOUT_MS, useUnifiedSearch } from "../../lib/unified-search";
@@ -17,8 +17,15 @@ export const SUGGESTION_DELAY_MS = 280;
 /** The pause when titles that match already show: there is less hurry to ask again. */
 export const SUGGESTION_DELAY_WITH_TITLES_MS = 550;
 
-/** Label of the menu entry that searches every provider switched on in Settings. */
+/** Label of the menu entry that searches every provider switched on in Settings; a catalogue page's is its name. */
 const ALL_PROVIDERS = "All providers";
+
+/** What the field looks for: everything, or one catalogue page's titles. */
+const WORDING = {
+  all: { form: "Anime search", placeholder: "Search anime, movies, series…" },
+  anime: { form: "Anime search", placeholder: "Search anime…" },
+  movies: { form: "Movies and TV search", placeholder: "Search movies and series…" },
+} as const;
 
 /** Episode number, then every provider the title was found on. */
 function suggestionMeta(card: Card, group: SearchGroup | undefined, names: ReadonlyMap<string, string>): string {
@@ -31,11 +38,13 @@ function suggestionMeta(card: Card, group: SearchGroup | undefined, names: Reado
  * Choosing a title opens it; Enter or the first row opens the results page.
  * Search looks in every provider switched on in Settings at once, and each
  * title says which providers have it. The provider button in the lifted
- * field narrows one search to a single provider.
+ * field narrows one search to a single provider. On a catalogue page,
+ * `section` keeps it to that page's providers.
  */
 export default function SearchBox({
   value,
   provider: shownProvider,
+  section,
   onChange,
   onSearch,
   onOpenTitle,
@@ -43,18 +52,23 @@ export default function SearchBox({
   value: string;
   /** The provider of the results page on screen, when it isn't the selected one. */
   provider?: string;
+  section?: ProviderSection;
   onChange: (value: string) => void;
   onSearch: (text: string, provider?: string) => void;
   onOpenTitle: (url: string) => void;
 }) {
-  const selectedProvider = useSyncExternalStore(subscribeProvider, getSelectedProvider, getSelectedProvider);
-  const providers = useRegisteredProviders() ?? [];
+  const snapshot = () => (section ? getSectionProvider(section) : getSelectedProvider());
+  const selectedProvider = useSyncExternalStore(subscribeProvider, snapshot, snapshot);
+  const registered = useRegisteredProviders() ?? [];
+  const providers = section ? registered.filter(({ id }) => providerSection(id) === section) : registered;
+  const wording = WORDING[section ?? "all"];
+  const everyProvider = section ? SECTION_NAMES[section] : ALL_PROVIDERS;
   // A provider picked here, for this search only; `null` searches every
   // provider switched on in Settings.
   const [picked, setPicked] = useState<string | null>(null);
   // Each search starts from the results page on screen: its one provider, or every provider.
   const field = useSearchField({ onLift: () => setPicked(shownProvider ?? null) });
-  const targets = useSearchTargets(picked ?? undefined);
+  const targets = useSearchTargets(picked ?? undefined, section);
   const query = cleanSearchText(value);
   const wantsTitles = field.active && query.length >= 2;
 
@@ -85,17 +99,17 @@ export default function SearchBox({
       field={field}
       value={value}
       query={query}
-      formLabel="Anime search"
+      formLabel={wording.form}
       label="Search"
-      placeholder="Search anime, movies, series…"
+      placeholder={wording.placeholder}
       onChange={onChange}
       onSearch={() => (picked ? onSearch(query, picked) : onSearch(query))}
       scopes={providers.length > 1 ? {
         label: "Search provider",
         buttonLabel: "Search provider",
-        options: [{ value: null, label: ALL_PROVIDERS }, ...providers.map(({ id, name }) => ({ value: id, label: name }))],
+        options: [{ value: null, label: everyProvider }, ...providers.map(({ id, name }) => ({ value: id, label: name }))],
         value: picked,
-        valueLabel: picked ? providerDisplayName(picked, providers) : ALL_PROVIDERS,
+        valueLabel: picked ? providerDisplayName(picked, providers) : everyProvider,
         everything: null,
         onPick: setPicked,
       } : undefined}

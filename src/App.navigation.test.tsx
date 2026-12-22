@@ -2,8 +2,9 @@ import { fireEvent } from "@testing-library/react";
 import { exit, onBackButtonPress } from "@tauri-apps/api/app";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { isTauri, invoke } from "@tauri-apps/api/core";
-import { beforeEach, expect, it, vi } from "vitest";
-import { removeProgress, saveProgress } from "./lib/api";
+import { beforeEach, expect, it, vi, onTestFinished } from "vitest";
+import { setRegisteredProviderIds } from "./lib/provider-definitions";
+import { removeProgress, resetProviderRegistryCache, saveProgress } from "./lib/api";
 import { createAccount, signInToAccount, signOut } from "./lib/accounts";
 import * as musicPlayer from "./lib/music-player";
 import { readAutoNextPreference } from "./lib/auto-next";
@@ -670,7 +671,7 @@ it("opens an accessible shared app navigation drawer and restores trigger focus 
   await user.click(trigger);
 
   const dialog = screen.getByRole("dialog", { name: "App navigation" });
-  const homeLink = within(dialog).getByRole("button", { name: "Home" });
+  const homeLink = within(dialog).getByRole("button", { name: "Anime" });
   expect(dialog.getAttribute("aria-modal")).toBe("true");
   expect(document.activeElement).toBe(homeLink);
   expect(document.body.style.overflow).toBe("hidden");
@@ -707,7 +708,7 @@ it("keeps global search on Settings and Anime details and hides it only on Watch
   expect(await screen.findByRole("heading", { name: "Settings" })).toBeTruthy();
   expect(screen.getByRole("search", { name: "Anime search" })).toBeTruthy();
 
-  await selectMenuDestination(user, "Home");
+  await selectMenuDestination(user, "Anime");
   expect(await screen.findByRole("search", { name: "Anime search" })).toBeTruthy();
   await user.click((await screen.findAllByRole("button", { name: "Navigation Fixture" }))[0]);
   expect(await screen.findByRole("heading", { name: "Navigation Fixture" })).toBeTruthy();
@@ -850,13 +851,13 @@ it("opens Library as a page on phones, and its lists lead back to it", async () 
   expect((document.querySelector(".app") as HTMLElement).dataset.phoneNav).toBe("true");
   const tabs = () => within(screen.getByRole("navigation", { name: "Primary" }));
   expect(tabs().getAllByRole("button").map((button) => button.textContent))
-    .toEqual(["Home", "Browse", "Music", "Schedule", "Library"]);
+    .toEqual(["Anime", "Movies", "Browse", "Music", "Library"]);
 
   await user.click(tabs().getByRole("button", { name: "Library" }));
   const library = (await screen.findByRole("heading", { name: "Library" })).closest("section")!;
   expect(window.location.pathname).toBe("/library");
   expect(within(library).getAllByRole("button").map((button) => button.textContent))
-    .toEqual(["History", "Favorites", "Watchlist", "Downloads"]);
+    .toEqual(["ScheduleUpcoming", "History", "Favorites", "Watchlist", "Downloads"]);
 
   await user.click(within(library).getByRole("button", { name: "History" }));
   expect(await screen.findByRole("heading", { name: "Watch history" })).toBeTruthy();
@@ -866,6 +867,88 @@ it("opens Library as a page on phones, and its lists lead back to it", async () 
   await user.click(screen.getByRole("button", { name: "Back" }));
   expect(await screen.findByRole("heading", { name: "Library" })).toBeTruthy();
   expect(window.location.pathname).toBe("/library");
+
+  // Schedule is one of the lists now, not a tab.
+  await user.click(screen.getByRole("button", { name: /^Schedule/ }));
+  expect(await screen.findByRole("heading", { name: "Upcoming releases" })).toBeTruthy();
+  expect(tabs().getByRole("button", { name: "Library" }).getAttribute("aria-current")).toBe("page");
+  await user.click(screen.getByRole("button", { name: "Back" }));
+  expect(await screen.findByRole("heading", { name: "Library" })).toBeTruthy();
+});
+
+it("keeps anime and movies on pages of their own, each with its provider and search", async () => {
+  configureRequests();
+  setViewport(390, 844);
+  const user = userEvent.setup();
+  render(<App />);
+  const askedOf = (command: string) => mockInvoke.mock.calls.filter(([name]) => name === command).map(([, args]) => (args as { provider: string }).provider);
+
+  expect(await screen.findByRole("heading", { level: 1, name: "Anime" })).toBeTruthy();
+  expect(screen.queryByRole("group", { name: "Anime provider" })).toBeNull();
+  const tabs = within(screen.getByRole("navigation", { name: "Primary" }));
+  await user.click(tabs.getByRole("button", { name: "Movies" }));
+  expect(await screen.findByRole("heading", { level: 1, name: "Movies & TV" })).toBeTruthy();
+  expect(window.location.pathname).toBe("/movies");
+  await waitFor(() => expect(askedOf("home").slice(-1)[0]).toBe("topcinema"));
+
+  // Another provider is picked on the page, and Anime keeps its own.
+  await user.click(within(screen.getByRole("group", { name: "Movies & TV provider" })).getByRole("button", { name: "Akwam" }));
+  await waitFor(() => expect(askedOf("home").slice(-1)[0]).toBe("akwam"));
+  expect(screen.queryByRole("search", { name: "Anime search" })).toBeNull();
+
+  // Browse opens on the same catalogue.
+  await user.click(tabs.getByRole("button", { name: "Browse" }));
+  expect(await screen.findByRole("heading", { name: "All titles" })).toBeTruthy();
+  expect(window.location.search).toBe("?provider=akwam");
+  await user.click(tabs.getByRole("button", { name: "Movies" }));
+
+  await user.type(within(screen.getByRole("search", { name: "Movies and TV search" })).getByRole("combobox"), "sample{Enter}");
+  await waitFor(() => expect(window.location.pathname + window.location.search).toBe("/search?q=sample&in=movies"));
+  await waitFor(() => expect(askedOf("search").length).toBeGreaterThan(0));
+  expect(askedOf("search")).not.toContain("anime3rb");
+});
+
+it("searches only the providers of the page it started from, also from a title and the saved lists", async () => {
+  configureRequests();
+  const answer = mockInvoke.getMockImplementation()!;
+  mockInvoke.mockImplementation(async (command, args) => command === "provider_registry"
+    ? ["anime3rb", "topcinema", "akwam"].map((id) => ({ id, name: id, capabilities: {} })) as never
+    : answer(command, args));
+  resetProviderRegistryCache();
+  onTestFinished(() => {
+    resetProviderRegistryCache();
+    setRegisteredProviderIds(null);
+  });
+  const user = userEvent.setup();
+  render(<App />);
+  const asked = () => [...new Set(mockInvoke.mock.calls.filter(([name]) => name === "search").map(([, args]) => (args as { provider: string }).provider))];
+  const searchFor = async (text: string) => {
+    mockInvoke.mockClear();
+    const field = within(await screen.findByRole("search")).getByRole("combobox");
+    await user.clear(field);
+    await user.type(field, `${text}{Enter}`);
+    await screen.findByRole("heading", { name: new RegExp(text) });
+    await waitFor(() => expect(asked().length).toBeGreaterThan(0));
+    return asked();
+  };
+
+  // Suggestions while typing and the results page both count here.
+  await user.click((await screen.findAllByRole("button", { name: "Navigation Fixture" }))[0]);
+  expect(await screen.findByRole("heading", { name: "Navigation Fixture" })).toBeTruthy();
+  expect(await searchFor("harbor")).toEqual(["anime3rb"]);
+  await selectMenuDestination(user, "Schedule");
+  expect(await searchFor("lantern")).toEqual(["anime3rb"]);
+
+  await selectMenuDestination(user, "Movies & TV");
+  await selectMenuDestination(user, "History");
+  expect((await searchFor("orchard")).sort()).toEqual(["akwam", "topcinema"]);
+
+  // The results can be changed to the other page's, never to both.
+  const chips = within(screen.getByRole("group", { name: "Search in" }));
+  expect(chips.getAllByRole("button").map((chip) => chip.textContent)).toEqual(["Anime", "Movies & TV"]);
+  mockInvoke.mockClear();
+  await user.click(chips.getByRole("button", { name: "Anime" }));
+  await waitFor(() => expect(asked()).toEqual(["anime3rb"]));
 });
 
 it("keeps Settings reachable from the phone account menu", async () => {
@@ -900,6 +983,7 @@ it("keeps Settings reachable from the phone account menu", async () => {
 
 it.each([
   ["/", true, true],
+  ["/movies", true, true],
   ["/browse", true, true],
   ["/schedule", true, false],
   ["/history", true, false],
@@ -916,7 +1000,7 @@ it.each([
   render(<App />);
   await act(async () => { await Promise.resolve(); });
   expect(screen.queryByRole("navigation", { name: "Primary" }) !== null).toBe(tabBar);
-  expect(screen.queryByRole("search", { name: "Anime search" }) !== null).toBe(search);
+  expect(screen.queryByRole("search") !== null).toBe(search);
 });
 
 it("keeps a way back on phones when an episode cannot be loaded", async () => {
@@ -1038,11 +1122,11 @@ it("replaces phone bottom-tab entries instead of walking through them with Back"
     const bottomNav = screen.getByRole("navigation", { name: "Primary" });
     await user.click(within(bottomNav).getByRole("button", { name: "Browse" }));
     expect(await screen.findByRole("heading", { name: "All anime" })).toBeTruthy();
-    await user.click(within(bottomNav).getByRole("button", { name: "Home" }));
+    await user.click(within(bottomNav).getByRole("button", { name: "Anime" }));
     expect(await screen.findByRole("heading", { name: "Latest Episodes" })).toBeTruthy();
     await user.click(within(bottomNav).getByRole("button", { name: "Browse" }));
     expect(await screen.findByRole("heading", { name: "All anime" })).toBeTruthy();
-    await user.click(within(bottomNav).getByRole("button", { name: "Home" }));
+    await user.click(within(bottomNav).getByRole("button", { name: "Anime" }));
     expect(await screen.findByRole("heading", { name: "Latest Episodes" })).toBeTruthy();
     await act(async () => android.getHandler()?.({ canGoBack: false }));
     expect(mockExit).toHaveBeenCalledTimes(1);

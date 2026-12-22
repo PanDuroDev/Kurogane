@@ -20,7 +20,8 @@ vi.mock("../components/Img", () => ({
 }));
 
 vi.mock("../components/anime/EpisodeCard", () => ({
-  default: ({ item, onPlay }: {
+  default: ({ item, movie, onPlay }: {
+    movie?: boolean;
     item: { number: number; seasonNumber?: number | null };
     onPlay: (number: number, seasonNumber?: number) => void;
   }) => (
@@ -30,7 +31,7 @@ vi.mock("../components/anime/EpisodeCard", () => ({
         ? onPlay(item.number)
         : onPlay(item.number, item.seasonNumber)}
     >
-      Episode {item.number}
+      {movie ? "Full movie" : `Episode ${item.number}`}
     </button>
   ),
 }));
@@ -327,6 +328,45 @@ it("paginates episode results and disables navigation at both boundaries", async
   expect(screen.queryByRole("button", { name: "Episode 1" })).toBeNull();
 });
 
+it("gives a movie its own section to play from, and says when it was left part way", async () => {
+  const url = "https://topcineema.co/sample-film/";
+  const film: Anime = {
+    ...createAnime(0, url, "Sample Film"),
+    id: "topcinema:sample-film",
+    provider: "topcinema",
+    kind: "movie",
+    playbackItem: { id: "topcinema:sample-film:movie", workId: "topcinema:sample-film", number: 1, title: "Sample Film", url },
+  };
+  mockAnime.mockResolvedValue(film);
+  mockReadProgress.mockReturnValue([{ url, name: "Sample Film", anime: "Sample Film", image: "", time: 900, duration: 6000, at: 1 }]);
+  const onSelectMovie = vi.fn();
+  render(<AnimeScreen url={url} onSelectEpisode={vi.fn()} onSelectMovie={onSelectMovie} />);
+
+  expect(await screen.findByRole("heading", { name: "Movie" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Continue movie" })).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Full movie" }));
+  expect(onSelectMovie).toHaveBeenCalledWith("topcinema:sample-film");
+  expect(screen.queryByRole("searchbox", { name: "Search episodes by number or title" })).toBeNull();
+});
+
+it("shows a title's only episode without a list to search", async () => {
+  mockAnime.mockResolvedValue(createAnime(1));
+  const onSelectEpisode = vi.fn();
+  render(<AnimeScreen url={animeUrl} onSelectEpisode={onSelectEpisode} />);
+
+  expect(await screen.findByRole("heading", { name: "Episode" })).toBeTruthy();
+  expect(screen.queryByRole("searchbox", { name: "Search episodes by number or title" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Episode 1" }));
+  expect(onSelectEpisode).toHaveBeenCalledWith(1, undefined);
+});
+
+it("says so when a movie has no video yet", async () => {
+  mockAnime.mockResolvedValue({ ...createAnime(0), id: "anime3rb:example", kind: "movie", playbackItem: null });
+  render(<AnimeScreen url={animeUrl} onSelectEpisode={vi.fn()} onSelectMovie={vi.fn()} />);
+  expect(await screen.findByText("Nothing to play yet")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Play movie" }).hasAttribute("disabled")).toBe(true);
+});
+
 it("preserves the empty result state and offers retry after a loading error", async () => {
   mockAnime
     .mockRejectedValueOnce(new Error("Network unavailable"))
@@ -337,7 +377,7 @@ it("preserves the empty result state and offers retry after a loading error", as
   expect(await screen.findByText("Network unavailable")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
-  expect(await screen.findByText("No episodes found")).toBeTruthy();
+  expect(await screen.findByText("No episodes yet")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Play episode 1" }).hasAttribute("disabled")).toBe(true);
 });
 

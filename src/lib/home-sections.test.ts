@@ -84,3 +84,13 @@ describe("spotlightPick", () => {
     expect(spotlightPick([])).toBeNull();
   });
 });
+
+describe("Movies & TV shelves", () => {
+  it("finds genres by their English label, and leaves movies to the provider's own shelf", () => {
+    const plans = discoverPlans({
+      genres: [{ value: "18", label: "Action" }, { value: "movie-35", label: "Comedy (movies)" }, { value: "tv-35", label: "Comedy (series)" }],
+      types: [{ value: "movies", label: "Movies" }],
+    }, [], "movies");
+    expect(plans.map(({ title, filters: { genre } }) => [title, genre])).toEqual([["Action", "18"], ["Comedy", "movie-35"]]);
+  });
+});
