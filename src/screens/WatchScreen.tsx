@@ -8,7 +8,7 @@ import { readProgress, setEpisodeManualWatched, type Anime, type Episode } from 
 import { armEpisodeAutoplay } from "../lib/episode-autoplay";
 import { canonicalWorkIdFromMetadata, type ProgressIdentityFields } from "../lib/media-identity";
 import { BackButton } from "../ui/Button";
-import { ErrorState } from "../ui/EmptyState";
+import { EmptyState, ErrorState } from "../ui/EmptyState";
 import { SectionHead } from "../ui/Heading";
 import { EPISODES_PER_PAGE, EpisodePager, pageOf } from "../ui/Pager";
 import { WatchSkeleton } from "./ScreenStates";
@@ -177,7 +177,7 @@ export default function WatchScreen({
 
   const index = seasonEpisodes.findIndex((item) => item.number === episodeNumber);
   const current = seasonEpisodes[index];
-  if (!current) return <div className="watch-page">{backBar}<p className="notice" role="status">Episode not found.</p></div>;
+  if (!current) return <div className="watch-page">{backBar}<EmptyState icon="search" title="Episode not found">It may have been removed, or its number changed.</EmptyState></div>;
 
   const selectEpisode = (number: number, itemSeasonNumber?: number | null) => {
     const targetSeasonNumber = itemSeasonNumber ?? seasonNumber;

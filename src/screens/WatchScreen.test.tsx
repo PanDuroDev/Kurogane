@@ -330,7 +330,7 @@ it("keeps Watch loading and error recovery states intact", async () => {
   />);
 
   expect(await screen.findByText("Network unavailable")).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("heading", { name: "Episode 1" })).toBeTruthy();
 });
 
@@ -342,7 +342,7 @@ it("returns a clear empty state for an episode outside the catalog", async () =>
     onBack={vi.fn()}
   />);
 
-  expect(await screen.findByText("Episode not found.")).toBeTruthy();
+  expect(await screen.findByText("Episode not found")).toBeTruthy();
 });
 
 it("shows the episode list twelve at a time, opening on the page of the current episode", async () => {

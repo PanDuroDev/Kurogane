@@ -107,7 +107,6 @@ html body .provider-health-state {
 .settings-working-mark { border-radius: var(--radius-avatar); }
 
 /* ---------- Library pages ---------- */
-.empty-state { border-radius: var(--radius-surface); }
 
 @media (prefers-reduced-motion: reduce) {
   .toggle-switch,

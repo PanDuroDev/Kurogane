@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type HTMLAttributes } from "react";
 import { Icon } from "../ui/Icon";
-import { trackItems, stationItems, TrackRows, Shelf, Section, PlayAll, Unavailable, SkeletonShelf, MusicNote, ErrorNote } from "../components/music/MusicLists";
+import { trackItems, stationItems, TrackRows, Shelf, Section, PlayAll, Unavailable, SkeletonShelf } from "../components/music/MusicLists";
+import { EmptyState, ErrorState } from "../ui/EmptyState";
+import { Notice } from "../ui/Notice";
 import { MUSIC_SEARCH_SOURCES } from "../components/music/MusicSearchBox";
 import {
   itemId,
@@ -116,7 +118,7 @@ function ListenNow({ onOpenLibrary }: { onOpenLibrary: () => void }) {
         </>
       )}
       {state.status === "error" && likedShelf}
-      {state.status === "error" && <ErrorNote message={`Music couldn't be loaded. ${state.message}`} onRetry={retry} />}
+      {state.status === "error" && <ErrorState title="Music couldn't be loaded" message={state.message} onRetry={retry} />}
       {state.status === "done" && (
         <>
           {sections.map((section, index) => (
@@ -136,7 +138,7 @@ function ListenNow({ onOpenLibrary }: { onOpenLibrary: () => void }) {
           ))}
           {sections.length === 0 && likedShelf}
           {sections.length === 0
-            ? <ErrorNote message="No music source is answering right now." onRetry={retry} />
+            ? <ErrorState title="No music source is answering" message="Check your connection, or try again in a moment." onRetry={retry} />
             : <Unavailable sources={state.home.unavailable} onRetry={refresh} retrying={refreshing} />}
         </>
       )}
@@ -176,13 +178,13 @@ function SearchResults({ query, source }: { query: string; source: MusicSearchSo
 
   if (!text) {
     return (
-      <MusicNote icon="search" size={26}>Search songs, artists, anime openings and radio from the search field at the top, in Arabic or English.</MusicNote>
+      <EmptyState icon="search" title="Search for music" role={null}>Songs, artists, anime openings and radio, in Arabic or English, from the search field at the top.</EmptyState>
     );
   }
   if (!state || state.key !== key || state.status === "loading") {
     return <Section title="Songs"><SkeletonShelf /></Section>;
   }
-  if (state.status === "error") return <ErrorNote message={state.message} onRetry={() => load(true)} />;
+  if (state.status === "error") return <ErrorState title="Music couldn't be searched" message={state.message} onRetry={() => load(true)} />;
   const { tracks, stations, unavailable } = state.result;
   const groups: { title: string; tracks: MusicTrack[] }[] = [
     { title: "Songs", tracks: tracks.filter((track) => track.source === "youtube") },
@@ -204,7 +206,7 @@ function SearchResults({ query, source }: { query: string; source: MusicSearchSo
         </Section>
       )}
       {groups.length === 0 && stations.length === 0 && (
-        <MusicNote icon="search">Nothing found for “<bdi>{text}</bdi>”.</MusicNote>
+        <EmptyState icon="search" title="No results found">Nothing found for “<bdi>{text}</bdi>”.</EmptyState>
       )}
     </>
   );
@@ -329,9 +331,7 @@ function LocalFiles() {
       )}
     >
       {message && (
-        <p className={`music-local-note${message.error ? " is-error" : ""}`} role={message.error ? "alert" : "status"}>
-          <Icon name={message.error ? "warning" : "check"} size={14} /> {message.text}
-        </p>
+        <Notice tone={message.error ? "error" : "info"} title={message.text} />
       )}
       {items.length > 0 ? (
         <TrackRows items={items} numbered folded onRemove={(item) => void removeLocalTrack(itemId(item))} />
@@ -381,7 +381,7 @@ function Library() {
         ) : undefined}
       >
         {likedItems.length ? <TrackRows items={likedItems} numbered folded selection={likedSelection} /> : (
-          <MusicNote icon="heart-outline" inline>Songs and stations you like appear here.</MusicNote>
+          <p className="music-hint"><Icon name="heart-outline" size={20} /> Songs and stations you like appear here.</p>
         )}
       </Section>
       <LocalFiles />

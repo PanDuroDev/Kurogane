@@ -23,6 +23,7 @@ import { PlayAll, Section, trackItems, TrackRows } from "../components/music/Mus
 import { countOf, errorText } from "../lib/text";
 import { Button } from "../ui/Button";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
+import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/Heading";
 import { ProgressBar } from "../ui/Poster";
 
@@ -240,7 +241,7 @@ export default function DownloadsScreen({ onOpenMusic, onBrowse, onOpenEpisode }
     <section className="results downloads-page" aria-labelledby="downloads-heading">
       <PageHeader id="downloads-heading" title="Downloads" count={count > 0 && counts} />
       {problem && (
-        <p className="music-local-note is-error" role="alert"><Icon name="warning" size={14} /> {problem}</p>
+        <Notice tone="error" title={problem} />
       )}
       <Jobs jobs={[...episodes.jobs.map(episodeJob), ...jobs.map(songJob)]} />
       <Episodes saved={episodes.saved} onOpen={onOpenEpisode} onRemove={(entry) => report(removeEpisode(entry))} />
@@ -270,10 +271,10 @@ export default function DownloadsScreen({ onOpenMusic, onBrowse, onOpenEpisode }
           icon="download"
           title="No downloads yet"
           actions={(
-            <div className="empty-state-actions">
+            <>
               <BrowseButton onClick={onBrowse} />
               <Button variant="primary" onClick={onOpenMusic}>Open Music</Button>
-            </div>
+            </>
           )}
         >
           Episodes and songs you download play here without a connection.

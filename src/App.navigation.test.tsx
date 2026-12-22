@@ -924,7 +924,7 @@ it("keeps a way back on phones when an episode cannot be loaded", async () => {
   setViewport(390, 844);
   window.history.replaceState(null, "", "/watch/navigation-fixture/999");
   render(<App />);
-  expect(await screen.findByText("Episode not found.")).toBeTruthy();
+  expect(await screen.findByText("Episode not found")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
 });
 

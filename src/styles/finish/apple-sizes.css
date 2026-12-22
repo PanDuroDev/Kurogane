@@ -13,7 +13,7 @@ html body .app .music-hero-title h1 { font-size: var(--font-size-page); }
 html body :is(.settings-action, .settings-primary, .file-pick-button, .update-install, .update-later, .primary, .ghost) { border-radius: var(--radius-pill); }
 
 @media (hover: hover) and (pointer: fine) {
-  html body :is(.account-gate .account-submit, .empty-state .primary) {
+  html body .account-gate .account-submit {
     min-height: 32px;
     padding-block: 6px;
     font-size: var(--font-size-sm);

@@ -120,7 +120,7 @@ it("retries Home catalog loading and keeps Continue watching usable", async () =
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.getByText("Continue Series")).toBeTruthy();
 
-  await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByRole("heading", { name: "Latest Episodes" })).toBeTruthy();
   expect(screen.getByText("Continue Series")).toBeTruthy();
@@ -138,7 +138,7 @@ it("retries Anime details loading from the same screen", async () => {
   );
 
   expect(await screen.findByRole("alert")).toBeTruthy();
-  await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
 
   expect(
     await screen.findByRole("heading", { name: "Anime Retry Fixture" }),
@@ -155,7 +155,7 @@ it("retries Watch episode data and renders the player after recovery", async () 
   render(<App />);
 
   expect(await screen.findByRole("alert")).toBeTruthy();
-  await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
+  await userEvent.setup().click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByTestId("player")).toBeTruthy();
   expect(attempts.get(`anime:${watchUrl}`)).toBe(2);

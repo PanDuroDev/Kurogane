@@ -136,43 +136,8 @@
 .music-section-head :is(h2, p),
 .music-results-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music-results-head h2 { min-width: 0; }
-.music-unavailable {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-surface);
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 12%, transparent);
-}
-.music-unavailable-mark {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: color-mix(in srgb, #ff9f0a 18%, transparent);
-  color: #ff9f0a;
-}
-.music-unavailable-copy { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; font-size: 12.5px; line-height: 1.4; }
-.music-unavailable-copy strong { font-size: 13.5px; font-weight: 600; }
-.music-unavailable-copy span { color: var(--muted); }
-.music-unavailable .music-pill { flex: 0 0 auto; }
-/* The icon alone on phones leaves the text its one line. */
-.app[data-shell="phone"] .music-unavailable .music-pill { justify-content: center; width: 40px; min-height: 40px; padding: 0; }
-.app[data-shell="phone"] .music-unavailable .music-pill > span { display: none; }
 .music-pill.is-busy svg { animation: settings-spin .8s linear infinite; }
-.music-empty {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  padding: 48px 16px;
-  color: var(--muted);
-  text-align: center;
-}
-.music-empty p { max-width: 420px; margin: 0; }
-.music-empty.is-inline { justify-items: start; padding: 10px 0; text-align: start; grid-auto-flow: column; align-items: center; justify-content: start; }
+.music-hint { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 0; color: var(--muted); font-size: var(--font-size-sm); }
 
 /* Shelves: Home's cards. The card, poster, caption and name come from there
    (cards.css, macos-finish.css); this adds what a song needs. Covers are
@@ -1099,18 +1064,6 @@ html:has(.now-playing) #main-content { scrollbar-width: none; }
 
 /* ── On this device ─────────────────────────────────────────────────────── */
 .music-local { position: relative; }
-.music-local-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 9px 12px;
-  border-radius: var(--radius-media);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--text);
-  font-size: .85rem;
-}
-.music-local-note.is-error { background: color-mix(in srgb, #ff453a 14%, transparent); }
 .music-dropzone {
   display: grid;
   justify-items: center;
@@ -1331,11 +1284,9 @@ html:has(.app[data-shell="phone"]) .now-playing-panel { touch-action: pan-y; }
 /* On the watch page, beside Previous and Next. */
 .episode-download { flex: 0 0 auto; margin-inline-start: auto; }
 .episode-download ~ .watch-nav { margin-inline-start: 0; }
-.episode-download-error { max-width: 220px; overflow: hidden; color: var(--danger, #ff453a); font-size: var(--font-size-xs); text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 760px) {
   /* The title and Previous/Next are reordered here: stay between them. */
-  .episode-download, .episode-download-error { order: 2; }
-  .episode-download-error { max-width: 96px; }
+  .episode-download { order: 2; }
 }
 .music-row-saved { display: inline-grid; margin-inline-end: 5px; color: var(--accent); vertical-align: -1px; }
 .music-download:disabled { cursor: default; }

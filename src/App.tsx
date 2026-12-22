@@ -58,7 +58,7 @@ import { expireAllRequests, runningRequests } from "./lib/request-cache";
 import { useThemePreference } from "./lib/use-theme-preference";
 import { loadRegisteredProviders, reconcileProviderSelection } from "./lib/api";
 import AccountScreen from "./screens/AccountScreen";
-import StorageFullNotice from "./components/StorageFullNotice";
+import Toasts from "./components/Toasts";
 import SleepOverlay from "./components/player/SleepOverlay";
 import { profileDetail, ProfileAvatarImage } from "./components/ProfileAvatar";
 import { Button } from "./ui/Button";
@@ -1612,7 +1612,7 @@ export default function App() {
             {!isWatchKind(view.kind) && <MiniPlayer />}
             <NowPlaying />
             <UpdateBanner paused={isWatchKind(view.kind)} />
-            <StorageFullNotice />
+            <Toasts />
             <SleepOverlay />
           </div>
         </div>

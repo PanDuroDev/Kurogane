@@ -467,7 +467,7 @@
   --bottom-bars-drop: calc(var(--bottom-nav-height) + 8px);
 }
 
-.app[data-shell="phone"] :is(.bottom-nav, .music-mini, .update-banner, .storage-full-notice) {
+.app[data-shell="phone"] :is(.bottom-nav, .music-mini, .update-banner) {
   translate: 0 var(--bottom-bars-drop);
   transition: translate var(--motion-menu) var(--ease-sheet);
 }
@@ -569,16 +569,6 @@
 }
 
 .browse-filter select:disabled { opacity: .55; }
-
-.browse-filter-error {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--muted);
-  font-size: var(--font-size-xs);
-}
 
 @media (max-width: 600px) {
   .browse-filters { align-items: stretch; }

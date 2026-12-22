@@ -89,21 +89,10 @@ input[type="file"]::file-selector-button {
 }
 input[type="file"]::file-selector-button:hover { background: var(--line-strong); }
 
-/* ---------- Empty and error states: neutral cards, colour only on the message ---------- */
-.empty-state,
-.empty-state.state-error {
-  border: 0;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.empty-state.state-error { color: var(--muted); }
-.empty-state.state-error h1,
-.empty-state.state-error h2,
-.empty-state.state-error strong { color: var(--text); }
 .notice[role="alert"],
 .notice.state-error {
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
 }
 
 /* ---------- Small labels in sentence case, like macOS ---------- */
@@ -1227,56 +1216,6 @@ html body .settings-page .theme-option .theme-option-title {
 }
 html body .settings-page .theme-option[aria-pressed="true"] .theme-option-title { color: var(--text); font-weight: 600; }
 
-/* ---------- Storage full notice ---------- */
-.storage-full-notice {
-  position: fixed;
-  inset-inline-end: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  z-index: 140;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  width: min(360px, calc(100vw - 32px));
-  padding: 12px 12px 12px 14px;
-  border: 1px solid rgba(255, 255, 255, .1);
-  border-radius: var(--radius-surface);
-  background: rgba(40, 40, 44, .78);
-  color: #fff;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
-  backdrop-filter: blur(30px) saturate(180%);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-}
-
-/* Keep the persistent phone tab bar clear of global notices. */
-.app[data-shell="phone"] .storage-full-notice {
-  bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--space-3));
-}
-
-.storage-full-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
-.storage-full-text strong { font-size: var(--font-size-sm); font-weight: 600; }
-.storage-full-text span { color: rgba(255, 255, 255, .7); font-size: var(--font-size-xs); line-height: 1.4; }
-.storage-full-close {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .12);
-  color: rgba(255, 255, 255, .8);
-  cursor: pointer;
-}
-.storage-full-close:hover { background: rgba(255, 255, 255, .2); color: #fff; }
-:root[data-theme="light"] .storage-full-notice {
-  border-color: rgba(0, 0, 0, .08);
-  background: rgba(255, 255, 255, .82);
-  color: #1d1d1f;
-}
-:root[data-theme="light"] .storage-full-text span { color: rgba(0, 0, 0, .6); }
-:root[data-theme="light"] .storage-full-close { background: rgba(0, 0, 0, .06); color: rgba(0, 0, 0, .6); }
-
 /* ---------- No backdrop blur per card ----------
    Every card carried its own backdrop blur (badges, the two round buttons,
    and an always-on layer on each episode card), so a Home page with dozens of
@@ -1551,30 +1490,8 @@ html body .card-sources button.card-source:is(:hover, :focus-visible) {
   outline: none;
 }
 .search-provider-pending { margin: 0 0 12px; color: var(--muted); font-size: var(--font-size-sm); }
-.search-provider-notices { display: grid; gap: 6px; margin: 0 0 14px; }
-.search-provider-notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-size-sm);
-}
-html body .search-provider-notice button.search-provider-retry {
-  min-height: 24px;
-  height: auto;
-  padding: 2px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
 @media (hover: none), (pointer: coarse) {
   html body .card-sources button.card-source { min-height: 32px; padding: 4px 10px; font-size: var(--font-size-sm); }
-  html body .search-provider-notice button.search-provider-retry { min-height: 36px; }
 }
 @media (hover: none), (pointer: coarse) {
   html body .searchbox button.searchbox-provider { height: 32px; font-size: var(--font-size-sm); }

@@ -32,7 +32,7 @@ html body .app .episode-page-arrow.episode-page-arrow:disabled { opacity: .3; }
 .navigation-menu-toggle,
 .navigation-menu-close,
 .update-window-close,
-.storage-full-close,
+.toast-close,
 .island-controls button,
 .island-close,
 .ep-status-toggle,

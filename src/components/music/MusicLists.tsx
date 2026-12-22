@@ -1,6 +1,6 @@
 import { useCallback, useContext, useState, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { ContextMenu, contextMenuPoint, type ContextMenuPoint } from "../../ui/ContextMenu";
-import { Icon, type IconName } from "../../ui/Icon";
+import { Icon } from "../../ui/Icon";
 import MusicArt from "./MusicArt";
 import {
   formatTime,
@@ -20,7 +20,6 @@ import {
 } from "../../lib/music-library";
 import { canDownload, downloadOf, downloadSong, removeDownload, useDownload, useDownloads } from "../../lib/music-downloads";
 import { addToQueue, currentItem, playNext, playQueue, playShuffled, togglePlay, useMusicPlayer } from "../../lib/music-player";
-import { Button } from "../../ui/Button";
 import { Poster } from "../../ui/Poster";
 import { SelectOverlay, type Selection } from "../../ui/Selection";
 import { ScrollerContext, ShelfArrows, useShelfScroller } from "../../ui/Shelf";
@@ -310,9 +309,9 @@ export function Unavailable({ sources, onRetry, retrying = false }: { sources: s
   const unsupported = quiet.length < sources.length;
   if (!sources.length) return null;
   return (
-    <div className="music-unavailable" role="status">
-      <span className="music-unavailable-mark" aria-hidden="true"><Icon name="warning" size={18} /></span>
-      <div className="music-unavailable-copy">
+    <div className="inline-notice" role="status">
+      <span className="notice-mark" aria-hidden="true"><Icon name="warning" size={18} /></span>
+      <div className="notice-copy">
         {quiet.length > 0 && (
           <>
             <strong>{quiet.join(", ").replace(/, ([^,]*)$/, " and $1")} {quiet.length === 1 ? "isn't" : "aren't"} answering</strong>
@@ -338,28 +337,5 @@ export function SkeletonShelf() {
       {Array.from({ length: 6 }, (_, index) => <span key={index} className="music-tile-skeleton" />)}
     </div>
   );
-}
-
-/** The quiet version of `EmptyState`: an icon over one line. */
-export function MusicNote({ icon, size = 22, inline = false, role, children, action }: {
-  icon: IconName;
-  size?: number;
-  /** Inside a section that has more in it. */
-  inline?: boolean;
-  role?: "alert";
-  children: ReactNode;
-  action?: ReactNode;
-}) {
-  return (
-    <div className={`music-empty${inline ? " is-inline" : ""}`} role={role}>
-      <Icon name={icon} size={size} />
-      <p>{children}</p>
-      {action}
-    </div>
-  );
-}
-
-export function ErrorNote({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return <MusicNote icon="warning" role="alert" action={<Button variant="pill" onClick={onRetry}>Try again</Button>}>{message}</MusicNote>;
 }
 

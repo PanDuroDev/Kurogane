@@ -169,19 +169,6 @@ html body .schedule-page > .schedule-intro { margin: 0 0 20px; color: var(--mute
 }
 .schedule-feedback > svg { flex: 0 0 auto; }
 .schedule-feedback p { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-.schedule-retry {
-  flex: 0 0 auto;
-  min-height: 30px;
-  padding: 4px 14px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--soft);
-  color: var(--text);
-  font-size: var(--font-size-sm);
-  font-weight: 600;
-}
-.schedule-retry:hover { background: color-mix(in srgb, var(--text) 16%, transparent); }
-
 /* ---------- Favorites and Watchlist: one grid ---------- */
 html body :is(.favorites-page .grid, .watchlist-grid) {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 164px), 1fr));
@@ -208,7 +195,6 @@ html body .favorites-page .catalog-card:not(#__overlay) .card-favorite[aria-pres
     gap: 12px;
   }
 }
-@media (any-pointer: coarse) { .schedule-retry { min-height: var(--control-height-touch); } }
 @media (prefers-reduced-motion: reduce) {
   .library-row-button,
   .history-play,
