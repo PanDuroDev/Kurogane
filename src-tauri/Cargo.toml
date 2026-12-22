@@ -1,6 +1,6 @@
 [package]
 name = "kurogane-app"
-version = "1.9.0"
+version = "2.0.0"
 description = "Kurogane desktop and mobile client"
 license = "MIT"
 authors = ["you"]
