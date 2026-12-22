@@ -26,6 +26,18 @@
 /* Keep the open quality menu above nearby page content while it escapes the player. */
 .player.has-open-menu { z-index: 20; }
 
+/* While the controls show, subtitles move up out of their way. One the file
+   puts at the top stays there (Player.tsx sets the attribute). */
+.player:not(.hide, [data-top-cue]) video::-webkit-media-text-track-container { transform: translateY(-64px) !important; }
+
+/* A phone on its side: the whole video and its controls fit under the top bar. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .watch-page .player:not(.theater, .is-native-fullscreen, :fullscreen) {
+    width: min(100%, calc((100dvh - 68px) * 16 / 9));
+    margin-inline: auto;
+  }
+}
+
 /* Keep the video edge-to-edge in both inline playback and browser fullscreen. */
 .player:fullscreen,
 .player:-webkit-full-screen {
@@ -168,6 +180,9 @@ html[data-anime3rb-cinema="true"] .watch-details {
   clip-path: inset(72px round var(--window-overlay-radius, 0px));
 }
 
+/* On a light page the same glow only looks like grey dirt under the text. */
+:root[data-theme="light"] .ambient-glow { opacity: .12; }
+
 /* Phones: the canvas is already blurred (Player.tsx), so the browser only
    scales a 32x18 image. No full-screen filter or clip to redo per frame. */
 .ambient-glow[data-lite="true"] {
@@ -225,14 +240,22 @@ html[data-anime3rb-cinema="true"] .watch-details {
 .player-error {
   position: absolute;
   inset: 0;
+  /* Above the video, which would hide it. */
+  z-index: 2;
   display: grid;
   place-items: center;
+  align-content: center;
   gap: 12px;
   padding: 20px;
-  color: var(--muted);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.4;
   text-align: center;
   pointer-events: none;
 }
+
+/* "Try again" stands where Play would, which has nothing to play. */
+.player:has(> .player-error:not(.player-message)) :is(.transport, .center) { visibility: hidden; }
 
 .player-error p {
   margin: 0;
@@ -251,7 +274,7 @@ html[data-anime3rb-cinema="true"] .watch-details {
   height: auto;
   min-height: 36px;
   padding: 0 16px;
-  border-radius: 10px;
+  border-radius: 999px;
   background: rgba(255, 255, 255, .16);
   color: var(--white);
   font-size: 13px;
@@ -265,7 +288,8 @@ html[data-anime3rb-cinema="true"] .watch-details {
 }
 
 .player-message {
-  z-index: 2;
+  align-content: end;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
   align-items: end;
   padding-bottom: 76px;
 }
@@ -366,7 +390,7 @@ html[data-anime3rb-cinema="true"] .watch-details {
   gap: 8px;
   max-width: calc(100% - 24px);
   padding: 6px 6px 6px 14px;
-  border-radius: 12px;
+  border-radius: 22px;
   background: rgba(30, 30, 32, .86);
   color: var(--white);
   font-size: 13px;
@@ -378,7 +402,7 @@ html[data-anime3rb-cinema="true"] .watch-details {
   height: auto;
   min-height: 32px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: 999px;
   background: rgba(255, 255, 255, .16);
   color: var(--white);
   font-size: 13px;
@@ -411,55 +435,53 @@ html[data-anime3rb-cinema="true"] .watch-details {
 }
 
 .player .player-youtube.is-ad iframe { pointer-events: auto; }
-.player:has(.player-youtube.is-ad) .controls { pointer-events: none; }
 .player:has(.player-youtube.is-ad) .controls .row { pointer-events: auto; }
 
 .player:has(.player-youtube.is-ad) .center,
 .player:has(.player-youtube.is-ad) .controls .pills,
-.player:has(.player-youtube.is-ad) .controls .seek-wrap {
+.player:has(.player-youtube.is-ad) .controls .scrub {
   display: none;
 }
 
 .player.is-embedded .center,
 .player.is-embedded .controls .pills,
-.player.is-embedded .controls .seek-wrap,
-.player.is-embedded .controls .row > .btn,
+.player.is-embedded .controls .scrub,
+.player.is-embedded .controls .transport,
+.player.is-embedded .controls .row-end > .btn,
 .player.is-embedded .controls .player-tools > .btn,
-.player.is-embedded .controls .row > .volume-wrap,
-.player.is-embedded .controls .row > .time,
-.player.is-embedded .controls .row > .grow {
+.player.is-embedded .controls .row > .volume-wrap {
   display: none;
 }
 
-.player.is-embedded .controls {
-  pointer-events: none;
-}
-
-.player.is-embedded .controls .row {
-  justify-content: flex-end;
-}
-
-.player.is-embedded .controls .settings {
-  margin-inline-start: auto;
-}
+/* Nothing of ours is at the bottom of another site's player. */
+.player.is-embedded .controls { background: none; }
+.player.is-embedded .controls :is(.row, .scrub) { pointer-events: none; }
 
 .player.is-embedded:not(.is-locked) .controls .settings {
   pointer-events: auto;
 }
 
 .controls {
+  /* Over the whole video, so settings can have its top corner. Only the
+     groups themselves take the pointer. */
   position: absolute;
-  inset-inline: 0;
-  bottom: 0;
+  inset: 0;
   z-index: 3;
   display: grid;
+  align-content: end;
   gap: 1px;
-  padding: 28px 12px 8px;
-  background: linear-gradient(to top, rgba(0, 0, 0, .38) 0, rgba(0, 0, 0, .22) 55%, rgba(0, 0, 0, .07) 80%, transparent);
+  padding: 0 12px 8px;
+  background:
+    linear-gradient(to top, rgba(0, 0, 0, .38) 0, rgba(0, 0, 0, .22) 54px, rgba(0, 0, 0, .07) 78px, transparent 98px),
+    linear-gradient(to bottom, rgba(0, 0, 0, .3), transparent 76px);
+  pointer-events: none;
   opacity: 1;
   transform: translateY(0);
   transition: opacity .18s ease, transform .18s ease;
 }
+
+/* Clicks between the buttons don't pause the video behind them. */
+.controls :is(.pills .pill, .scrub, .row, .player-tools) { pointer-events: auto; }
 
 /* Fullscreen and theater playback must keep controls outside system gesture areas. */
 .player:fullscreen .controls,
@@ -473,12 +495,11 @@ html[data-anime3rb-cinema="true"] .watch-details {
 
 .player.hide .controls {
   background: none !important;
-  pointer-events: none;
 }
 
 /* The bar keeps its space while hidden, so Skip and Next never move from under
    the pointer. */
-.player.hide .seek-wrap,
+.player.hide .scrub,
 .player.hide .row {
   visibility: hidden;
 }
@@ -499,7 +520,6 @@ html[data-anime3rb-cinema="true"] .watch-details {
 .player.is-embedded.hide .controls .settings > .btn {
   background-color: rgba(30, 30, 32, .62) !important;
 }
-.player.hide .pills { pointer-events: auto; }
 
 /* Hidden pills remain usable during playback, but never bypass the player lock. */
 .player.is-locked .controls .pills {
@@ -645,8 +665,11 @@ html[data-anime3rb-cinema="true"] .watch-details {
   text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
 }
 
+.scrub { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
 .seek-wrap {
   position: relative;
+  flex: 1 1 auto;
   display: flex;
   align-items: center;
   min-width: 0;
@@ -768,7 +791,14 @@ html[data-anime3rb-cinema="true"] .watch-details {
   transform: translateX(-50%);
 }
 
-.row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+/* As on a Mac: volume at the start, play in the middle between the jumps and
+   full screen at the end. Settings has the video's top corner. */
+.player .row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-width: 0; }
+.transport,
+.row-end { display: flex; align-items: center; gap: 2px; min-width: 0; }
+/* As wide before Play as after it, so Play is in the middle of the video. */
+.transport:has(.next-toggle) { padding-inline-start: 38px; }
+.row-end { justify-content: flex-end; }
 
 .player .btn {
   appearance: none;
@@ -848,22 +878,29 @@ html[data-anime3rb-cinema="true"] .watch-details {
 .volume:focus-visible { outline: 2px solid var(--white); outline-offset: 3px; }
 
 .time {
-  margin-inline: 8px;
+  flex: none;
   color: var(--white);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  opacity: .82;
-  min-width: 88px;
+  opacity: .9;
+  /* The line keeps its length as the digits change. */
+  min-width: 5ch;
 }
+.time.is-left { text-align: end; }
 
-.player-mobile-time {
-  display: none;
+/* The video's top corner: settings, with the lock beside it on touch screens. */
+.player-tools {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 7;
+  display: flex;
+  gap: 2px;
 }
-.grow { flex: 1; }
-
-/* With a mouse its buttons simply sit in the row. */
-.player-tools { display: contents; }
+.player:is(.theater, .is-native-fullscreen) .player-tools { top: 14px; right: max(16px, env(safe-area-inset-right, 0px)); }
+.player:fullscreen .player-tools { top: 14px; right: max(16px, env(safe-area-inset-right, 0px)); }
+.player-tools .btn svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
 
 /* Full screen: what is playing, shown with the controls. */
 .player-heading { display: none; }
@@ -897,12 +934,12 @@ html[data-anime3rb-cinema="true"] .watch-details {
 .player .panel {
   position: absolute;
   inset-inline-end: 0;
-  bottom: calc(100% + 10px);
+  top: calc(100% + 6px);
   z-index: 6;
   display: block;
   width: max-content;
   max-width: min(320px, calc(100vw - 32px));
-  max-height: calc(100dvh - 20px);
+  max-height: min(70dvh, 480px);
   padding: 5px;
   border: 0;
   border-radius: 12px;
@@ -915,7 +952,7 @@ html[data-anime3rb-cinema="true"] .watch-details {
   -webkit-backdrop-filter: blur(28px) saturate(180%);
   backdrop-filter: blur(28px) saturate(180%);
   /* Grows from the settings button, like the app's other menus. */
-  transform-origin: bottom right;
+  transform-origin: top right;
   animation: player-menu-in var(--motion-menu) var(--spring);
 }
 @keyframes player-menu-in {
@@ -1014,6 +1051,9 @@ html[data-anime3rb-cinema="true"] .watch-details {
 .player .transcript-cue {
   display: grid;
   grid-template-columns: 52px minmax(0, 1fr);
+  /* A long line makes its row taller; the list scrolls instead of squeezing it. */
+  flex: 0 0 auto;
+  height: auto;
   align-items: start;
   white-space: normal;
   line-height: 1.45;
@@ -1275,11 +1315,11 @@ html[data-anime3rb-cinema="true"] .watch-details {
   }
 }
 
-/* The controls gradient spans the player's bottom edge; with square corners
+/* The controls' gradient spans the player's edges; with square corners
    it showed sharp dark corners under the rounded video, which Cinematic light
    made obvious. It follows the player's radius, and drops it edge-to-edge. */
 .player .controls {
-  border-radius: 0 0 8px 8px;
+  border-radius: 8px;
 }
 .player:fullscreen .controls,
 .player:-webkit-full-screen .controls,

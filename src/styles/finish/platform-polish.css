@@ -20,8 +20,7 @@ body {
 
 /* ---------- Vibrancy chrome ---------- */
 
-.account-menu-popover,
-.library-menu {
+.account-menu-popover {
   border-color: var(--line);
 }
 
@@ -142,10 +141,8 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
 
 .app[data-shell="phone"] .bottom-nav-item.is-active {
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-text);
 }
-
-.app[data-shell="phone"] .catalog-page-heading { min-height: 0; margin-block: var(--space-3) 0; }
 
 /* Browse filters: genre and type side by side, so results start sooner. */
 @media (max-width: 600px) {

@@ -32,7 +32,7 @@ html body .app .episode-page-arrow.episode-page-arrow:disabled { opacity: .3; }
 .navigation-menu-toggle,
 .navigation-menu-close,
 .update-window-close,
-.storage-full-close,
+.toast-close,
 .island-controls button,
 .island-close,
 .ep-status-toggle,
@@ -45,9 +45,26 @@ html body .app .episode-page-arrow.episode-page-arrow:disabled { opacity: .3; }
 
 @media (hover: none), (pointer: coarse) {
   html body :is(.home-page, .catalog-page, .music-page, .app) .rail-controls .rail-arrow,
-  html body .app .episode-page-arrow.episode-page-arrow { --icon-button: 36px; }
-  .rail-arrow::after,
-  .episode-page-arrow::after { content: ""; position: absolute; inset: -6px -4px; }
+  html body .app .episode-page-arrow.episode-page-arrow { --icon-button: 44px; }
 }
 
 html body .music-pill.is-icon { --icon-button: 32px; align-self: center; width: var(--icon-button); height: var(--icon-button); min-height: var(--icon-button); }
+@media (hover: none), (pointer: coarse) {
+  html body .music-pill { position: relative; min-height: 36px; }
+  html body .music-pill.is-icon { --icon-button: 36px; }
+  html body .music-pill::after,
+  html body .rail-item .rail-remove::after { content: ""; position: absolute; inset: -4px; }
+}
+
+/* A finger needs 44px. */
+@media (hover: none), (pointer: coarse) {
+  .music-control { position: relative; min-width: 44px; min-height: 44px; }
+  /* In the search field, which clips nothing around them. */
+  .searchbox > button { position: relative; }
+  .searchbox > button::after { content: ""; position: absolute; inset: -6px; }
+  .now-playing-tabs button { position: relative; min-height: 38px; }
+  .now-playing-tabs button::after { content: ""; position: absolute; inset: -3px 0; }
+  .music-lyrics-timing button { position: relative; min-width: 36px; height: 36px; }
+  .music-lyrics-timing button::after { content: ""; position: absolute; inset: -4px -3px; }
+  .now-playing .music-scrubber-track::after { content: ""; position: absolute; inset: -14px 0; }
+}

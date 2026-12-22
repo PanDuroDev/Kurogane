@@ -1,4 +1,4 @@
-import { isEpisodeCompleted } from "./episode-progress.js";
+import { isEpisodeCompleted, shouldResumeEpisode } from "./episode-progress.js";
 import type { Progress } from "./api";
 import {
   mediaIdentityFromUrl,
@@ -121,4 +121,27 @@ export function latestContinueWatchingProgress(entries: readonly Progress[]): Pr
       (entry.time > 5 || entry.manualWatched === false)
     )
     .map(({ entry }) => entry);
+}
+
+/**
+ * The episode a title's Play button opens: the one last left part way, or the
+ * one after the last finished. Nothing watched, or nothing left: the first.
+ */
+export function episodeToPlay<E extends { url: string }>(
+  episodes: readonly E[],
+  seen: ReadonlyMap<string, Progress>,
+): { episode: E | undefined; resume: boolean } {
+  let last: { index: number; at: number; done: boolean } | null = null;
+  episodes.forEach(({ url }, index) => {
+    const entry = seen.get(url);
+    if (!entry) return;
+    const done = isEpisodeCompleted(entry.time, entry.duration, entry.manualWatched);
+    if (!done && !shouldResumeEpisode(entry.time, entry.duration, entry.manualWatched)) return;
+    if (!last || entry.at >= last.at) last = { index, at: entry.at, done };
+  });
+  const found = last as { index: number; done: boolean } | null;
+  if (!found) return { episode: episodes[0], resume: false };
+  return found.done
+    ? { episode: episodes[found.index + 1] ?? episodes[0], resume: false }
+    : { episode: episodes[found.index], resume: true };
 }

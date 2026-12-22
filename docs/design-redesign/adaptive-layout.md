@@ -130,9 +130,9 @@ Prefer a compact bottom navigation arrangement over the current hamburger-only p
 1. Home
 2. Browse
 3. Schedule
-4. Library group
+4. Library
 
-**Library is a navigation group control, not a new page or route.** Activating it opens a compact sheet/menu containing the three existing Library destinations: History, Favorites, and Watchlist. Selecting one navigates directly to that existing destination. No /library route, synthetic history entry, hidden tab, or new product capability is introduced.
+**Library is a page** (`/library`) listing History, Favorites, Watchlist and Downloads. It replaced a menu: Apple's tab bar guidance is that a tab opens a section and never performs an action. The lists lead back to it, and keep the Library tab lit.
 
 This model keeps the three discovery/schedule destinations directly visible while keeping the related personal collections together. Settings and Account/Profile remain available through the existing account/preferences entry points. Search remains contextual in the top bar for Home/Search/Browse, not a permanent bottom tab.
 
@@ -262,7 +262,7 @@ Validate both Android gesture navigation and three-button navigation, display cu
 |---|---|---|---|---|
 | Use width-first shell states at 1120 / 832 / 720px | #242 requires window/container-driven adaptation and gives a 224–240px desktop sidebar target. Apple's layout guidance says to respond to available size rather than device type/orientation. | Device-name breakpoints or one shared shell | Actual app-shell/container width | **Proposed; requires prototype validation on both sides of every threshold.** |
 | Use full sidebar → compact rail → overlay drawer | Keeps top-level navigation discoverable while protecting main content width. Apple HIG describes sidebars as space-intensive and supports more compact navigation when space is limited. | Persistent full sidebar or hamburger-only at every width | 1120px and 832px shell thresholds | **Proposed; rail geometry must be reconciled with #244.** |
-| Use phone bottom navigation with a Library group control | Keeps Home/Browse/Schedule visible; clusters the existing History/Favorites/Watchlist destinations without adding a route. Apple HIG describes tab bars as navigation between top-level sections and cautions against overflow tabs. | Seven direct tabs, or a hamburger-only phone | ≤720px; short-height landscape has its own override | **Product decision pending review.** No usage telemetry was established, so the grouping/frequency assumption must be reviewed. |
+| Use phone bottom navigation with a Library page | Keeps Home/Browse/Schedule visible; clusters the existing History/Favorites/Watchlist destinations on one page. Apple HIG describes tab bars as navigation between top-level sections and cautions against overflow tabs. | Seven direct tabs, or a hamburger-only phone | ≤720px; short-height landscape has its own override | **Product decision pending review.** No usage telemetry was established, so the grouping/frequency assumption must be reviewed. |
 | Keep Search contextual | Matches the current App.tsx rule: Home/Search/Browse only. Prevents irrelevant header chrome on detail, watch, settings, and account screens. | Global search on every screen or a permanent search tab | Current route kind and available toolbar width | **Proposed; preserves current functional behavior.** |
 | Split Watch only at 880px content width | A 600px player plus 260px episode list and separation need about 880px. | Always split, or stack at every width | Measured Watch content region | **Proposed; validate with real player/sidebar content and text scaling.** |
 | Stack Anime details below 640px content width | Prevents artwork and metadata from squeezing into unreadable columns. | Keep two columns at every width | Measured Anime content region | **Proposed; validate using long Arabic and mixed-script text.** |
@@ -288,7 +288,7 @@ These checks are planning acceptance guidance, not evidence that the running app
 ### Navigation and input
 
 - [ ] All seven existing destinations remain reachable with the proposed desktop/tablet/phone navigation grouping.
-- [ ] Library group selection navigates to existing History/Favorites/Watchlist destinations without introducing a Library route.
+- [ ] The Library page leads to History/Favorites/Watchlist/Downloads, and Back returns to it.
 - [ ] Account/profile actions remain reachable through the existing account flow.
 - [ ] Search is present only on Home/Search/Browse and remains usable at narrow widths.
 - [ ] Mouse/trackpad, touch-only, keyboard-only, and hybrid input all expose the same essential actions.

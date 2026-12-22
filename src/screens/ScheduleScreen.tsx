@@ -5,7 +5,9 @@ import { useWatchlist } from "../lib/use-personal-library";
 import { Icon } from "../ui/Icon";
 import { Img } from "../components/Img";
 import { countOf, errorText } from "../lib/text";
+import { Button } from "../ui/Button";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
+import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/Heading";
 import { providerDefinition } from "../lib/provider-definitions";
 
@@ -195,11 +197,7 @@ function ScheduleEntry({ item, queue }: { item: PersonalLibraryRecord; queue: Lo
             </div>
           )}
           {state.status === "error" && (
-            <div className="schedule-feedback" role="alert">
-              <Icon name="warning" size={16} />
-              <p>{state.message}</p>
-              <button className="schedule-retry" type="button" onClick={loadNow}>Retry</button>
-            </div>
+            <Notice title={state.message} role="alert" action={<Button variant="pill" onClick={loadNow}>Try again</Button>} />
           )}
           {state.status === "success" && state.data.episodes.length === 0 && (
             <div className="schedule-feedback" role="status">

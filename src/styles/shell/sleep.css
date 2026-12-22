@@ -31,7 +31,7 @@
 .sleep-actions button {
   min-height: 44px;
   border: 0;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-pill);
   background: #2a2a2c;
   color: #d6d6d8;
   font-size: var(--font-size-callout);

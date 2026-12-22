@@ -134,9 +134,6 @@ const sidebarActiveRule = layoutCss.match(/\.sidebar-link\.is-active\s*\{([^}]*)
 assert.ok(sidebarActiveRule, "the sidebar has a selected button style");
 assert.ok(!/box-shadow/.test(sidebarActiveRule[1]), "selected sidebar buttons only use a background, with no white left stripe");
 const finishCss = readFileSync(new URL("../src/styles/finish/macos-finish.css", import.meta.url), "utf8");
-const libraryActiveRule = finishCss.match(/\.library-menu button\.is-active\s*\{([^}]*)\}/s);
-assert.ok(libraryActiveRule, "the library menu has a selected button style");
-assert.ok(!/box-shadow/.test(libraryActiveRule[1]), "selected library menu buttons only use a background, with no white left stripe");
 
 // The side menu is the sidebar itself, slid over the page: same rows, same
 // rounded corners, same selection fill without an edge stripe.
