@@ -46,6 +46,12 @@ tauri-plugin-single-instance = { version = "2.5.5", features = ["deep-link"] }
 sha2 = "0.11"
 tokio = { version = "1", features = ["process"] }
 
+# Linux plays the app's own files over 127.0.0.1 (stream_server.rs).
+[target.'cfg(target_os = "linux")'.dependencies]
+tokio = { version = "1", features = ["net", "io-util"] }
+# The version Tauri uses: the music island asks GTK for its size (island.rs).
+gtk = "0.19"
+
 # The music island moves out of the way while a game or another app fills the screen.
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
@@ -56,6 +62,10 @@ windows-core = "0.62"
 windows-numerics = "0.3"
 
 
+
+[lints.rust]
+# Set by Kani, which proves src/ranges.rs.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(kani)"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

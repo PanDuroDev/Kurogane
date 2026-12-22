@@ -13,6 +13,7 @@
 //! is played through [`stream_media`], which adds the embed host's Referer to
 //! every playlist and segment request.
 
+use crate::ranges::split_range;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -591,8 +592,7 @@ pub(crate) fn chunk_range(header: Option<&str>) -> (u64, u64) {
             Some((start, end))
         });
     let (start, end) = start_end.unwrap_or((0, None));
-    let capped = start.saturating_add(STREAM_CHUNK - 1);
-    (start, end.map_or(capped, |end| end.min(capped)).max(start))
+    crate::ranges::cap_range(start, end, STREAM_CHUNK)
 }
 
 fn stream_target(path: &str) -> Option<reqwest::Url> {
@@ -651,20 +651,6 @@ pub async fn stream_protocol_response(request: tauri::http::Request<Vec<u8>>) ->
         .header("content-range", format!("bytes {start}-{last}/{total}"))
         .body(body)
         .unwrap_or_else(|_| stream_error(500, "Stream response failed"))
-}
-
-const STREAM_PIECE: u64 = 1024 * 1024;
-
-/// `start..=end` in pieces of at most [`STREAM_PIECE`].
-fn split_range(start: u64, end: u64) -> Vec<(u64, u64)> {
-    let mut pieces = Vec::new();
-    let mut from = start;
-    while from <= end {
-        let to = end.min(from.saturating_add(STREAM_PIECE - 1));
-        pieces.push((from, to));
-        from = to + 1;
-    }
-    pieces
 }
 
 pub(crate) struct Piece {
@@ -963,7 +949,7 @@ mod tests {
 
     #[test]
     fn stream_pieces_join_up_to_the_first_gap() {
-        let mib = STREAM_PIECE;
+        let mib = crate::ranges::PIECE;
         assert_eq!(split_range(5, 5), [(5, 5)]);
         assert_eq!(split_range(10, 10 + 2 * mib), [(10, 9 + mib), (10 + mib, 9 + 2 * mib), (10 + 2 * mib, 10 + 2 * mib)]);
         let piece = |byte: u8, length: u64| {

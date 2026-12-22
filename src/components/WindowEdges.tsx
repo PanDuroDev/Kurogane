@@ -44,7 +44,9 @@ export function WindowEdges({ linux = IS_LINUX_DESKTOP }: { linux?: boolean }) {
           key={direction}
           className={`window-edge is-${direction.toLowerCase()}`}
           onPointerDown={(event) => {
-            if (event.button !== 0) return;
+            // Tauri resizes from a touch on the edge itself, before the page
+            // hears of it. Asking a second time can crash GNOME Shell.
+            if (event.button !== 0 || event.pointerType === "touch") return;
             event.preventDefault();
             void getCurrentWindow().startResizeDragging(direction).catch(() => {});
           }}

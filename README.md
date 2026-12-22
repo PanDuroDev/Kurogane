@@ -50,17 +50,12 @@ the first launch needs **right-click → Open**, or `xattr -dr com.apple.quarant
 **Linux:** the `.deb` (Ubuntu, Debian, Mint) and `.rpm` (Fedora, openSUSE) install like any other app
 and bring in the GStreamer plugins video needs. Fedora leaves H.264 out: if videos don't play, add
 RPM Fusion and install `gstreamer1-plugin-libav`. The AppImage runs without installing and carries
-its own GStreamer, but needs FUSE 2, which Ubuntu 22.04 and later leave out; if double-clicking it
-does nothing, install it:
+its own GStreamer; where FUSE isn't available, run it as
+`./Kurogane_<version>_amd64.AppImage --appimage-extract-and-run`.
 
-```sh
-sudo apt install libfuse2      # Ubuntu 22.04, Debian
-sudo apt install libfuse2t64   # Ubuntu 24.04 and later
-```
-
-Or run it without FUSE: `./Kurogane_<version>_amd64.AppImage --appimage-extract-and-run`. On GNOME
-with fractional scaling the app stays on Wayland to keep its text sharp, and the music island goes
-where GNOME places it; set `KUROGANE_WAYLAND=1` to keep it on Wayland anywhere.
+On Wayland the app uses XWayland on KDE and GNOME, so the music island can sit at the top of the screen.
+Elsewhere (Sway, Hyprland), and on GNOME with fractional scaling, it stays on Wayland to keep its text
+sharp, and the island goes where the desktop places it; set `KUROGANE_WAYLAND=1` to keep it on Wayland anywhere.
 
 **iOS and iPadOS:** the IPA is unsigned. Install it with a sideloading app such as AltStore or
 Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app re-signed every

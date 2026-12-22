@@ -667,6 +667,67 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Installs the packages and uses the app on a virtual screen
+  # (scripts/linux-smoke.mjs). It has no NVIDIA card, sound or real desktop
+  # session, and doesn't hold back a release.
+  linux-smoke:
+    name: Linux app on ${{ matrix.on }}
+    needs: [prepare, linux]
+    if: "!cancelled() && needs.linux.result == 'success'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: X11 (deb), app: /usr/bin/kurogane-app, desktop: openbox }
+          - { on: X11 (AppImage), app: ./app.AppImage, desktop: openbox }
+          - { on: GNOME (deb), app: /usr/bin/kurogane-app, desktop: mutter }
+          - { on: GNOME (AppImage), app: ./app.AppImage, desktop: mutter }
+          - { on: Wayland (deb), app: /usr/bin/kurogane-app, desktop: mutter, wayland: "1" }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag || github.ref }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Kurogane-v*-Linux
+          path: packages
+          merge-multiple: true
+
+      - name: Install the app and a virtual desktop
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox mutter xwayland desktop-file-utils dbus-x11 xdg-utils xdotool x11-utils imagemagick ffmpeg webkit2gtk-driver
+          sudo apt-get install -y ./packages/deb/*.deb
+          desktop-file-validate /usr/share/applications/Kurogane.desktop
+          chmod +x packages/appimage/*.AppImage
+          ln -s packages/appimage/*.AppImage app.AppImage
+
+      - name: Use the app
+        env:
+          APP: ${{ matrix.app }}
+          SMOKE_SHOTS: ${{ github.workspace }}/smoke
+        run: |
+          app="$(realpath "$APP")"
+          if [ "${{ matrix.desktop }}" = openbox ]; then
+            xvfb-run -a -s "-screen 0 1920x1080x24" dbus-run-session -- sh -c "openbox & sleep 1; node scripts/linux-smoke.mjs $app"
+          else
+            export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=ubuntu:GNOME SMOKE_NO_POINTER=1
+            if [ -n "${{ matrix.wayland }}" ]; then export KUROGANE_WAYLAND=1 SMOKE_BACKEND=wayland; fi
+            dbus-run-session -- mutter --headless --wayland --virtual-monitor 1920x1080 -- node scripts/linux-smoke.mjs "$app"
+          fi
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Linux-smoke-${{ strategy.job-index }}
+          path: smoke
+          if-no-files-found: ignore
+          retention-days: 7
+
   ios:
     name: iOS app (unsigned IPA)
     needs: [prepare, preflight]

@@ -18,29 +18,32 @@ pub const WAYLAND_OPT_IN: &str = "KUROGANE_WAYLAND";
 /// front. Call first thing, before GTK starts; GDK_BACKEND or
 /// KUROGANE_WAYLAND already set leaves the choice to the person.
 ///
-/// Not where XWayland would blur the whole app: GNOME with fractional
-/// scaling stretches X11 windows unless its own fix for them is on. There
-/// the app stays sharp on Wayland and the island goes where GNOME puts it.
+/// Not where XWayland would blur the whole app on a scaled screen. There the
+/// app stays sharp on Wayland and the island goes where the desktop puts it.
 pub fn prefer_xwayland() {
-    if wants_xwayland(|key| std::env::var(key).ok()) && !xwayland_blurs() {
+    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+    if wants_xwayland(|key| std::env::var(key).ok()) && x11_stays_sharp(&desktop, mutter_features) {
         // SAFETY: called at the very start of run(), before any thread exists.
         unsafe { std::env::set_var("GDK_BACKEND", "x11") };
     }
 }
 
-fn xwayland_blurs() -> bool {
-    let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
-    if !desktop.to_ascii_uppercase().contains("GNOME") {
-        return false;
-    }
-    let features = std::process::Command::new("gsettings")
+/// KDE lets X11 apps draw at the screen's scale, and GNOME does unless its
+/// fractional scaling is on without its own fix for them. Sway, Hyprland and
+/// the other compositors stretch X11 windows on every scaled screen.
+fn x11_stays_sharp(desktop: &str, gnome_features: impl FnOnce() -> String) -> bool {
+    let is = |name: &str| desktop.split(':').any(|part| part.eq_ignore_ascii_case(name));
+    is("KDE") || (is("GNOME") && !gnome_blurs_x11(&gnome_features()))
+}
+
+fn mutter_features() -> String {
+    std::process::Command::new("gsettings")
         .args(["get", "org.gnome.mutter", "experimental-features"])
         .output()
         .ok()
         .filter(|answer| answer.status.success())
         .map(|answer| String::from_utf8_lossy(&answer.stdout).into_owned())
-        .unwrap_or_default();
-    gnome_blurs_x11(&features)
+        .unwrap_or_default()
 }
 
 /// GNOME's mutter features: fractional scaling on, and the fix that renders
@@ -138,7 +141,7 @@ fn with_icon(text: &str, bin: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{gnome_blurs_x11, wants_dmabuf_off, wants_xwayland, with_icon};
+    use super::{gnome_blurs_x11, wants_dmabuf_off, wants_xwayland, with_icon, x11_stays_sharp};
 
     #[test]
     fn stays_on_wayland_only_where_gnome_would_blur_x11() {
@@ -146,6 +149,18 @@ mod tests {
         assert!(!gnome_blurs_x11("['scale-monitor-framebuffer', 'xwayland-native-scaling']"));
         assert!(!gnome_blurs_x11("@as []"));
         assert!(!gnome_blurs_x11(""));
+    }
+
+    #[test]
+    fn takes_xwayland_only_on_desktops_that_keep_it_sharp() {
+        let plain = || "@as []".to_owned();
+        for sharp in ["GNOME", "ubuntu:GNOME", "KDE"] {
+            assert!(x11_stays_sharp(sharp, plain), "{sharp}");
+        }
+        for blurred in ["sway", "Hyprland", "COSMIC", "niri", ""] {
+            assert!(!x11_stays_sharp(blurred, plain), "{blurred}");
+        }
+        assert!(!x11_stays_sharp("ubuntu:GNOME", || "['scale-monitor-framebuffer']".to_owned()));
     }
 
     #[test]
@@ -175,6 +190,28 @@ mod tests {
         let base = [("WAYLAND_DISPLAY", "wayland-0"), ("DISPLAY", ":0")];
         assert!(!wants_xwayland(session(&[base[0], base[1], ("GDK_BACKEND", "wayland")])));
         assert!(!wants_xwayland(session(&[base[0], base[1], ("KUROGANE_WAYLAND", "1")])));
+    }
+
+    /// All 128 sessions there can be: XWayland is for a Wayland session that
+    /// has it, where nobody has chosen otherwise.
+    #[test]
+    fn every_session_gets_the_right_answer() {
+        for case in 0..128u32 {
+            let on = |bit: u32| case & (1 << bit) != 0;
+            let answer = wants_xwayland(|key| {
+                match key {
+                    "XDG_SESSION_TYPE" => Some(if on(0) { "wayland" } else { "x11" }),
+                    "WAYLAND_DISPLAY" => on(1).then_some("wayland-0"),
+                    "DISPLAY" => on(2).then_some(if on(3) { "" } else { ":0" }),
+                    "GDK_BACKEND" => on(4).then_some(if on(5) { "" } else { "wayland" }),
+                    "KUROGANE_WAYLAND" => on(6).then_some("1"),
+                    _ => None,
+                }
+                .map(str::to_owned)
+            });
+            let chosen = (on(4) && !on(5)) || on(6);
+            assert_eq!(answer, (on(0) || on(1)) && on(2) && !on(3) && !chosen, "{case:07b}");
+        }
     }
 
     const HANDLER: &str = "[Desktop Entry]\nType=Application\nName=Kurogane\nExec=\"/usr/bin/kurogane-app\" %u\nTerminal=false\nMimeType=x-scheme-handler/kurogane;\nNoDisplay=true\n";

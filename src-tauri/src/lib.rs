@@ -4,6 +4,8 @@ mod disk_cache;
 mod episodes;
 // The profile's copy in its person's own Google Drive.
 mod google;
+#[cfg(desktop)]
+mod island_place;
 #[cfg(target_os = "linux")]
 mod linux_desktop;
 mod navigation_guard;
@@ -16,10 +18,22 @@ mod old_data;
 mod provider_downloads;
 mod providers;
 mod provider_reliability;
+mod ranges;
 pub(crate) mod scrape;
 mod skips;
+#[cfg(target_os = "linux")]
+mod stream_server;
 #[cfg(test)]
 mod test_scratch;
+
+/// The app's `stream` files: episodes kept on the device, and video files
+/// whose server wants a Referer that <video> can't send (ArabSeed, Akwam).
+async fn stream_response(app: tauri::AppHandle, request: tauri::http::Request<Vec<u8>>) -> tauri::http::Response<Vec<u8>> {
+    match episodes::requested_episode(request.uri().path()) {
+        Some(id) => episodes::episode_response(app, id, request).await,
+        None => providers::embeds::stream_protocol_response(request).await,
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -73,18 +87,15 @@ pub fn run() {
         builder = builder.plugin(navigation_guard::init());
     }
 
+    #[cfg(target_os = "linux")]
+    {
+        builder = builder.plugin(stream_server::init());
+    }
+
     builder
-        // Referer-locked video files (ArabSeed's own server) for <video>.
         .register_asynchronous_uri_scheme_protocol("stream", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
-            tauri::async_runtime::spawn(async move {
-                // Episodes kept on the device play through the same protocol.
-                if let Some(id) = episodes::requested_episode(request.uri().path()) {
-                    responder.respond(episodes::episode_response(app, id, request).await);
-                    return;
-                }
-                responder.respond(providers::embeds::stream_protocol_response(request).await);
-            });
+            tauri::async_runtime::spawn(async move { responder.respond(stream_response(app, request).await) });
         })
         .plugin(youtube_frame::init())
         .plugin(tauri_plugin_deep_link::init())

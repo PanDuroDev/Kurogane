@@ -1,0 +1,16 @@
+#!/bin/sh
+# Only in the AppImage, whose folder comes first in PATH. The AppImage points
+# the system at its own older libraries. A browser, or the tools that start
+# one, given those can fail ("symbol lookup error"), so links open without them.
+unset LD_LIBRARY_PATH GTK_THEME GDK_BACKEND WEBKIT_DISABLE_DMABUF_RENDERER PYTHONDONTWRITEBYTECODE GST_REGISTRY_REUSE_PLUGIN_SCANNER
+if [ -n "$APPDIR" ]; then
+  for name in $(env | sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p'); do
+    [ "$name" = APPDIR ] && continue
+    eval "value=\${$name}"
+    case "$value" in *"$APPDIR"*) ;; *) continue ;; esac
+    kept=$(printf '%s\n' "$value" | tr ':' '\n' | grep -vF "$APPDIR" | sed '/^$/d' | paste -sd: -)
+    if [ -n "$kept" ]; then export "$name=$kept"; else unset "$name"; fi
+  done
+fi
+unset APPDIR APPIMAGE ARGV0 OWD
+exec xdg-open "$@"
