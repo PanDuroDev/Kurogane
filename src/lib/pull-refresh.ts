@@ -58,7 +58,7 @@ function isSelectableText(target: Element): boolean {
 /**
  * Pulling a page down from its top loads it again: with a finger, by dragging
  * with the mouse, or by scrolling up with a wheel or trackpad. The page itself
- * moves down, and the KU mark above it draws itself along with the pull.
+ * moves down, and the mark above it puts itself together along with the pull.
  * Returns a function that removes it all.
  */
 export function startPullRefresh({ canPull, refresh }: Options): () => void {
@@ -114,7 +114,7 @@ export function startPullRefresh({ canPull, refresh }: Options): () => void {
     main?.style.setProperty("--pull-y", "0px");
     if (done) icon.classList.add("is-done");
     else {
-      // Given up: the mark undraws itself on the way back.
+      // Given up: the mark comes apart on the way back.
       icon.classList.remove("is-armed");
       icon.style.setProperty("--pull", "0");
     }
