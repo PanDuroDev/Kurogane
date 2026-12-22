@@ -1,38 +1,21 @@
 import { useEffect, useState } from "react";
-import { musicArtUrl } from "../../lib/music-library";
+import { musicArtBlob } from "../../lib/music-library";
+import { PictureCache } from "../../lib/picture-cache";
+import { IS_MOBILE } from "../../lib/platform";
 import { Icon, type IconName } from "../../ui/Icon";
 
 /* Cover art goes through Rust (the hosts vary and the CSP stays strict). */
 
-const CACHE_LIMIT = 240;
-const cache = new Map<string, string>();
+const cache = new PictureCache((IS_MOBILE ? 8 : 16) * 1024 * 1024);
 const pending = new Map<string, Promise<string>>();
 
-function remember(src: string, url: string) {
-  cache.set(src, url);
-  if (cache.size <= CACHE_LIMIT) return;
-  const oldest = cache.keys().next().value;
-  if (oldest !== undefined) {
-    URL.revokeObjectURL(cache.get(oldest)!);
-    cache.delete(oldest);
-  }
-}
-
 export function loadMusicArt(src: string): Promise<string> {
-  const cached = cache.get(src);
-  if (cached) {
-    // Most recently used goes to the end.
-    cache.delete(src);
-    cache.set(src, cached);
-    return Promise.resolve(cached);
-  }
+  const cached = cache.use(src);
+  if (cached) return Promise.resolve(cached);
   let request = pending.get(src);
   if (!request) {
-    request = musicArtUrl(src)
-      .then((url) => {
-        remember(src, url);
-        return url;
-      })
+    request = musicArtBlob(src)
+      .then((image) => cache.add(src, image))
       .finally(() => pending.delete(src));
     pending.set(src, request);
   }
@@ -40,14 +23,14 @@ export function loadMusicArt(src: string): Promise<string> {
 }
 
 export function useMusicArt(src: string | null | undefined): string | null {
-  const [url, setUrl] = useState<string | null>(() => (src ? cache.get(src) ?? null : null));
+  const [url, setUrl] = useState<string | null>(() => (src ? cache.peek(src) ?? null : null));
   useEffect(() => {
     if (!src) {
       setUrl(null);
       return;
     }
     let current = true;
-    setUrl(cache.get(src) ?? null);
+    setUrl(cache.peek(src) ?? null);
     loadMusicArt(src).then(
       (value) => { if (current) setUrl(value); },
       () => { if (current) setUrl(null); },

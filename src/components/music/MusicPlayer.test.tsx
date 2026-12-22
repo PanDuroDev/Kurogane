@@ -6,7 +6,7 @@ import { focusable } from "../../ui/focus";
 vi.mock("../../lib/music-api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/music-api")>()),
   musicStream: vi.fn(async () => ({ url: "https://cdn.example/a.mp3", fullLength: true })),
-  musicImage: vi.fn(async () => "blob:art"),
+  musicImageBlob: vi.fn(async () => new Blob(["art"])),
   musicLyrics: vi.fn(async () => ({
     synced: [0, 2000, 4000].map((timeMs, index) => ({ timeMs, text: `Line ${index + 1}` })),
     plain: null,

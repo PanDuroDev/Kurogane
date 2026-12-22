@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { SelectOverlay, type Selection } from "../../ui/Selection";
 import { ContextMenu, contextMenuPoint, type ContextMenuPoint } from "../../ui/ContextMenu";
 import EpisodeDownloadMenu, { useDownloadItems } from "./EpisodeDownloadMenu";
@@ -406,8 +406,8 @@ export function CardGrid({
   );
 }
 
-/** Horizontal shelf with arrow buttons and a hidden scrollbar. */
-export function Rail({
+/** Horizontal shelf with arrow buttons and a hidden scrollbar. Drawn again only when what it is given changes. */
+export const Rail = memo(function Rail({
   title,
   items,
   open,
@@ -469,4 +469,4 @@ export function Rail({
       </div>
     </section>
   );
-}
+});

@@ -163,14 +163,24 @@ function adjustRule(rule: CSSRule, motion: MotionChoice, light: boolean) {
   if (bigFilter) set("filter", filter);
 }
 
-/** Applies the current choices to every style sheet the page has loaded. */
+/** What each style sheet was last adjusted to; one that isn't here is still as it was written. */
+const adjusted = new WeakMap<CSSStyleSheet, string>();
+const AS_WRITTEN = "system|false";
+
+/**
+ * Applies the current choices to every style sheet the page has loaded. A
+ * sheet that already fits them is left alone: walking its thousands of rules
+ * held back the first picture of the app.
+ */
 export function applyVisualEffects(): void {
   if (typeof document === "undefined") return;
   const { motion } = effects();
   const light = glassLight();
+  const wanted = `${motion}|${light}`;
   document.documentElement.dataset.motion = motionReduced() ? "reduced" : "full";
   document.documentElement.dataset.glass = light ? "light" : "full";
   for (const sheet of Array.from(document.styleSheets)) {
+    if ((adjusted.get(sheet) ?? AS_WRITTEN) === wanted) continue;
     let rules: CSSRuleList;
     try {
       rules = sheet.cssRules;
@@ -178,6 +188,7 @@ export function applyVisualEffects(): void {
       continue; // Another origin's sheet can't be read; the app has none of its own there.
     }
     eachRule(rules, (rule) => adjustRule(rule, motion, light));
+    adjusted.set(sheet, wanted);
   }
 }
 

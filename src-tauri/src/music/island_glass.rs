@@ -92,6 +92,12 @@ pub fn attach(window: &WebviewWindow) {
     });
 }
 
+/// Lets go of the blur before its window closes.
+pub fn detach(window: &WebviewWindow) {
+    ATTACHED.store(false, Ordering::Relaxed);
+    let _ = window.run_on_main_thread(|| GLASS.with(|slot| drop(slot.borrow_mut().take())));
+}
+
 /// Follows Windows' "Transparency effects" setting.
 pub fn check_effects(app: &AppHandle) {
     let on = UISettings::new().and_then(|settings| settings.AdvancedEffectsEnabled()).unwrap_or(true);

@@ -4,6 +4,8 @@ mod disk_cache;
 mod episodes;
 // The profile's copy in its person's own Google Drive.
 mod google;
+#[cfg(windows)]
+mod idle_memory;
 #[cfg(desktop)]
 mod island_place;
 #[cfg(target_os = "linux")]
@@ -90,6 +92,11 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     {
         builder = builder.plugin(stream_server::init());
+    }
+
+    #[cfg(windows)]
+    {
+        builder = builder.on_window_event(idle_memory::follow);
     }
 
     builder

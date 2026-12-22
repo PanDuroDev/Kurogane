@@ -29,6 +29,8 @@ const LYRICS_KEY = "kurogane-island-lyrics";
 
 /** How often the island asks Rust for the song. */
 const POLL_MS = 500;
+/** The same while the pill is away: Rust asks the page itself when it is wanted again. */
+const AWAY_POLL_MS = 5000;
 
 declare global {
   interface Window {
@@ -101,7 +103,10 @@ export default function MusicIsland() {
     let heard = false;
     let busy = false;
     let again = false;
+    let closed = false;
     let last = "";
+    let away = false;
+    let timer: number | undefined;
     traceIsland("island page loaded");
     const ask = () => {
       if (busy) {
@@ -109,8 +114,10 @@ export default function MusicIsland() {
         return;
       }
       busy = true;
+      window.clearTimeout(timer);
       invoke<IslandState | null>("music_island_state")
         .then((next) => {
+          away = !next || next.shown === false;
           if (!next) {
             // Nothing plays any more: the last song leaves with the pill.
             last = "";
@@ -128,17 +135,20 @@ export default function MusicIsland() {
         .catch(() => {})
         .finally(() => {
           busy = false;
+          if (closed) return;
           if (again) {
             again = false;
             ask();
+            return;
           }
+          timer = window.setTimeout(ask, away ? AWAY_POLL_MS : POLL_MS);
         });
     };
     window.islandAsk = ask;
     ask();
-    const timer = window.setInterval(ask, POLL_MS);
     return () => {
-      window.clearInterval(timer);
+      closed = true;
+      window.clearTimeout(timer);
       delete window.islandAsk;
     };
   }, []);

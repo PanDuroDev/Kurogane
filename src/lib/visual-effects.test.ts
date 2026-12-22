@@ -154,4 +154,17 @@ describe("applyVisualEffects", () => {
     expect(media.media.mediaText).toBe("(prefers-reduced-motion: reduce)");
     expect(bar.style.getPropertyValue("backdrop-filter")).toBe("blur(24px) saturate(180%)");
   });
+
+  it("doesn't walk a sheet that already fits the choices", async () => {
+    const effects = await fresh();
+    const loaded = sheet(".bar { backdrop-filter: blur(24px); }");
+    const walk = vi.spyOn(loaded, "cssRules", "get");
+
+    effects.writeVisualEffects({ motion: "system", glass: "full" });
+    expect(walk).not.toHaveBeenCalled();
+    effects.writeVisualEffects({ motion: "system", glass: "light" });
+    expect(walk).toHaveBeenCalledTimes(1);
+    effects.applyVisualEffects();
+    expect(walk).toHaveBeenCalledTimes(1);
+  });
 });
