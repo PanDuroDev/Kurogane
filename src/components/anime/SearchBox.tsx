@@ -20,9 +20,9 @@ export const SUGGESTION_DELAY_WITH_TITLES_MS = 550;
 /** Label of the menu entry that searches every provider switched on in Settings; a catalogue page's is its name. */
 const ALL_PROVIDERS = "All providers";
 
-/** What the field looks for: everything, or one catalogue page's titles. */
+/** What the field looks for: everything, as on Browse, or one catalogue page's titles. */
 const WORDING = {
-  all: { form: "Anime search", placeholder: "Search anime, movies, series…" },
+  all: { form: "Search everything", placeholder: "Search everything…" },
   anime: { form: "Anime search", placeholder: "Search anime…" },
   movies: { form: "Movies and TV search", placeholder: "Search movies and series…" },
 } as const;
