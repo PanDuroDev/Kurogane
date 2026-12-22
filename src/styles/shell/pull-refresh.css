@@ -1,8 +1,7 @@
 /* ---------- Pull to refresh ----------
    src/lib/pull-refresh.ts moves the page down by --pull-y and sets --pull
-   from 0 to 1 on the mark above it. One pen draws the mark, as in the opening
-   splash (splash.css), but here the pull moves it: the animations are paused
-   and --pull chooses the frame. */
+   from 0 to 1 on the mark above it. The four pieces of the mark come in one
+   after the other and turn with the finger, as a closed disc. */
 
 /* Not inherited, so a pull does not restyle every card on the page: only
    <main>'s own children ask for it. */
@@ -25,8 +24,6 @@
 
 .pull-refresh {
   --pull: 0;
-  /* Where the pen is. It starts once the mark comes out from under the top bar. */
-  --at: calc(clamp(0, (var(--pull) - .2) / .78, 1) * 1s);
   position: absolute;
   left: 50%;
   width: 44px;
@@ -42,78 +39,46 @@
 .pull-refresh svg { display: block; width: 100%; height: 100%; overflow: visible; transition: transform .3s ease; }
 .pull-refresh.is-done svg { transform: scale(.8); }
 
-/* Up the stem, over a loop, down the arm and round the U. Each piece takes its
-   share of the line's length, so the pen keeps pace with the finger. */
-.pull-stem, .pull-loop-1, .pull-loop-2, .pull-ribbon { stroke-dasharray: 1 2; }
-.pull-stem { animation: pull-draw .232s linear calc(0s - var(--at)) both paused; }
-/* Not part of the mark: the loop opens at its top while the pen goes on. */
-.pull-loop-1 {
-  stroke-dashoffset: 1.01;
-  animation: pull-draw .074s linear calc(.232s - var(--at)) both paused, pull-undraw .36s ease-in-out calc(.46s - var(--at)) forwards paused;
+/* The mark starts once it comes out from under the top bar. --shut is where a
+   piece sits in the closed disc, --from is the pull at which it comes in. */
+.pull-disc { transform-origin: 512px 512px; rotate: calc((1 - clamp(0, (var(--pull) - .15) / .83, 1)) * -220deg); }
+.pull-piece {
+  --in: clamp(0, (var(--pull) - var(--from)) / .26, 1);
+  transform-origin: 439.6px 512px;
+  opacity: var(--in);
+  scale: calc(.25 + .75 * var(--in));
+  translate: var(--shut);
+  transition: translate .16s ease-in, rotate .2s ease-in;
 }
-.pull-loop-2 {
-  stroke-dashoffset: -1.01;
-  animation: pull-draw .074s linear calc(.306s - var(--at)) both paused, pull-follow .36s ease-in-out calc(.46s - var(--at)) forwards paused;
-}
-.pull-ribbon { animation: pull-draw .62s linear calc(.38s - var(--at)) both paused; }
+.pull-left { --from: .14; --shut: 21px 0px; }
+.pull-low { --from: .32; --shut: -21px -10px; }
+.pull-top { --from: .5; --shut: -21px 10px; }
+.pull-gate { --from: .7; --shut: -21px 6px; rotate: -36deg; }
 
-/* Far enough: the play button comes in, and letting go now refreshes. */
-.pull-play { opacity: 0; transform: scale(.4); transform-origin: 573px 546px; transition: transform .16s ease-in, opacity .16s ease-in; }
-.is-armed .pull-play {
-  opacity: 1;
-  transform: none;
-  /* Only a little spring: in one colour it must not touch the U. */
-  transition: transform .4s cubic-bezier(.3, 1.35, .6, 1), opacity .16s ease-out;
-}
+/* Far enough: the pieces part into the K and the gate drops into the G. Letting go now refreshes. */
+.is-armed .pull-piece { translate: 0px 0px; transition: translate .38s cubic-bezier(.3, 1.5, .6, 1), rotate .5s cubic-bezier(.3, 1.4, .5, 1) .06s; }
+.is-armed .pull-gate { rotate: 0deg; }
 
-/* Loading: the line runs out from where it began, and the pen draws it again
-   with the splash's own curves. A faint copy stays behind, so the mark can be
-   read all the way through. */
-.pull-ghost { opacity: 0; transition: opacity .3s ease .2s; }
-.is-loading .pull-ghost { opacity: .2; }
-.is-loading .pull-stem { animation: pull-stem 2.2s .3s infinite; }
-.is-loading .pull-loop-1 { animation: pull-loop-1 2.2s .3s infinite; }
-.is-loading .pull-loop-2 { animation: pull-loop-2 2.2s .3s infinite; }
-.is-loading .pull-ribbon { animation: pull-ribbon 2.2s .3s infinite; }
-.is-loading .pull-play { animation: pull-play 2.2s .3s infinite; }
-
-/* Just past 1, where not even a round end shows. */
-@keyframes pull-draw { from { stroke-dashoffset: 1.01; } to { stroke-dashoffset: 0; } }
-@keyframes pull-undraw { to { stroke-dashoffset: 1.01; } }
-@keyframes pull-follow { to { stroke-dashoffset: -1.01; } }
-
-@keyframes pull-stem {
-  0% { stroke-dashoffset: 0; animation-timing-function: cubic-bezier(.471, .026, .757, .439); }
-  8.7% { stroke-dashoffset: -1.01; animation-timing-function: step-end; }
-  35.5% { stroke-dashoffset: 1.01; animation-timing-function: cubic-bezier(.471, .026, .757, .439); }
-  49.1%, 100% { stroke-dashoffset: 0; }
+/* Loading: the disc shuts, turns once and opens again. */
+.is-loading .pull-disc { animation: pull-turn 1.7s .25s infinite; }
+.is-loading .pull-piece { animation: pull-part 1.7s .25s infinite; }
+.is-loading .pull-gate { animation: pull-part 1.7s .25s infinite, pull-gate 1.7s .25s infinite; }
+@keyframes pull-turn {
+  0%, 10% { rotate: 0deg; animation-timing-function: cubic-bezier(.5, 0, .15, 1); }
+  72%, 100% { rotate: 360deg; }
 }
-@keyframes pull-loop-1 {
-  0%, 49.1% { stroke-dashoffset: 1.01; animation-timing-function: linear; }
-  50.9%, 53.4% { stroke-dashoffset: 0; animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
-  74.2%, 100% { stroke-dashoffset: 1.01; }
+@keyframes pull-part {
+  0% { translate: 0px 0px; animation-timing-function: ease-in-out; }
+  16%, 56% { translate: var(--shut); animation-timing-function: cubic-bezier(.3, 1.5, .6, 1); }
+  78%, 100% { translate: 0px 0px; }
 }
-@keyframes pull-loop-2 {
-  0%, 50.9% { stroke-dashoffset: 1.01; animation-timing-function: linear; }
-  52.5%, 53.4% { stroke-dashoffset: 0; animation-timing-function: cubic-bezier(.5, 0, .2, 1); }
-  74.2%, 100% { stroke-dashoffset: -1.01; }
+@keyframes pull-gate {
+  0% { rotate: 0deg; animation-timing-function: ease-in-out; }
+  18%, 60% { rotate: -36deg; animation-timing-function: cubic-bezier(.3, 1.4, .5, 1); }
+  88%, 100% { rotate: 0deg; }
 }
-@keyframes pull-ribbon {
-  0%, 10.8% { stroke-dashoffset: 0; animation-timing-function: cubic-bezier(.183, .456, .378, 1); }
-  31.8% { stroke-dashoffset: -1.01; animation-timing-function: step-end; }
-  52.5% { stroke-dashoffset: 1.01; animation-timing-function: cubic-bezier(.183, .456, .378, 1); }
-  85.5%, 100% { stroke-dashoffset: 0; }
-}
-@keyframes pull-play {
-  0% { opacity: 1; transform: none; animation-timing-function: ease-in; }
-  10%, 73.8% { opacity: 0; transform: scale(.4); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
-  86.7% { opacity: 1; transform: scale(1.05); animation-timing-function: cubic-bezier(.4, 0, .3, 1); }
-  96%, 100% { opacity: 1; transform: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .pull-refresh :is(.pull-stem, .pull-loop-1, .pull-loop-2, .pull-ribbon) { animation: none; }
-  .pull-refresh .pull-play { opacity: 1; transform: none; animation: none; }
+  .pull-refresh :is(.pull-disc, .pull-piece) { animation: none; transition: none; rotate: none; scale: none; translate: none; }
   .is-loading svg { opacity: .55; }
 }
 

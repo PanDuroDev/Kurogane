@@ -1,12 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="92 122.5 840 840" fill="none" stroke-linecap="round" stroke-linejoin="round">
-<defs><linearGradient id="splash-tone" gradientUnits="userSpaceOnUse" x1="170" y1="240" x2="820" y2="800"><stop class="splash-tone-1"/><stop class="splash-tone-2" offset=".25"/><stop class="splash-tone-3" offset=".55"/><stop class="splash-tone-4" offset="1"/></linearGradient></defs>
-<g class="splash-mark">
-<g stroke="url(#splash-tone)" stroke-width="108">
-<path class="splash-ribbon" pathLength="1" d="M440 276V324.22A90 90 0 0 1 413.64 387.86L280.3 521.2A40 40 0 0 0 280.3 577.8L451.75 749.25A204 204 0 0 0 800 605V276"/>
-<path class="splash-loop-2" pathLength="1" d="M332 168A108 108 0 0 1 440 276"/>
-<path class="splash-loop-1" pathLength="1" d="M224 276A108 108 0 0 1 332 168"/>
-<path class="splash-stem" pathLength="1" d="M224 809V276"/>
-</g>
-<path class="splash-play" d="M518 444.8L681.9 546L518 647.2Z" fill="currentColor" stroke="currentColor" stroke-width="48"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="112 112 800 800" stroke-linejoin="round">
+<defs>
+<linearGradient id="splash-glass" gradientUnits="userSpaceOnUse" x1="253" y1="240" x2="800" y2="800"><stop class="splash-tone-1"/><stop class="splash-tone-2" offset=".45"/><stop class="splash-tone-3" offset="1"/></linearGradient>
+<linearGradient id="splash-gate-glass" gradientUnits="userSpaceOnUse" x1="480" y1="512" x2="830" y2="700"><stop class="splash-tone-4"/><stop class="splash-tone-5" offset="1"/></linearGradient>
+<linearGradient id="splash-edge" gradientUnits="userSpaceOnUse" x1="280" y1="280" x2="744" y2="744"><stop class="splash-edge-1"/><stop class="splash-edge-2" offset="1"/></linearGradient>
+<linearGradient id="splash-beam" gradientUnits="userSpaceOnUse" x1="-60" y1="120" x2="77" y2="176"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<clipPath id="splash-shape"><path d="M314 263.16A318 318 0 0 0 314 760.84Z"/><path d="M392 217.51A318 318 0 0 1 708.1 261.66L392 483Z"/><path d="M392 806.49A318 318 0 0 0 708.1 762.34L392 541Z"/><path d="M479.6 512H830A318 318 0 0 1 761.39 709.31Z"/></clipPath>
+</defs>
+<g class="splash-disc">
+<g class="splash-piece splash-left"><path d="M314 263.16A318 318 0 0 0 314 760.84Z" fill="url(#splash-edge)" stroke="url(#splash-edge)" stroke-width="28"/><path d="M314 263.16A318 318 0 0 0 314 760.84Z" fill="url(#splash-glass)" stroke="url(#splash-glass)" stroke-width="17"/></g>
+<g class="splash-piece splash-top"><path d="M392 217.51A318 318 0 0 1 708.1 261.66L392 483Z" fill="url(#splash-edge)" stroke="url(#splash-edge)" stroke-width="28"/><path d="M392 217.51A318 318 0 0 1 708.1 261.66L392 483Z" fill="url(#splash-glass)" stroke="url(#splash-glass)" stroke-width="17"/></g>
+<g class="splash-piece splash-low"><path d="M392 806.49A318 318 0 0 0 708.1 762.34L392 541Z" fill="url(#splash-edge)" stroke="url(#splash-edge)" stroke-width="28"/><path d="M392 806.49A318 318 0 0 0 708.1 762.34L392 541Z" fill="url(#splash-glass)" stroke="url(#splash-glass)" stroke-width="17"/></g>
+<g class="splash-piece splash-gate"><path d="M479.6 512H830A318 318 0 0 1 761.39 709.31Z" fill="url(#splash-edge)" stroke="url(#splash-edge)" stroke-width="28"/><path d="M479.6 512H830A318 318 0 0 1 761.39 709.31Z" fill="url(#splash-gate-glass)" stroke="url(#splash-gate-glass)" stroke-width="17"/></g>
+<g clip-path="url(#splash-shape)"><path class="splash-light" d="M-60 120H100L-260 904H-420Z" fill="url(#splash-beam)"/></g>
 </g>
 </svg>
