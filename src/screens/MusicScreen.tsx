@@ -5,11 +5,8 @@ import { MUSIC_SEARCH_SOURCES } from "../components/music/MusicSearchBox";
 import {
   itemId,
   musicHome,
-  musicSearch,
   refreshMusicHome,
-  refreshMusicSearch,
   type MusicHome,
-  type MusicSearchResult,
   type MusicSearchSource,
   type MusicTrack,
 } from "../lib/music-api";
@@ -27,6 +24,8 @@ import {
 import { playQueue, playShuffled } from "../lib/music-player";
 import { listenSections } from "../lib/music-sections";
 import { cleanSearchText } from "../lib/search-text";
+import { useMusicSearch } from "../lib/use-music-search";
+import { HighlightMatches } from "../ui/Highlighted";
 import { countOf, errorText } from "../lib/text";
 import type { PlayableItem } from "../lib/music-api";
 import { SelectionTools, useSelection } from "../ui/Selection";
@@ -146,43 +145,20 @@ function ListenNow({ onOpenLibrary }: { onOpenLibrary: () => void }) {
 /* ── Search ────────────────────────────────────────────────────────────── */
 
 function SearchResults({ query, source }: { query: string; source: MusicSearchSource | "all" }) {
-  const [state, setState] = useState<{ key: string; status: "loading" } | { key: string; status: "error"; message: string } | { key: string; status: "done"; result: MusicSearchResult } | null>(null);
   const text = cleanSearchText(query);
-  const key = `${source}:${text}`;
-  const wanted = source === "all" ? undefined : source;
-  /** `again`: "Try again", which also wakes YouTube's resting tools. */
-  const load = useCallback((again = false) => {
-    if (!text) return;
-    let current = true;
-    setState({ key, status: "loading" });
-    (again ? refreshMusicSearch : musicSearch)(text, wanted).then(
-      (result) => { if (current) setState({ key, status: "done", result }); },
-      (error) => { if (current) setState({ key, status: "error", message: errorText(error) }); },
-    );
-    return () => {
-      current = false;
-    };
-  }, [key, wanted, text]);
-  useEffect(() => load(), [load]);
-  // For a missing source: the results that are there stay while it is asked again.
-  const [refreshing, setRefreshing] = useState(false);
-  const refresh = () => {
-    setRefreshing(true);
-    refreshMusicSearch(text, wanted)
-      .then((result) => setState((shown) => (shown?.key === key ? { key, status: "done", result } : shown)), () => undefined)
-      .finally(() => setRefreshing(false));
-  };
+  const { status, items, unavailable, message, refreshing, refresh } = useMusicSearch(text, source);
 
   if (!text) {
     return (
       <MusicNote icon="search" size={26}>Search songs, artists, anime openings and radio from the search field at the top, in Arabic or English.</MusicNote>
     );
   }
-  if (!state || state.key !== key || state.status === "loading") {
+  if (status === "loading" && items.length === 0) {
     return <Section title="Songs"><SkeletonShelf /></Section>;
   }
-  if (state.status === "error") return <ErrorNote message={state.message} onRetry={() => load(true)} />;
-  const { tracks, stations, unavailable } = state.result;
+  if (status === "error" && items.length === 0) return <ErrorNote message={message} onRetry={refresh} />;
+  const tracks = items.flatMap((item) => (item.kind === "track" ? [item.track] : []));
+  const stations = items.flatMap((item) => (item.kind === "station" ? [item.station] : []));
   const groups: { title: string; tracks: MusicTrack[] }[] = [
     { title: "Songs", tracks: tracks.filter((track) => track.source === "youtube") },
     { title: "Anime themes", tracks: tracks.filter((track) => track.source === "animethemes") },
@@ -190,7 +166,8 @@ function SearchResults({ query, source }: { query: string; source: MusicSearchSo
   ].filter((group) => group.tracks.length > 0);
 
   return (
-    <>
+    <HighlightMatches query={text}>
+      {status === "error" && <ErrorNote message={message} onRetry={refresh} />}
       <Unavailable sources={unavailable} onRetry={refresh} retrying={refreshing} />
       {groups.map((group) => (
         <Section key={group.title} title={group.title}>
@@ -205,7 +182,7 @@ function SearchResults({ query, source }: { query: string; source: MusicSearchSo
       {groups.length === 0 && stations.length === 0 && (
         <MusicNote icon="search">Nothing found for “<bdi>{text}</bdi>”.</MusicNote>
       )}
-    </>
+    </HighlightMatches>
   );
 }
 

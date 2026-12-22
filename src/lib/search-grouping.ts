@@ -13,7 +13,7 @@
  */
 
 import type { Card } from "./api";
-import { cleanSearchText } from "./search-text";
+import { foldTitleText } from "./search-match";
 
 export type TitleSignature = {
   /** Folded title words. Latin words win when the title mixes scripts. */
@@ -71,27 +71,6 @@ const LATIN_ORDINALS: Record<string, number> = {
   first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
 };
-
-/** Hamza seats, alef maqsura, taa marbuta and Persian letters folded together. */
-function foldArabic(text: string): string {
-  return text
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/ؤ/g, "و")
-    .replace(/[ئىی]/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/ک/g, "ك");
-}
-
-/** Lower case, no accents or Arabic marks, punctuation as spaces. */
-export function foldTitleText(text: string): string {
-  const folded = foldArabic(cleanSearchText(text))
-    .normalize("NFKD")
-    // Latin accents; Arabic combining marks are already gone.
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/['’`]/g, "");
-  return folded.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-}
 
 function numberWord(word: string | undefined): number | null {
   if (!word) return null;
@@ -201,6 +180,8 @@ export type GroupOptions = {
   query?: string;
   /** Provider whose option a group opens when it has one (the Settings choice). */
   preferredProvider?: string;
+  /** Places of the titles on screen, by URL. They keep their order, and new ones follow. */
+  shown?: ReadonlyMap<string, number>;
 };
 
 /**
@@ -212,7 +193,7 @@ export type GroupOptions = {
  */
 export function groupSearchResults(
   results: readonly ProviderResults[],
-  { query, preferredProvider }: GroupOptions = {},
+  { query, preferredProvider, shown }: GroupOptions = {},
 ): SearchGroup[] {
   const buckets = new Map<string, Building[]>();
   const groups: Building[] = [];
@@ -246,10 +227,18 @@ export function groupSearchResults(
 
   const mixed = results.filter((result) => result.cards.length > 0).length > 1;
   const queryKey = mixed && query ? titleSignature(query).key : "";
-  const namesQuery = (group: Building) =>
-    queryKey !== "" && ` ${group.signature.key} `.includes(` ${queryKey} `);
-  const ordered = queryKey
-    ? [...groups].sort((a, b) => Number(namesQuery(b)) - Number(namesQuery(a)) || a.order - b.order)
+  // The whole query, then the query with its last word still being typed.
+  const namesQuery = (group: Building) => {
+    const name = ` ${group.signature.key} `;
+    return queryKey === "" ? 0 : name.includes(` ${queryKey} `) ? 2 : name.includes(` ${queryKey}`) ? 1 : 0;
+  };
+  const place = (group: Building) =>
+    Math.min(...group.options.map((option) => shown?.get(option.card.url) ?? Number.MAX_SAFE_INTEGER));
+  const ordered = queryKey || shown?.size
+    ? groups
+      .map((group) => ({ group, names: namesQuery(group), place: place(group) }))
+      .sort((a, b) => b.names - a.names || a.place - b.place || a.group.order - b.group.order)
+      .map(({ group }) => group)
     : groups;
 
   return ordered.map((group) => {

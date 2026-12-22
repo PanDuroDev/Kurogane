@@ -3,6 +3,7 @@ import type { Card } from "../lib/api";
 import { CardGrid, CardSkeletonGrid } from "../components/anime/Catalog";
 import { countOf } from "../lib/text";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
+import { HighlightMatches } from "../ui/Highlighted";
 import { Icon } from "../ui/Icon";
 import { getSelectedProvider, subscribeProvider } from "../lib/provider-selection";
 import { groupCard, type SearchGroup } from "../lib/search-grouping";
@@ -101,7 +102,7 @@ export default function SearchScreen({
     : undefined;
 
   const loading = targets === null || (!done && groups.length === 0);
-  const everyProviderFailed = done && providers.length > 0 && failed.length === providers.length;
+  const everyProviderFailed = done && groups.length === 0 && providers.length > 0 && failed.length === providers.length;
   const pending = providers.filter((entry) => entry.state.status === "loading");
   const pickedName = provider ? providerDisplayName(provider, registered ?? []) : null;
   const errorMessage = failed.length === 1 && failed[0].state.status === "error"
@@ -143,7 +144,9 @@ export default function SearchScreen({
           <EmptyState icon="search" title="No results found">Try another title or check the spelling.</EmptyState>
         ) : null
       ) : (
-        <CardGrid items={cards} open={open} footer={footer} />
+        <HighlightMatches query={query}>
+          <CardGrid items={cards} open={open} footer={footer} early="any" />
+        </HighlightMatches>
       )}
       </section>
     </>

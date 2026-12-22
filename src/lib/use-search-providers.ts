@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { loadProviderRegistry } from "./api";
+import { loadProviderRegistry, readProviderRegistry } from "./api";
 import { providerDisplayName } from "./provider-definitions";
 import {
   getExcludedSearchProviders,
@@ -13,7 +13,7 @@ import type { SearchTarget } from "./unified-search";
 
 /** The registered providers; `null` until the registry has been read. */
 export function useRegisteredProviders(): ProviderEntry[] | null {
-  const [entries, setEntries] = useState<ProviderEntry[] | null>(null);
+  const [entries, setEntries] = useState<ProviderEntry[] | null>(readProviderRegistry);
   useEffect(() => {
     let current = true;
     loadProviderRegistry().then(

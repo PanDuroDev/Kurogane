@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MusicSearchBox, { MUSIC_SUGGESTION_DELAY_MS } from "./MusicSearchBox";
+import { songMemory } from "../../lib/use-music-search";
 
 const api = vi.hoisted(() => ({ musicSearch: vi.fn() }));
 vi.mock("../../lib/music-api", async (importOriginal) => ({
@@ -17,6 +18,7 @@ const track = (id: string, title: string, source = "youtube") => ({
 
 beforeEach(() => {
   vi.useFakeTimers();
+  songMemory.clear();
   api.musicSearch.mockReset();
   api.musicSearch.mockResolvedValue({
     tracks: [track("animethemes:1", "Gurenge (OP1)", "animethemes"), track("youtube:x1FV6IrjZCY", "Gurenge")],
@@ -59,6 +61,20 @@ describe("MusicSearchBox", () => {
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Radio" }));
     fireEvent.submit(input.closest("form")!);
     expect(onSearch).toHaveBeenCalledWith("lisa", "radio");
+  });
+
+  it("shows songs that still match at once when typing on, and marks the match", async () => {
+    render(<MusicSearchBox query="" source="all" onSearch={vi.fn()} />);
+    const input = await type("gure");
+    expect(api.musicSearch).toHaveBeenCalledTimes(1);
+    fireEvent.change(input, { target: { value: "guren" } });
+    const rows = screen.getAllByRole("option").slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].querySelector(".search-suggestion-name mark")?.textContent).toBe("Guren");
+    expect(api.musicSearch).toHaveBeenCalledTimes(1);
+    // The artist is a match too.
+    fireEvent.change(input, { target: { value: "gurenge lisa" } });
+    expect(screen.getAllByRole("option").slice(1)[0].querySelector(".search-suggestion-meta mark")?.textContent).toBe("LiSA");
   });
 
   it("waits for a pause in typing before searching", async () => {

@@ -133,7 +133,7 @@ it("Search renders results and forwards title selection to its navigation callba
   render(<SearchScreen query="fixture" open={open} />);
 
   expect(await screen.findByRole("heading", { name: /Results for/ })).toBeTruthy();
-  expect(await screen.findByText("Search Fixture")).toBeTruthy();
+  expect((await screen.findByText("Fixture")).closest(".card-name")?.textContent).toBe("Search Fixture");
   expect(await screen.findByText("1 result found for fixture.")).toBeTruthy();
   expect(api.search).toHaveBeenCalledWith("fixture", "anime3rb");
 
@@ -358,7 +358,7 @@ it("Search shows a small notice for a failed provider and keeps the others' resu
 
   arabseedFails = false;
   await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByText("Naruto Shippuden")).toBeTruthy();
+  expect(await screen.findByTitle("Naruto Shippuden")).toBeTruthy();
   expect(screen.queryByText("ArabSeed could not be searched.")).toBeNull();
   expect(api.search.mock.calls.filter((call) => call[1] === "anime3rb")).toHaveLength(1);
 });

@@ -1464,6 +1464,17 @@ html body .search-suggestions {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Letters that match the search. No padding or weight change: either would break
+   the joining of Arabic letters or move the text. */
+.search-match {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
+  color: inherit;
+}
+.search-suggestion.is-highlighted .search-match { background: rgba(255, 255, 255, .3); }
+@media (forced-colors: active) {
+  .search-match { background: Mark; color: MarkText; }
+}
 .search-suggestion-meta {
   color: var(--muted);
   font-size: var(--font-size-2xs);

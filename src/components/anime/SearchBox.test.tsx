@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import SearchBox, { SUGGESTION_DELAY_MS } from "./SearchBox";
+import SearchBox, { SUGGESTION_DELAY_MS, SUGGESTION_DELAY_WITH_TITLES_MS } from "./SearchBox";
 
 const api = vi.hoisted(() => ({ search: vi.fn() }));
 const registry = vi.hoisted(() => [
@@ -211,6 +211,80 @@ describe("search across providers", () => {
     render(<Harness onSearch={vi.fn()} onOpenTitle={vi.fn()} />);
     await typeAndWait("naruto");
     expect(api.search.mock.calls.map((call) => call[1])).toEqual(["anime3rb", "akwam"]);
+  });
+});
+
+describe("typing on", () => {
+  const titles = (...names: string[]) => names.map((name) => ({ name, url: `https://akwam.ss/series/1/${encodeURIComponent(name)}`, image: "" }));
+  const shown = () => screen.getAllByRole("option").slice(1).map((row) => row.querySelector(".search-suggestion-name")?.textContent);
+  const change = (text: string) => fireEvent.change(screen.getByRole("combobox", { name: "Search" }), { target: { value: text } });
+  const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+  it("shows the titles that still match at once, then asks once and adds what is new", async () => {
+    const pending: ((cards: unknown[]) => void)[] = [];
+    api.search.mockImplementation((query: string, provider: string) => {
+      if (provider !== "akwam") return Promise.resolve([]);
+      if (query === "mo") return Promise.resolve(titles("Mob Psycho", "Monster", "Moon Child"));
+      return new Promise((resolve) => { pending.push(resolve); });
+    });
+    const { container } = render(<Harness onSearch={vi.fn()} onOpenTitle={vi.fn()} />);
+    await typeAndWait("mo");
+    expect(shown()).toEqual(["Mob Psycho", "Monster", "Moon Child"]);
+    expect(api.search).toHaveBeenCalledTimes(3);
+
+    // No waiting and no blank list in between, and nobody asked for each letter.
+    change("mon");
+    expect(shown()).toEqual(["Monster"]);
+    await wait(100);
+    change("mons");
+    expect(shown()).toEqual(["Monster"]);
+    expect(container.querySelector(".search-suggestion-skeletons")).toBeNull();
+    expect(api.search).toHaveBeenCalledTimes(3);
+
+    await wait(SUGGESTION_DELAY_WITH_TITLES_MS);
+    expect(api.search.mock.calls.slice(3)).toEqual([["mons", "anime3rb"], ["mons", "akwam"], ["mons", "arabseed"]]);
+    expect(shown()).toEqual(["Monster"]);
+    await act(async () => { pending[0](titles("Monsters", "Monster")); });
+    expect(new Set(shown())).toEqual(new Set(["Monster", "Monsters"]));
+
+    // Deleting a letter finds the answers still kept.
+    change("mo");
+    expect(shown().slice(0, 3)).toEqual(["Mob Psycho", "Monster", "Moon Child"]);
+  });
+
+  it("shows what is known for one letter without asking anyone", async () => {
+    api.search.mockResolvedValue([]);
+    api.search.mockImplementation((_query: string, provider: string) => Promise.resolve(provider === "akwam" ? titles("Monster") : []));
+    render(<Harness onSearch={vi.fn()} onOpenTitle={vi.fn()} />);
+    await typeAndWait("mo");
+    api.search.mockClear();
+    await typeAndWait("m");
+    expect(shown()).toEqual(["Monster"]);
+    expect(api.search).not.toHaveBeenCalled();
+  });
+
+  it("highlights the letters that match, in Arabic too", async () => {
+    render(<Harness onSearch={vi.fn()} onOpenTitle={vi.fn()} />);
+    await typeAndWait("الاول");
+    expect([...document.querySelectorAll(".search-suggestion-name mark")].map((mark) => mark.textContent)).toEqual(["الأول"]);
+    await typeAndWait("shipp");
+    expect([...document.querySelectorAll(".search-suggestion-name mark")].map((mark) => mark.textContent)).toEqual(["Shipp"]);
+  });
+
+  it("keeps a chosen title chosen when more titles join the list", async () => {
+    let answer!: (cards: unknown[]) => void;
+    api.search.mockImplementation((_query: string, provider: string) => (
+      provider === "akwam" ? Promise.resolve(titles("The Monster"))
+        : provider === "anime3rb" ? new Promise((resolve) => { answer = resolve; }) : Promise.resolve([])));
+    const onOpenTitle = vi.fn();
+    render(<Harness onSearch={vi.fn()} onOpenTitle={onOpenTitle} />);
+    const field = await typeAndWait("monster");
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    fireEvent.keyDown(field, { key: "ArrowDown" });
+    await act(async () => { answer(titles("Monster", "Monster Girl")); });
+    expect(shown()).toHaveLength(3);
+    fireEvent.submit(field.closest("form") as HTMLFormElement);
+    expect(onOpenTitle).toHaveBeenCalledWith(titles("The Monster")[0].url);
   });
 });
 
