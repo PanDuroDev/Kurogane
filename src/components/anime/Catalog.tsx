@@ -3,6 +3,7 @@ import { SelectOverlay, type Selection } from "../../ui/Selection";
 import { ContextMenu, contextMenuPoint, type ContextMenuPoint } from "../../ui/ContextMenu";
 import EpisodeDownloadMenu, { useDownloadItems } from "./EpisodeDownloadMenu";
 import { EmptyState } from "../../ui/EmptyState";
+import { notify } from "../../lib/toasts";
 import { Icon } from "../../ui/Icon";
 import { Poster } from "../../ui/Poster";
 import { ShelfArrows, useShelfScroller } from "../../ui/Shelf";
@@ -131,9 +132,10 @@ function maturityKeyForCard(item: Card): string | null {
 /**
  * Resolve visibility before rendering cards so adult titles never flash.
  * With `early`, a list whose cards are mostly known shows those at once, and
- * the few that are new join when their answers arrive.
+ * the few that are new join when their answers arrive. With `"any"` one known
+ * card is enough: a list that grows must not blank while its new cards are checked.
  */
-export function useVisibleCatalogItems(items: Card[], early = false): Card[] | null {
+export function useVisibleCatalogItems(items: Card[], early: boolean | "any" = false): Card[] | null {
   const hideAdultContent = getPreference("hideAdultContent");
   const key = JSON.stringify(items);
   const stableItems = useMemo(() => items.map((item) => ({ ...item })), [key]);
@@ -167,6 +169,10 @@ export function useVisibleCatalogItems(items: Card[], early = false): Card[] | n
   if (!hideAdultContent || stableItems.length === 0) return stableItems;
   if (resolved?.key === key && resolved.hideAdultContent) return resolved.items;
   // Cards seen before show at once from remembered verdicts.
+  if (early === "any") {
+    const known = filterFromRememberedVerdicts(stableItems, maturityKeyForCard, 0);
+    return known?.length ? known : filterFromRememberedVerdicts(stableItems, maturityKeyForCard);
+  }
   return filterFromRememberedVerdicts(stableItems, maturityKeyForCard, early ? 0.5 : 1);
 }
 
@@ -177,6 +183,7 @@ function CardContextMenu({
   isWatching = false,
   x,
   y,
+  onRemove,
   onClose,
 }: {
   item: Card;
@@ -185,6 +192,8 @@ function CardContextMenu({
   isWatching?: boolean;
   x: number;
   y: number;
+  /** Takes the card off Continue watching. */
+  onRemove?: () => void;
   onClose: () => void;
 }) {
   const library = usePersonalLibrary();
@@ -220,6 +229,7 @@ function CardContextMenu({
           onSelect: () => (watchlisted ? library.remove("watchlist", anime) : library.add("watchlist", anime)),
         },
         ...(opensVideo ? downloadItems : []),
+        ...(onRemove ? [{ label: "Remove from Continue watching", icon: "delete" as const, destructive: true, onSelect: onRemove }] : []),
       ]}
     />
   );
@@ -243,7 +253,6 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
   const [menu, setMenu] = useState<ContextMenuPoint | null>(null);
   const [resolvedAnime, setResolvedAnime] = useState<PersonalLibraryAnime | null>(null);
   const [resolvingAnime, setResolvingAnime] = useState(false);
-  const [lookupFailed, setLookupFailed] = useState(false);
   const closeMenu = useCallback(() => setMenu(null), []);
   // An episode card opens its own page at once; the title page finds the series.
   // Only saving (the Watchlist button and the menu) asks the provider which
@@ -258,25 +267,24 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
   const percent = seen?.duration ? Math.min(100, (seen.time / seen.duration) * 100) : 0;
   const kind = shelf ? "rail" : "catalog";
 
-  useEffect(() => {
-    if (!lookupFailed) return;
-    const timer = window.setTimeout(() => setLookupFailed(false), 6000);
-    return () => window.clearTimeout(timer);
-  }, [lookupFailed]);
+  const lookupFailed = () => notify({
+    id: "series-lookup",
+    title: "Couldn't find this episode's series",
+    text: "Nothing was saved. Check your connection and try again.",
+  });
 
   const resolveMenuAnime = async (): Promise<PersonalLibraryAnime | null> => {
     if (menuAnime) return menuAnime;
     if (!needsResolution || resolvingAnime) return null;
     setResolvingAnime(true);
-    setLookupFailed(false);
     try {
       const resolved = await resolveAnimeForCard(item);
       if (resolved) setResolvedAnime(resolved);
-      else setLookupFailed(true);
+      else lookupFailed();
       return resolved;
     } catch {
       // A failed provider lookup must not create a second, episode-only library title.
-      setLookupFailed(true);
+      lookupFailed();
       return null;
     } finally {
       setResolvingAnime(false);
@@ -320,17 +328,11 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
           <Icon name={resolvingAnime ? "refresh" : inWatchlist ? "check" : "plus"} size={16} />
         </button>
       )}
-      {lookupFailed && (
-        <p className="card-lookup-error" role="alert">
-          <Icon name="warning" size={14} />
-          Couldn't find this episode's series. Try again.
-        </p>
-      )}
       {!item.episode && !needsResolution && savedAnime && (
         <FavoriteButton anime={savedAnime} className={shelf ? "rail-favorite" : "card-favorite"} />
       )}
       {menuAnime && menu && (
-        <CardContextMenu item={item} anime={menuAnime} isWatching={Boolean(watched)} x={menu.x} y={menu.y} onClose={closeMenu} />
+        <CardContextMenu item={item} anime={menuAnime} isWatching={Boolean(watched)} x={menu.x} y={menu.y} onRemove={onRemove} onClose={closeMenu} />
       )}
       {onRemove && (
         <button
@@ -353,6 +355,7 @@ export function CardGrid({
   open,
   footer,
   selection,
+  early,
 }: {
   items: Card[];
   open: (url: string) => void;
@@ -360,11 +363,13 @@ export function CardGrid({
   footer?: (item: Card) => ReactNode;
   /** While choosing, a card is chosen instead of opened; its key is its URL. */
   selection?: Selection;
+  /** See `useVisibleCatalogItems`. */
+  early?: boolean | "any";
 }) {
   const library = usePersonalLibrary();
   // Cards of a provider the registry disables stop opening once start-up has read it.
   useRegisteredProviders();
-  const visibleItems = useVisibleCatalogItems(items);
+  const visibleItems = useVisibleCatalogItems(items, early);
 
   if (visibleItems === null) {
     return (

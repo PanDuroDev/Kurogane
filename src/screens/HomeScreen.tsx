@@ -18,7 +18,9 @@ import {
 } from "../lib/continue-watching";
 import { animeUrlForEpisode as animeUrlFor, episodeNumber } from "../lib/episode-url";
 import { HomeSkeleton, Rail } from "../components/anime/Catalog";
+import { Button } from "../ui/Button";
 import { ErrorState } from "../ui/EmptyState";
+import { Notice } from "../ui/Notice";
 
 const NO_FILTERS: BrowseSelection = { genre: null, catalogType: null };
 /** Shelves load a few at a time so Home never floods the provider. */
@@ -247,17 +249,14 @@ export default function HomeScreen({
               Their own shelves don't need the provider, so they stay when it fails. */}
           {state.status === "error" && !shown && <ErrorState message={state.message} onRetry={retry} />}
           {state.status === "error" && shown && (
-            <div className="home-warning" role="status">
-              <strong>Home could not be refreshed.</strong>
-              <span>This is what it showed last time.</span>
-              <button className="ghost" type="button" onClick={retry}>Try again</button>
-            </div>
+            <Notice title="Home could not be refreshed" action={<Button variant="pill" onClick={retry}>Try again</Button>}>
+              This is what it showed last time.
+            </Notice>
           )}
           {shown?.warnings?.length ? (
-            <div className="home-warning" role="status">
-              <strong>Some catalog pages could not be loaded.</strong>
-              <span>Showing available results. {shown.warnings.join(" ")}</span>
-            </div>
+            <Notice title="Some catalog pages could not be loaded">
+              Showing available results. {shown.warnings.join(" ")}
+            </Notice>
           ) : null}
           {remoteRail("Latest episodes")}
           {watchlist.length > 0 && (

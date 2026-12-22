@@ -3,6 +3,7 @@ import EpisodeCard from "../components/anime/EpisodeCard";
 import { Icon } from "../ui/Icon";
 import { Img } from "../components/Img";
 import { readProgress, setEpisodeManualWatched } from "../lib/api";
+import { episodeToPlay } from "../lib/continue-watching";
 import { cleanSearchText } from "../lib/search-text";
 import { usePersonalLibrary } from "../lib/use-personal-library";
 import { CardGrid } from "../components/anime/Catalog";
@@ -132,10 +133,11 @@ export default function AnimeScreen({
       : <AnimeSkeleton />;
   }
 
-  const firstEpisode = (mediaKind === "series" && selectedSeason
-    ? selectedSeason.episodes
-    : data.episodes)[0];
-  const first = firstEpisode?.number ?? 1;
+  const { episode: nextEpisode, resume } = episodeToPlay(
+    mediaKind === "series" && selectedSeason ? selectedSeason.episodes : data.episodes,
+    seen,
+  );
+  const next = nextEpisode?.number ?? 1;
   const metadata = data.metadata;
   const description = englishDescription(data.description, metadata?.synopsis, data.provider);
   const seasonLabel = metadata?.season ? formatMetadataLabel(metadata.season) : null;
@@ -197,15 +199,15 @@ export default function AnimeScreen({
                 type="button"
                 onClick={() => {
                   if (mediaKind === "series" && selectedSeason) {
-                    onSelectEpisode(first, selectedSeason.number);
+                    onSelectEpisode(next, selectedSeason.number);
                   } else {
-                    onSelectEpisode(first);
+                    onSelectEpisode(next);
                   }
                 }}
-                disabled={!firstEpisode}
+                disabled={!nextEpisode}
               >
                 <Icon name="play" size={18} />
-                Play episode {first}
+                {resume ? "Continue" : "Play"} episode {next}
               </button>
             )}
             <button
@@ -217,7 +219,7 @@ export default function AnimeScreen({
                 : library.add("watchlist", libraryItem!)}
             >
               <Icon name={library.has("watchlist", libraryItem!) ? "check" : "plus"} size={16} />
-              {library.has("watchlist", libraryItem!) ? "Remove from Watchlist" : "Add to Watchlist"}
+              <span><span className="action-verb">{library.has("watchlist", libraryItem!) ? "Remove from " : "Add to "}</span>Watchlist</span>
             </button>
             <FavoriteButton
               anime={libraryItem!}

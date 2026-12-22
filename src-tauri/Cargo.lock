@@ -2107,6 +2107,9 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "urlencoding",
+ "windows",
+ "windows-core",
+ "windows-numerics",
  "windows-sys 0.61.2",
 ]
 

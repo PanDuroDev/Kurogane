@@ -26,6 +26,8 @@ export type IslandState = {
   at: number;
   /** Added by Rust: another app (a game, a browser…) is in front, so the pill tucks away above it. */
   tucked?: boolean;
+  /** Added by Rust: the desktop is blurred behind the pill, so it can be see-through. */
+  blurred?: boolean;
 };
 
 export type IslandCommand =

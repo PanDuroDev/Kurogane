@@ -61,7 +61,8 @@ html body .search-page > .section-head h1 {
   color: var(--text);
   font-size: var(--font-size-page);
   font-weight: 700;
-  line-height: 1.2;
+  /* Room for the tails of g and y, which the ellipsis would cut off. */
+  line-height: 1.3;
   letter-spacing: -0.03em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -79,6 +80,21 @@ html body .search-page > .section-head .count {
   line-height: 1.4;
 }
 
+/* On phones the title sits at one height on every page, Music included. */
+html body .app[data-shell="phone"] :is(.catalog-page-heading, .library-section-head, .settings-intro, .search-page > .section-head) {
+  min-height: 44px;
+  margin: 8px 0 12px;
+}
+html body .app[data-shell="phone"] .library-heading-copy { align-content: center; min-height: 44px; }
+
+/* On a phone on its side the title gives its space to the page. */
+@media (max-height: 480px) {
+  html body .app:not([data-shell="phone"]) :is(.catalog-page-heading, .library-section-head, .settings-intro, .search-page > .section-head) {
+    min-height: 40px;
+    margin: 4px 0 8px;
+  }
+}
+
 /* Pages line up with Home's left edge instead of floating in the middle. */
 html body .settings-page,
 html body .schedule-page {
@@ -86,38 +102,6 @@ html body .schedule-page {
   padding-top: 0;
 }
 html body .schedule-intro { margin-top: -8px; }
-
-/* ---------- Empty and error states: icon, title, text, blue button ---------- */
-html body .empty-state .empty-state-mark {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 4px;
-  border: 0;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--text) 9%, transparent);
-  color: var(--text);
-  font-size: 0;
-}
-html body .empty-state .primary {
-  margin-top: 8px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: #fff;
-}
-html body .empty-state .primary:hover:not(:disabled) { background: var(--accent-hover, var(--accent)); color: #fff; }
-/* Two choices look the same: one size, one colour. */
-html body .empty-state .empty-state-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 8px;
-}
-html body .empty-state .empty-state-actions > .primary { min-width: 148px; margin: 0; }
-html body #main-content > .empty-state { margin-top: 24px; }
 
 /* Sign in uses the sign-out glyph turned around (arrow into the door). */
 .account-menu-sign-in-icon { display: inline-grid; transform: scaleX(-1); }

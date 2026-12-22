@@ -3,14 +3,14 @@ import {
   itemId,
   itemSubtitle,
   itemTitle,
-  musicSearch,
   SOURCE_LABELS,
-  type MusicSearchResult,
   type MusicSearchSource,
   type PlayableItem,
 } from "../../lib/music-api";
 import { playQueue } from "../../lib/music-player";
 import { cleanSearchText } from "../../lib/search-text";
+import { useMusicSearch } from "../../lib/use-music-search";
+import { Highlighted } from "../../ui/Highlighted";
 import { Icon } from "../../ui/Icon";
 import { SearchField, useSearchField } from "../../ui/SearchField";
 import MusicArt from "./MusicArt";
@@ -23,6 +23,8 @@ export const MUSIC_SUGGESTION_LIMIT = 6;
  * (cached) answer, so pressing Enter costs nothing more.
  */
 export const MUSIC_SUGGESTION_DELAY_MS = 450;
+/** The pause when songs that match already show. */
+export const MUSIC_SUGGESTION_DELAY_WITH_SONGS_MS = 700;
 
 export type MusicSearchScope = MusicSearchSource | "all";
 
@@ -34,18 +36,10 @@ export const MUSIC_SEARCH_SOURCES: { value: MusicSearchScope; label: string }[] 
   { value: "radio", label: "Radio" },
 ];
 
-type Suggestions =
-  | { key: string; status: "loading" }
-  | { key: string; status: "success"; result: MusicSearchResult }
-  | { key: string; status: "error" };
-
 /** Songs first (YouTube's ahead of the rest), then stations. */
-function suggestedItems(result: MusicSearchResult): PlayableItem[] {
-  const tracks = [...result.tracks].sort((a, b) => Number(b.source === "youtube") - Number(a.source === "youtube"));
-  return [
-    ...tracks.map((track): PlayableItem => ({ kind: "track", track })),
-    ...result.stations.map((station): PlayableItem => ({ kind: "station", station })),
-  ];
+function suggestedItems(items: readonly PlayableItem[]): PlayableItem[] {
+  const place = (item: PlayableItem) => (item.kind === "station" ? 2 : item.track.source === "youtube" ? 0 : 1);
+  return [...items].sort((a, b) => place(a) - place(b));
 }
 
 function suggestionMeta(item: PlayableItem): string {
@@ -71,7 +65,6 @@ export default function MusicSearchBox({
 }) {
   const field = useSearchField();
   const [value, setValue] = useState(shownQuery);
-  const [suggestions, setSuggestions] = useState<Suggestions | null>(null);
   const [scope, setScope] = useState<MusicSearchScope>(shownSource);
   const query = cleanSearchText(value);
 
@@ -82,27 +75,12 @@ export default function MusicSearchBox({
   useEffect(() => setScope(shownSource), [shownSource]);
 
   const wantsSongs = field.active && query.length >= 2;
-  const suggestionKey = `${scope}\u0000${query}`;
-
-  useEffect(() => {
-    if (!wantsSongs) return;
-    let current = true;
-    const key = suggestionKey;
-    const timer = window.setTimeout(() => {
-      setSuggestions({ key, status: "loading" });
-      musicSearch(query, scope === "all" ? undefined : scope).then(
-        (result) => { if (current) setSuggestions({ key, status: "success", result }); },
-        () => { if (current) setSuggestions({ key, status: "error" }); },
-      );
-    }, MUSIC_SUGGESTION_DELAY_MS);
-    return () => {
-      current = false;
-      window.clearTimeout(timer);
-    };
-  }, [query, scope, suggestionKey, wantsSongs]);
-
-  const fresh = wantsSongs && suggestions?.key === suggestionKey ? suggestions : null;
-  const all = fresh?.status === "success" ? suggestedItems(fresh.result) : [];
+  const search = useMusicSearch(field.active ? query : "", scope, {
+    ask: wantsSongs,
+    delayMs: MUSIC_SUGGESTION_DELAY_MS,
+    delayWithResultsMs: MUSIC_SUGGESTION_DELAY_WITH_SONGS_MS,
+  });
+  const all = suggestedItems(search.items);
   const songs = all.slice(0, MUSIC_SUGGESTION_LIMIT);
 
   return (
@@ -137,13 +115,14 @@ export default function MusicSearchBox({
           </>
         ),
         name: itemTitle(item),
-        meta: suggestionMeta(item),
+        meta: <Highlighted text={suggestionMeta(item)} query={query} />,
         // The song plays with the rest of the suggestions queued after it.
         onSelect: () => playQueue(all, index),
       }))}
-      loading={wantsSongs && (!fresh || fresh.status === "loading")}
-      note={fresh?.status === "error" ? "Songs could not be loaded. Press Enter to search."
-        : fresh?.status === "success" && songs.length === 0 ? "No songs match yet. Press Enter to search." : null}
+      loading={wantsSongs && search.status === "loading"}
+      note={!wantsSongs || songs.length > 0 ? null
+        : search.status === "error" ? "Songs could not be loaded. Press Enter to search."
+        : "No songs match yet. Press Enter to search."}
     />
   );
 }

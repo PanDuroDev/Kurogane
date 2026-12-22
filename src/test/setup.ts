@@ -1,5 +1,6 @@
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
+import { titleMemory } from "../lib/search-memory";
 
 const tauriMocks = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -68,6 +69,8 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+// Titles found in one test must not show in the next.
+afterEach(() => titleMemory.clear());
 
 // jsdom has no viewport observer. Use each component's eager-loading fallback.
 Object.defineProperty(globalThis, "IntersectionObserver", {

@@ -110,7 +110,7 @@ html body .navigation-menu-toggle:focus-visible { outline: 2px solid var(--focus
 
 /* ---------- Sidebar: a macOS source list ----------
    Tinted icons, quiet section names, a soft fill for the open page, and
-   Settings on its own at the bottom. */
+   Settings on its own after the lists: the bottom of a window can be off screen. */
 html body .app-sidebar {
   padding-inline: 10px;
   border-inline-end: 0;
@@ -119,8 +119,7 @@ html body .app-sidebar {
 }
 :root[data-theme="light"] .app-sidebar { background: color-mix(in srgb, var(--text) 3.5%, var(--bg)); }
 html body .app[data-tauri-desktop="true"][data-shell="desktop"] .app-sidebar { padding-top: calc(var(--topbar-height) + 6px); }
-html body .app-sidebar .sidebar-groups { grid-template-rows: auto auto 1fr; gap: 18px; min-height: 100%; }
-.sidebar-group:last-child { align-self: end; }
+html body .app-sidebar .sidebar-groups { align-content: start; gap: 18px; min-height: 100%; }
 .sidebar-group:last-child .sidebar-group-label { display: none; }
 html body .sidebar-group-label {
   padding: 0 10px 2px;

@@ -6,18 +6,25 @@ import {
   type IslandState,
 } from "../../lib/island-protocol";
 import { lyricRows, lyricsOffset, sungLine, type LyricRow } from "../../lib/lyrics-timing";
+import { readStored, writeStored } from "../../lib/keyboard-words";
 import { songLyrics } from "../../lib/music-downloads";
 import { formatTime, type MusicLyrics } from "../../lib/music-api";
+import { followWithBlur } from "../../lib/island-glass";
 import { IS_WINDOWS } from "../../lib/platform";
-import { GooFilter } from "../../ui/GooFilter";
+import { Goo } from "../../ui/Goo";
 import { Icon } from "../../ui/Icon";
 import { isLetterboxed, useArtworkAccent, useMusicArt } from "./MusicArt";
+import { IslandLyrics } from "./IslandLyrics";
+import { LyricLine } from "./LyricLine";
 import { SungWords } from "./SungWords";
 
 /** Buttons go through Rust, which owns this window, to the main window. */
 const send = (command: IslandCommand) => void invoke("music_island_command", { command }).catch(() => {});
 
 const REPEAT_LABELS = { off: "Repeat: off", all: "Repeat: all", one: "Repeat: one song" } as const;
+
+/** Whether the listener wants lyrics in the island: "on", or off until they ask. */
+const LYRICS_KEY = "kurogane-island-lyrics";
 
 /** How often the island asks Rust for the song. */
 const POLL_MS = 500;
@@ -73,7 +80,7 @@ function useHeldArt(src: string | null): { src: string | null; url: string } | n
 }
 
 /**
- * The desktop Dynamic Island: a black pill at the top of the screen, outside
+ * The desktop Dynamic Island: a glass pill at the top of the screen, outside
  * the app. Compact, it shows the artwork, the song and a level meter; hovered,
  * it opens to the controls and the song's progress.
  */
@@ -96,7 +103,7 @@ export default function MusicIsland() {
           if (!heard) traceIsland(`island got the song: ${next.title}`);
           heard = true;
           // Only a change re-renders (the time moves on its own between).
-          const key = `${next.title}|${next.subtitle}|${next.artwork}|${next.status}|${Math.round(next.position)}|${next.duration}|${next.shuffle}|${next.repeat}|${next.tucked}`;
+          const key = `${next.title}|${next.subtitle}|${next.artwork}|${next.status}|${Math.round(next.position)}|${next.duration}|${next.shuffle}|${next.repeat}|${next.tucked}|${next.blurred}`;
           if (key === last) return;
           last = key;
           setState(next);
@@ -116,12 +123,8 @@ export default function MusicIsland() {
   return <IslandPill state={state} stage={stage} send={send} onState={setState} />;
 }
 
-/**
- * The melt's reach, in px: the pill and the screen's edge start to join when
- * about this far apart, and their joint curves about this much. Below the
- * pill's resting gap (8px), so a pill at rest stays apart.
- */
-const GOO_BLUR = 4.5;
+/** How near the screen's edge the pill starts to melt into it: its gap at rest (--gap in island.css). */
+const GOO_REACH = 8;
 
 /** How long a pill brought down over another app stays after the pointer leaves. */
 const PEEK_LINGER_MS = 700;
@@ -175,16 +178,23 @@ function IslandPill({ state, stage, send, onState }: {
   const closeTimer = useRef<number | undefined>(undefined);
   const hovered = useRef(false);
   const tuck = useTucked(Boolean(state.tucked), send);
+  const blurred = Boolean(state.blurred);
+  const onMove = useMemo(() => (blurred ? followWithBlur(GOO_REACH) : undefined), [blurred]);
   const art = useHeldArt(state.artwork);
   const accent = useArtworkAccent(art?.url ?? null);
   const found = useIslandLyrics(state.track);
   // With the song's rests in between, so a line doesn't stay through a solo.
   const lyrics = useMemo(() => (found?.synced ? { ...found, synced: lyricRows(found.synced) } : found), [found]);
   // Lyrics need a finer clock than the progress bar.
-  const time = useClock(state, lyrics?.synced?.length ? 200 : 500);
+  const [wantsLyrics, setWantsLyrics] = useState(() => readStored(LYRICS_KEY) === "on");
+  const rows = lyrics?.synced?.length ? lyrics.synced : null;
+  const plain = lyrics?.plain?.trim() || null;
+  const hasLyrics = !lyrics?.instrumental && Boolean(rows || plain);
+  const showsLyrics = wantsLyrics && hasLyrics;
+  const time = useClock(state, showsLyrics && rows ? 200 : 500);
   const lineIndex = state.track ? sungLine(lyrics, state.track.id, time, state.duration) : -1;
   const row: LyricRow | undefined = lyrics?.synced?.[lineIndex];
-  const line = row && !row.rest ? row : null;
+  const line = showsLyrics && row && !row.rest ? row : null;
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
   // Tucked away again, the pill closes with it.
@@ -216,16 +226,25 @@ function IslandPill({ state, stage, send, onState }: {
 
   const playing = state.status === "playing" || state.status === "loading";
   const shift = state.track ? lyricsOffset(state.track.id) ?? 0 : 0;
+  const lyricClock = () => songTime(state) * 1000 - shift;
   const lyricText = (row: LyricRow) => row.words?.length
     ? (
       <SungWords
         words={row.words}
-        clock={() => songTime(state) * 1000 - shift}
+        clock={lyricClock}
         running={state.status === "playing"}
         follow
       />
     )
-    : row.text;
+    : (
+      <LyricLine
+        text={row.text}
+        from={row.timeMs}
+        to={row.endMs ?? lyrics?.synced?.[lineIndex + 1]?.timeMs ?? row.timeMs + 5000}
+        clock={lyricClock}
+        running={state.status === "playing"}
+      />
+    );
   const shownTime = dragAt ?? time;
   const shownProgress = state.duration ? Math.min(100, (shownTime / state.duration) * 100) : 0;
   /** Seconds at the pointer on the progress bar. */
@@ -257,22 +276,20 @@ function IslandPill({ state, stage, send, onState }: {
   };
 
   return (
-    <div className={`${stage}${state.tucked ? " is-tucked" : ""}${tuck.hidden ? " is-away" : ""}`}>
-      {/* Blurred, then cut back to solid where it is dense: the pill's silhouette
-          and the screen's edge melt together as they near (island.css). */}
-      <GooFilter id="island-goo" blur={GOO_BLUR} />
-      <div className="island-goo" aria-hidden="true">
-        <span className="island-goo-edge" />
-        <span className="island-goo-shell">
-          <span className={`island-goo-pill${open ? " is-open" : ""}`} />
-        </span>
-      </div>
+    <div
+      className={`${stage}${state.tucked ? " is-tucked" : ""}${tuck.hidden ? " is-away" : ""}${blurred ? " is-blurred" : ""}${showsLyrics ? " has-lyrics" : ""}`}
+    >
       {/* The shell moves the pill up and down. */}
-      <div className="island-shell" onPointerEnter={onEnter} onPointerLeave={onLeave}>
-        <div
-          className={`island${open ? " is-open" : ""}${playing ? " is-playing" : ""}`}
-          style={(accent ? { "--cover": accent } : {}) as CSSProperties}
-        >
+      <div
+        className={`island-shell${open ? " is-open" : ""}`}
+        style={(accent ? { "--cover": accent } : {}) as CSSProperties}
+        onPointerEnter={onEnter}
+        onPointerLeave={onLeave}
+      >
+        {/* The pill's glass. Where the window is the pill itself, its edges
+            aren't the screen's and there is nothing to melt into. */}
+        {IS_WINDOWS && <Goo reach={GOO_REACH} onMove={onMove} />}
+        <div className={`island${open ? " is-open" : ""}${playing ? " is-playing" : ""}`}>
           <span className="island-glow" aria-hidden="true" />
           {/* At rest: the cover and the level bars, like a Live Activity. */}
           <div className="island-compact" aria-hidden={open}>
@@ -292,9 +309,6 @@ function IslandPill({ state, stage, send, onState }: {
                 </span>
               </button>
             </div>
-            <p key={row?.timeMs ?? ""} className={`island-lyric${row ? "" : " is-empty"}${row?.words?.length ? " is-sung" : ""}`} dir="auto" aria-live="off">
-              {row ? lyricText(row) : lyrics?.synced?.length ? <Icon name="music" size={14} /> : null}
-            </p>
             {state.live ? (
               <div className="island-live"><span />LIVE</div>
             ) : (
@@ -335,6 +349,21 @@ function IslandPill({ state, stage, send, onState }: {
               </div>
             )}
             <div className="island-controls">
+              <button
+                type="button"
+                tabIndex={open ? 0 : -1}
+                className="is-mode is-lyrics"
+                aria-label="Lyrics"
+                title={hasLyrics ? wantsLyrics ? "Hide lyrics" : "Show lyrics" : "No lyrics for this song"}
+                aria-pressed={showsLyrics}
+                disabled={!hasLyrics}
+                onClick={() => {
+                  writeStored(LYRICS_KEY, wantsLyrics ? "off" : "on");
+                  setWantsLyrics(!wantsLyrics);
+                }}
+              >
+                <Icon name="lyrics" size={16} />
+              </button>
               <button type="button" tabIndex={open ? 0 : -1} className="is-mode" aria-label="Shuffle" title="Shuffle" aria-pressed={state.shuffle} disabled={state.live} onClick={() => send("shuffle")}>
                 <Icon name="shuffle" size={16} />
               </button>
@@ -354,6 +383,18 @@ function IslandPill({ state, stage, send, onState }: {
                 <Icon name="close" size={12} />
               </button>
             </div>
+            {showsLyrics && (
+              <IslandLyrics
+                key={state.track?.id}
+                rows={rows}
+                plain={plain}
+                active={lineIndex}
+                open={open}
+                running={state.status === "playing"}
+                clock={lyricClock}
+                onSeek={lineIndex >= 0 ? (ms) => seekTo(Math.max(0, (ms + shift) / 1000)) : undefined}
+              />
+            )}
           </div>
 
           {/* One cover and one meter for both sizes: they travel and grow with the pill. */}

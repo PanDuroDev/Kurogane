@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  resetMaturityVerdictsForTests,
   filterFromRememberedVerdicts,
   filterLabeledAdultItems,
   isLabeledAdultContent,
@@ -122,4 +123,22 @@ it("shows a mostly known shelf early, without its unknown and adult titles", () 
   expect(filterFromRememberedVerdicts(items, (item) => item)).toBeNull();
   expect(filterFromRememberedVerdicts(items, (item) => item, 0.5)).toEqual(["suitable"]);
   expect(filterFromRememberedVerdicts(["suitable", "unknown", "new"], (item) => item, 0.5)).toBeNull();
+});
+
+it("doesn't hold back or look up again a title already checked, unless its lookup failed", async () => {
+  resetMaturityVerdictsForTests();
+  const key = (item: string) => item;
+  const lookup = vi.fn(async (title: string): Promise<MaturityMetadata | null> => {
+    if (title === "failed") throw new Error("offline");
+    return title === "adult" ? kitsuAdult : null;
+  });
+  // Never checked: held back.
+  expect(filterFromRememberedVerdicts(["unrated", "failed", "adult"], key)).toBeNull();
+  await filterLabeledAdultItems(["unrated", "failed", "adult"], lookup, 4, key);
+  expect(filterFromRememberedVerdicts(["unrated", "failed", "adult"], key)).toEqual(["unrated", "failed"]);
+  expect(filterFromRememberedVerdicts(["unrated", "new"], key)).toBeNull();
+  lookup.mockClear();
+  await filterLabeledAdultItems(["unrated", "failed", "adult"], lookup, 4, key);
+  expect(lookup.mock.calls).toEqual([["failed"]]);
+  resetMaturityVerdictsForTests();
 });

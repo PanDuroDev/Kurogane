@@ -111,7 +111,7 @@
 .music-pill:active { transform: scale(.96); }
 .music-chips button[aria-pressed="true"],
 .music-pill.is-accent {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 .music-pill:disabled { opacity: .5; cursor: default; }
@@ -136,43 +136,8 @@
 .music-section-head :is(h2, p),
 .music-results-head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .music-results-head h2 { min-width: 0; }
-.music-unavailable {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-surface);
-  background: color-mix(in srgb, var(--text) 5%, transparent);
-  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 12%, transparent);
-}
-.music-unavailable-mark {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: color-mix(in srgb, #ff9f0a 18%, transparent);
-  color: #ff9f0a;
-}
-.music-unavailable-copy { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; font-size: 12.5px; line-height: 1.4; }
-.music-unavailable-copy strong { font-size: 13.5px; font-weight: 600; }
-.music-unavailable-copy span { color: var(--muted); }
-.music-unavailable .music-pill { flex: 0 0 auto; }
-/* The icon alone on phones leaves the text its one line. */
-.app[data-shell="phone"] .music-unavailable .music-pill { justify-content: center; width: 40px; min-height: 40px; padding: 0; }
-.app[data-shell="phone"] .music-unavailable .music-pill > span { display: none; }
 .music-pill.is-busy svg { animation: settings-spin .8s linear infinite; }
-.music-empty {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
-  padding: 48px 16px;
-  color: var(--muted);
-  text-align: center;
-}
-.music-empty p { max-width: 420px; margin: 0; }
-.music-empty.is-inline { justify-items: start; padding: 10px 0; text-align: start; grid-auto-flow: column; align-items: center; justify-content: start; }
+.music-hint { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 0; color: var(--muted); font-size: var(--font-size-sm); }
 
 /* Shelves: Home's cards. The card, poster, caption and name come from there
    (cards.css, macos-finish.css); this adds what a song needs. Covers are
@@ -812,7 +777,7 @@ html body .app[data-shell="phone"][data-phone-nav="true"][data-music="on"] .upda
   font-size: var(--font-size-xs);
   font-weight: 600;
   backdrop-filter: blur(12px);
-  opacity: .55;
+  opacity: .85;
   transition: opacity .2s;
 }
 .music-lyrics-wrap:hover .music-lyrics-timing,
@@ -942,8 +907,8 @@ html:has(.now-playing) #main-content { scrollbar-width: none; }
 .music-queue-copy span:first-child { font-size: var(--font-size-md); font-weight: 650; }
 .music-queue-copy span:last-child { color: rgba(255, 255, 255, .6); font-size: 12.5px; }
 
-/* A narrow window: one column, and the panel takes the artwork's place. */
-@media (max-width: 820px) {
+/* A narrow or low window: one column, and the panel takes the artwork's place. */
+@media (max-width: 820px), (max-height: 480px) {
   .now-playing.has-panel .now-playing-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .now-playing.has-panel .now-playing-panel { grid-row: 1; }
   .now-playing.has-panel .now-playing-main { grid-row: 2; }
@@ -963,6 +928,31 @@ html:has(.now-playing) #main-content { scrollbar-width: none; }
   .now-playing .music-volume { display: none; }
   .music-lyrics { padding-top: 12vh; padding-bottom: 30vh; }
   .music-lyrics li { font-size: 26px; }
+}
+/* A phone on its side has no height for both: the song on the left, the panel
+   on the right. */
+@media (max-height: 480px) and (orientation: landscape) {
+  /* Alone, the cover stands beside the title and the controls. */
+  .now-playing:not(.has-panel) .now-playing-body { align-items: center; }
+  .now-playing:not(.has-panel) .now-playing-main {
+    grid-template: auto auto auto / min(44vh, 190px) minmax(0, 1fr);
+    column-gap: 28px;
+    row-gap: 12px;
+    width: min(620px, 100%);
+  }
+  .now-playing:not(.has-panel) .now-playing-main > * { grid-column: 2; }
+  .now-playing.now-playing:not(.has-panel) .now-playing-art { grid-area: 1 / 1 / -1 / 2; width: 100%; }
+  .now-playing.has-panel .now-playing-body {
+    grid-template-columns: minmax(230px, 2fr) minmax(0, 3fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 24px;
+    padding-bottom: 12px;
+  }
+  .now-playing.has-panel .now-playing-main { grid-area: 1 / 1; row-gap: 12px; width: 100%; }
+  .now-playing.has-panel .now-playing-panel { grid-area: 1 / 2; }
+  .music-lyrics { padding-top: 60px; }
+  .music-lyrics li { font-size: 21px; }
+  .music-lyrics-note { margin-top: 48px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -985,6 +975,8 @@ html:has(.now-playing) #main-content { scrollbar-width: none; }
   .music-row .music-row-album,
   .music-row .music-row-time { display: none; }
   .music-hero-title h1 { font-size: 28px; }
+  /* The same place as every other page's title. */
+  .app[data-shell="phone"] .music-hero { min-height: 44px; padding-block: 0; margin-top: 8px; }
 }
 
 /* Arabic and English titles share the page's alignment, as in Music. */
@@ -1072,18 +1064,6 @@ html:has(.now-playing) #main-content { scrollbar-width: none; }
 
 /* ── On this device ─────────────────────────────────────────────────────── */
 .music-local { position: relative; }
-.music-local-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 9px 12px;
-  border-radius: var(--radius-media);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--text);
-  font-size: .85rem;
-}
-.music-local-note.is-error { background: color-mix(in srgb, #ff453a 14%, transparent); }
 .music-dropzone {
   display: grid;
   justify-items: center;
@@ -1285,7 +1265,7 @@ html:has(.app[data-shell="phone"]) .now-playing-panel { touch-action: pan-y; }
   padding: 10px var(--row-pad);
 }
 .downloads-job-art { width: var(--row-art); height: var(--row-art); overflow: hidden; border-radius: var(--radius-control); }
-.downloads-job .library-row-detail.is-error { color: var(--danger, #ff453a); }
+.downloads-job .library-row-detail.is-error { color: var(--status-error-fg); white-space: normal; }
 .downloads-job .history-progress > i { transition: width .25s linear; }
 .downloads-job-actions { display: flex; gap: 4px; }
 .downloads-job-art :is(img, .image-fallback, .image-placeholder) { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -1304,11 +1284,9 @@ html:has(.app[data-shell="phone"]) .now-playing-panel { touch-action: pan-y; }
 /* On the watch page, beside Previous and Next. */
 .episode-download { flex: 0 0 auto; margin-inline-start: auto; }
 .episode-download ~ .watch-nav { margin-inline-start: 0; }
-.episode-download-error { max-width: 220px; overflow: hidden; color: var(--danger, #ff453a); font-size: var(--font-size-xs); text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 760px) {
   /* The title and Previous/Next are reordered here: stay between them. */
-  .episode-download, .episode-download-error { order: 2; }
-  .episode-download-error { max-width: 96px; }
+  .episode-download { order: 2; }
 }
 .music-row-saved { display: inline-grid; margin-inline-end: 5px; color: var(--accent); vertical-align: -1px; }
 .music-download:disabled { cursor: default; }

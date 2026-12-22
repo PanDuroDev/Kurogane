@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card } from "./api";
-import { foldTitleText, groupCard, groupSearchResults, titleSignature } from "./search-grouping";
+import { groupCard, groupSearchResults, titleSignature } from "./search-grouping";
+import { foldTitleText } from "./search-match";
 
 const card = (name: string, url: string, extra: Partial<Card> = {}): Card => ({ name, url, image: `${url}.jpg`, ...extra });
 

@@ -89,21 +89,10 @@ input[type="file"]::file-selector-button {
 }
 input[type="file"]::file-selector-button:hover { background: var(--line-strong); }
 
-/* ---------- Empty and error states: neutral cards, colour only on the message ---------- */
-.empty-state,
-.empty-state.state-error {
-  border: 0;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-.empty-state.state-error { color: var(--muted); }
-.empty-state.state-error h1,
-.empty-state.state-error h2,
-.empty-state.state-error strong { color: var(--text); }
 .notice[role="alert"],
 .notice.state-error {
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
 }
 
 /* ---------- Small labels in sentence case, like macOS ---------- */
@@ -319,7 +308,7 @@ html body :is(.rail-item, .catalog-card):not(#__overlay) :is(.rail-watchlist, .c
   transform: scale(.94);
 }
 html body :is(.rail-item, .catalog-card):not(#__overlay) :is(.rail-watchlist, .catalog-watchlist)[aria-pressed="true"] {
-  background: var(--accent);
+  background: var(--accent-fill);
   box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
   color: #fff;
 }
@@ -490,7 +479,7 @@ html body :is(.browse-page, .settings-page, .anime-page) .browse-select-indicato
   width: 22px;
   height: 22px;
   border-radius: var(--radius-badge);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 html body :is(.browse-page, .settings-page, .anime-page) .browse-select-trigger[aria-expanded="true"] > svg,
@@ -532,7 +521,7 @@ html body :is(.browse-page, .settings-page, .anime-page) .browse-select-option[a
 html body :is(.browse-page, .settings-page, .anime-page) .browse-select-option:hover,
 html body :is(.browse-page, .settings-page, .anime-page) .browse-select-option:focus-visible {
   outline: none;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 html body :is(.browse-page, .settings-page, .anime-page) .browse-select-check {
@@ -649,23 +638,14 @@ body:has(.player.is-native-fullscreen) .app[data-tauri-windows="true"]::after {
    Same translucent sidebar material, sentence-case group labels, white
    labels with accent icons and a soft pill for the current page. Rows stay
    44px tall on touch screens. */
-html body .library-menu {
-  border: 0;
-  background: color-mix(in srgb, var(--bg-deep) 82%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  backdrop-filter: saturate(180%) blur(24px);
-  color: var(--text);
-}
 /* The side menu is the wide window's sidebar slid over the page: the same
    column and links (window-bars.css), with the window buttons left above it
    in its top strip and its close button level with them.
 
    It is attached to the window's start edge like the island to the screen's:
    8px clear of the top and bottom, flowing into the edge with concave
-   corners, its far corners round (EdgeGlass draws that shape). Its glass is
-   the app menus' own, one layer in that shape, so the blur, colour and
-   hairline border are the same everywhere, corners included. It slides out
-   of the edge (--drawer-x, motion.css). */
+   corners, its far corners round (ui/Goo.tsx draws that shape and its
+   glass). It slides out of the edge (--drawer-x, motion.css). */
 html body .navigation-menu-layer {
   --drawer-inset: 8px;
   --drawer-width: min(232px, calc(100vw - 48px));
@@ -689,28 +669,25 @@ html body .navigation-menu-layer .navigation-menu-drawer,
   box-shadow: none;
   transform: translateX(var(--drawer-x));
 }
-html body .navigation-menu-glass {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: color-mix(in srgb, var(--panel) 62%, transparent);
-  -webkit-backdrop-filter: saturate(190%) blur(40px);
-  backdrop-filter: saturate(190%) blur(40px);
-  pointer-events: none;
+.navigation-menu-glass {
+  /* On past the edge by its radius, so its sides are straight where they meet it. */
+  inset-block: var(--drawer-inset);
+  inset-inline-start: -16px;
+  border-radius: 16px;
+  --goo-fill: color-mix(in srgb, var(--panel) 62%, transparent);
 }
-html body .navigation-menu-drawer { isolation: isolate; }
-.edge-glass-border {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
+/* On a short window the links scroll, not the drawer: its glass reaches a
+   little past it to melt, which would scroll too. */
+html body .navigation-menu-drawer { isolation: isolate; overflow: visible; }
+html body .navigation-menu-drawer .sidebar-groups {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Room for the links' focus ring, which scrolling would cut off. */
+  margin: -5px;
+  padding: 5px;
+  overflow: hidden auto;
 }
-.edge-glass-border path {
-  fill: none;
-  stroke: color-mix(in srgb, var(--text) 18%, transparent);
-  stroke-width: 1.5;
-}
-html body .navigation-menu-drawer .sidebar-groups { flex: 1 0 auto; }
-/* Settings, alone at the bottom, under a hairline. */
+/* Settings, after the lists, under a hairline. */
 html body .navigation-menu-drawer .sidebar-group:last-child {
   margin-inline: 4px;
   padding-top: 8px;
@@ -740,49 +717,6 @@ html body .navigation-menu-close {
 html body .navigation-menu-close:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
 html body .navigation-menu-close:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
 html body .navigation-menu-close > svg { width: 14px; height: 14px; }
-html body .library-menu-label {
-  margin: 0 0 4px;
-  padding: 6px 12px 0;
-  color: var(--muted);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-html body .library-menu button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text);
-  font-size: var(--font-size-callout);
-  font-weight: 500;
-}
-html body .library-menu button > svg {
-  color: var(--accent);
-}
-html body .library-menu button:hover {
-  border: 0;
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--text);
-}
-html body .library-menu button.is-active {
-  border: 0;
-  background: color-mix(in srgb, var(--text) 13%, transparent);
-  color: var(--text);
-}
-html body .library-menu {
-  padding: 8px;
-  border-radius: 16px;
-  box-shadow:
-    inset 0 0 0 .5px color-mix(in srgb, var(--text) 16%, transparent),
-    0 18px 48px rgba(0, 0, 0, .4);
-}
-html body .library-menu button { width: 100%; }
 
 /* ---------- Watch page: toolbar ----------
    A macOS toolbar: round back chevron, and Previous / Next as one capsule
@@ -888,14 +822,15 @@ html body .watch-page .watch-nav.watch-nav > button.ghost {
 /* ---------- Shelves: room for the card hover shadow ----------
    A horizontal scroller clips on every side, which cut off the lifted card's
    shadow. Extra padding gives the shadow room and equal negative margins keep
-   the cards exactly where they were (net 6px top, 8px bottom, 4px sides).
+   the cards exactly where they were (net 6px top, 8px bottom), in line with
+   the shelf's title.
    The side bleed never exceeds the page gutter, so the page cannot scroll
    sideways. */
 html body .rail-scroll {
   --rail-bleed-x: min(20px, var(--app-gutter, 16px));
   margin: -8px calc(var(--rail-bleed-x) * -1) -32px;
-  padding: 14px calc(var(--rail-bleed-x) + 4px) 40px;
-  scroll-padding-inline: calc(var(--rail-bleed-x) + 4px);
+  padding: 14px var(--rail-bleed-x) 40px;
+  scroll-padding-inline: var(--rail-bleed-x);
 }
 
 /* Settings: the Content provider picker uses the Browse pop-up menu. */
@@ -924,6 +859,9 @@ html body .search-provider-menu {
 html body .account-menu-popover {
   top: calc(100% + 6px);
   width: min(248px, calc(100vw - 24px));
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 76px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   animation: macos-menu-in var(--motion-menu) var(--spring);
 }
 html body .account-menu-popover .account-menu-current {
@@ -972,7 +910,7 @@ html body .account-menu-popover button[role="menuitem"]:hover,
 html body .account-menu-popover button[role="menuitem"]:focus-visible {
   outline: none;
   border: 0;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 html body .account-menu-popover button[role="menuitem"]:is(:hover, :focus-visible) svg { color: #fff; }
@@ -1028,17 +966,26 @@ html body .card-context-menu > button {
   cursor: pointer;
 }
 html body .card-context-menu > button svg { flex: 0 0 auto; color: var(--muted); }
+html body .card-context-menu > button.is-destructive,
+html body .card-context-menu > button.is-destructive svg { color: var(--destructive); }
 html body .card-context-menu > button:is(:hover, :focus-visible, :active) {
   outline: none;
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 html body .card-context-menu > button:is(:hover, :focus-visible, :active) svg { color: #fff; }
+html body .card-context-menu > button.is-destructive:is(:hover, :focus-visible, :active) { background: #d70015; }
 /* Touch: iOS-size rows. */
 @media (hover: none), (pointer: coarse) {
   html body .card-context-menu { min-width: 230px; border-radius: var(--radius-surface); }
   html body .card-context-menu > button { min-height: 44px; padding: 8px 12px; font-size: var(--font-size-callout); border-radius: 9px; }
   html body .account-menu-popover button[role="menuitem"] { min-height: 44px; font-size: var(--font-size-callout); }
+}
+/* A phone on its side fits the whole menu, Sign in included. */
+@media (max-height: 480px) {
+  html body .account-menu-popover button[role="menuitem"] { min-height: 38px; }
+  html body .account-menu-popover .account-menu-current { padding-block: 2px 4px; }
+  html body .account-menu-popover .account-menu-separator { margin-block: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html body .card-context-menu,
@@ -1269,56 +1216,6 @@ html body .settings-page .theme-option .theme-option-title {
 }
 html body .settings-page .theme-option[aria-pressed="true"] .theme-option-title { color: var(--text); font-weight: 600; }
 
-/* ---------- Storage full notice ---------- */
-.storage-full-notice {
-  position: fixed;
-  inset-inline-end: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  z-index: 140;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  width: min(360px, calc(100vw - 32px));
-  padding: 12px 12px 12px 14px;
-  border: 1px solid rgba(255, 255, 255, .1);
-  border-radius: var(--radius-surface);
-  background: rgba(40, 40, 44, .78);
-  color: #fff;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, .35);
-  backdrop-filter: blur(30px) saturate(180%);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-}
-
-/* Keep the persistent phone tab bar clear of global notices. */
-.app[data-shell="phone"] .storage-full-notice {
-  bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + var(--space-3));
-}
-
-.storage-full-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
-.storage-full-text strong { font-size: var(--font-size-sm); font-weight: 600; }
-.storage-full-text span { color: rgba(255, 255, 255, .7); font-size: var(--font-size-xs); line-height: 1.4; }
-.storage-full-close {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, .12);
-  color: rgba(255, 255, 255, .8);
-  cursor: pointer;
-}
-.storage-full-close:hover { background: rgba(255, 255, 255, .2); color: #fff; }
-:root[data-theme="light"] .storage-full-notice {
-  border-color: rgba(0, 0, 0, .08);
-  background: rgba(255, 255, 255, .82);
-  color: #1d1d1f;
-}
-:root[data-theme="light"] .storage-full-text span { color: rgba(0, 0, 0, .6); }
-:root[data-theme="light"] .storage-full-close { background: rgba(0, 0, 0, .06); color: rgba(0, 0, 0, .6); }
-
 /* ---------- No backdrop blur per card ----------
    Every card carried its own backdrop blur (badges, the two round buttons,
    and an always-on layer on each episode card), so a Home page with dozens of
@@ -1425,7 +1322,7 @@ html body .search-suggestions {
 }
 .search-suggestion.is-highlighted,
 .search-suggestion:active {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
 }
 .search-suggestion-icon {
@@ -1468,6 +1365,17 @@ html body .search-suggestions {
   text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Letters that match the search. No padding or weight change: either would break
+   the joining of Arabic letters or move the text. */
+.search-match {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 34%, transparent);
+  color: inherit;
+}
+.search-suggestion.is-highlighted .search-match { background: rgba(255, 255, 255, .3); }
+@media (forced-colors: active) {
+  .search-match { background: Mark; color: MarkText; }
 }
 .search-suggestion-meta {
   color: var(--muted);
@@ -1554,7 +1462,7 @@ html body .searchbox button.search-provider-option {
 }
 html body .searchbox button.search-provider-option:hover,
 html body .searchbox button.search-provider-option:focus-visible {
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
   outline: none;
 }
@@ -1588,35 +1496,13 @@ html body .card-sources button.card-source.is-primary {
 }
 html body .card-sources button.card-source:is(:hover, :focus-visible) {
   border-color: var(--accent);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #fff;
   outline: none;
 }
 .search-provider-pending { margin: 0 0 12px; color: var(--muted); font-size: var(--font-size-sm); }
-.search-provider-notices { display: grid; gap: 6px; margin: 0 0 14px; }
-.search-provider-notice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--font-size-sm);
-}
-html body .search-provider-notice button.search-provider-retry {
-  min-height: 24px;
-  height: auto;
-  padding: 2px 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
 @media (hover: none), (pointer: coarse) {
   html body .card-sources button.card-source { min-height: 32px; padding: 4px 10px; font-size: var(--font-size-sm); }
-  html body .search-provider-notice button.search-provider-retry { min-height: 36px; }
 }
 @media (hover: none), (pointer: coarse) {
   html body .searchbox button.searchbox-provider { height: 32px; font-size: var(--font-size-sm); }

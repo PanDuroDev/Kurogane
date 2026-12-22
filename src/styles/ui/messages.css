@@ -1,0 +1,172 @@
+/* ---------- Messages ----------
+   Everything the app says instead of its content comes in one of three shapes,
+   with the same round mark, text sizes and capsule buttons:
+   - .empty-state (ui/EmptyState.tsx): nothing to show here, on the page itself;
+   - .inline-notice (ui/Notice.tsx): a card among content that did load;
+   - .toast (components/Toasts.tsx): glass over the page, at the top.
+   This file is their one owner. */
+
+:root { --message-warning: #ff9f0a; --message-error: #ff6961; }
+:root[data-theme="light"] { --message-warning: #b25000; --message-error: #d70015; }
+
+/* ---------- Nothing to show ---------- */
+.empty-state,
+.empty-state.state-error {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 300px;
+  padding: 28px 20px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.empty-state.compact { min-height: 200px; }
+.empty-state-mark {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--muted);
+}
+.empty-state-mark svg { width: 28px; height: 28px; }
+.empty-state.empty-state :is(h1, h2, h3) {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.empty-state p {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+html body .empty-state .primary {
+  min-width: 124px;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px 18px;
+  border: 0;
+  background: var(--accent-fill);
+  color: #fff;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+html body .empty-state .primary:hover:not(:disabled) { background: var(--accent-fill-hover); }
+
+/* ---------- Shared by the two notices ---------- */
+.notice-mark {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--message-warning) 18%, transparent);
+  color: var(--message-warning);
+}
+[data-tone="error"] > .notice-mark { background: color-mix(in srgb, var(--message-error) 18%, transparent); color: var(--message-error); }
+[data-tone="info"] > .notice-mark { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text); }
+.notice-copy { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.notice-copy strong { color: var(--text); font-size: var(--font-size-sm); font-weight: 600; }
+.notice-copy span { color: var(--muted); font-size: var(--font-size-xs); }
+
+/* ---------- Among the content ---------- */
+.inline-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-surface);
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  text-align: start;
+}
+.inline-notice .music-pill { flex: 0 0 auto; }
+.home-page > .inline-notice { margin-top: var(--space-4); }
+.inline-notice-list { display: grid; gap: 8px; margin: 0 0 14px; }
+.music-section > .inline-notice,
+.downloads-page > .inline-notice { margin-bottom: 12px; }
+/* Inside a card of its own: no second card. */
+.browse-filters > .inline-notice,
+.schedule-entry-content > .inline-notice {
+  flex: 1 1 100%;
+  padding: 10px 0 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 0 1px 0 var(--line);
+}
+
+/* ---------- Over the page ---------- */
+.toasts {
+  position: fixed;
+  inset-block-start: calc(env(safe-area-inset-top, 0px) + 60px);
+  inset-inline-end: 16px;
+  z-index: 140;
+  display: grid;
+  gap: 8px;
+  width: min(360px, calc(100vw - 24px));
+  pointer-events: none;
+}
+.app[data-shell="phone"] .toasts { inset-block-start: calc(env(safe-area-inset-top, 0px) + 8px); inset-inline: 12px; width: auto; }
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--panel) 72%, transparent);
+  -webkit-backdrop-filter: saturate(190%) blur(40px);
+  backdrop-filter: saturate(190%) blur(40px);
+  color: var(--text);
+  box-shadow:
+    inset 0 0 0 .5px color-mix(in srgb, var(--text) 18%, transparent),
+    0 12px 32px rgba(0, 0, 0, .35),
+    0 2px 6px rgba(0, 0, 0, .2);
+  pointer-events: auto;
+  animation: toast-in var(--motion-enter) var(--spring);
+}
+@keyframes toast-in { from { opacity: 0; transform: translateY(-20px) scale(.96); } }
+/* Over glass, muted text needs more of the text colour. */
+.toast .notice-copy span { color: color-mix(in srgb, var(--text) 78%, transparent); }
+.toast-close {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  align-self: flex-start;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  cursor: pointer;
+}
+.toast-close::after { content: ""; position: absolute; inset: -10px; }
+.toast-close:hover { background: color-mix(in srgb, var(--text) 20%, transparent); }
+
+@media (max-width: 720px), (pointer: coarse) {
+  html body .empty-state .primary { min-height: 44px; padding-inline: 22px; font-size: var(--font-size-md); }
+  .inline-notice .music-pill { min-height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

@@ -2,13 +2,15 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { Card } from "../lib/api";
 import { CardGrid, CardSkeletonGrid } from "../components/anime/Catalog";
 import { countOf } from "../lib/text";
+import { Button } from "../ui/Button";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
-import { Icon } from "../ui/Icon";
+import { Notice } from "../ui/Notice";
 import { getSelectedProvider, subscribeProvider } from "../lib/provider-selection";
 import { groupCard, type SearchGroup } from "../lib/search-grouping";
 import { providerProblem, useUnifiedSearch, type ProviderSearch } from "../lib/unified-search";
 import { providerDisplayName } from "../lib/provider-definitions";
 import { useRegisteredProviders, useSearchTargets } from "../lib/use-search-providers";
+import { HighlightMatches } from "../ui/Highlighted";
 
 /** The providers a title was found on; the first opens with the title. */
 function ResultSources({
@@ -53,15 +55,13 @@ function ProviderNotices({
 }) {
   if (failed.length === 0) return null;
   return (
-    <div className="search-provider-notices" role="status">
+    <div className="inline-notice-list">
       {failed.map((provider) => (
-        <p key={provider.providerId} className="search-provider-notice">
-          <Icon name="warning" size={14} />
-          <span>{providerProblem(provider)}</span>
-          <button type="button" className="search-provider-retry" onClick={() => retry(provider.providerId)}>
-            Retry
-          </button>
-        </p>
+        <Notice
+          key={provider.providerId}
+          title={providerProblem(provider)}
+          action={<Button variant="pill" onClick={() => retry(provider.providerId)}>Try again</Button>}
+        />
       ))}
     </div>
   );
@@ -101,12 +101,12 @@ export default function SearchScreen({
     : undefined;
 
   const loading = targets === null || (!done && groups.length === 0);
-  const everyProviderFailed = done && providers.length > 0 && failed.length === providers.length;
+  const everyProviderFailed = done && groups.length === 0 && providers.length > 0 && failed.length === providers.length;
   const pending = providers.filter((entry) => entry.state.status === "loading");
   const pickedName = provider ? providerDisplayName(provider, registered ?? []) : null;
   const errorMessage = failed.length === 1 && failed[0].state.status === "error"
     ? failed[0].state.message
-    : failed.map(providerProblem).join(" ");
+    : "None of the providers answered. Check your connection, or try again in a moment.";
 
   return (
     <>
@@ -143,7 +143,9 @@ export default function SearchScreen({
           <EmptyState icon="search" title="No results found">Try another title or check the spelling.</EmptyState>
         ) : null
       ) : (
-        <CardGrid items={cards} open={open} footer={footer} />
+        <HighlightMatches query={query}>
+          <CardGrid items={cards} open={open} footer={footer} early="any" />
+        </HighlightMatches>
       )}
       </section>
     </>

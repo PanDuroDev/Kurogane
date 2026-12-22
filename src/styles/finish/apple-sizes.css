@@ -1,0 +1,107 @@
+/* ---------- Sizes from Apple's Human Interface Guidelines ----------
+   Loaded after every page's styles. Phones and tablets use the iOS text styles (Body 17, Subhead 15,
+   Footnote 13, Large Title 34) and 44px controls; windows with a mouse keep the
+   macOS ones (Body 13, Large Title 26, controls of 28 and up). The player has
+   its own sizes. */
+
+:root { --font-size-page: 1.625rem; --destructive: #ff6961; }
+:root[data-theme="light"] { --destructive: #d70015; }
+
+html body .app .music-hero-title h1 { font-size: var(--font-size-page); }
+
+/* One shape for every button with words on it. */
+html body :is(.settings-action, .settings-primary, .file-pick-button, .update-install, .update-later, .primary, .ghost) { border-radius: var(--radius-pill); }
+
+@media (hover: hover) and (pointer: fine) {
+  html body .account-gate .account-submit {
+    min-height: 32px;
+    padding-block: 6px;
+    font-size: var(--font-size-sm);
+  }
+}
+
+@media (max-width: 720px), (pointer: coarse) {
+  :root {
+    --font-size-xs: .8125rem;
+    --font-size-sm: .9375rem;
+    --font-size-md: 1.0625rem;
+    --font-size-callout: 1.0625rem;
+    --font-size-base: 1.0625rem;
+    --font-size-lg: 1.25rem;
+    --font-size-xl: 1.375rem;
+    --font-size-page: clamp(1.75rem, 8.7vw, 2.125rem);
+    --font-size-display: 2.125rem;
+  }
+
+  /* Rows: Body, with Subhead or Footnote under it. */
+  .settings-row-copy h3,
+  .account-row-label,
+  .music-row-title,
+  .ep-card.is-sidebar .ep-num { font-size: var(--font-size-md); }
+  .library-row-detail,
+  :is(.music-row-subtitle, .music-row-album, .music-row-time),
+  .music-section-head p,
+  .ep-card.is-sidebar :is(.ep-name, .ep-note, .filler-tag) { font-size: var(--font-size-sm); }
+  .home-page .section-head.rail-head h2,
+  .catalog-page .section-head.rail-head h2,
+  .library-group-title,
+  .settings-section-heading h2,
+  .music-section-head h2 { font-size: var(--font-size-lg); }
+  .music-mini-title { font-size: var(--font-size-sm); }
+
+  /* Controls. */
+  html body .app[data-shell="phone"] .topbar .searchbox { min-height: 44px; }
+  /* One height with the search field, the Back button or neither: titles stay put. */
+  html body .app[data-shell="phone"] .topbar .brand { min-height: 44px; }
+  html body .topbar-back { width: 44px; height: 44px; }
+  html body .topbar-back.topbar-back::after { content: none; }
+  .rail-see-all { min-height: 44px; margin-block: -8px; }
+  html body .app[data-shell="phone"] .rail-head .rail-see-all { margin-inline-end: -10px; }
+  html body .home-spotlight .home-spotlight-actions button { justify-content: center; padding-inline: 8px; font-size: 1rem; }
+  .music-tabs button { min-height: 38px; }
+  html body .app .watch-nav.watch-nav > button.ghost { min-width: 44px; min-height: 44px; height: 44px; }
+  html body :is(.episode-search, .side-episode-search) input { height: 44px; min-height: 44px; }
+  html body .app .watch-bar.watch-bar .back.back { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+  html body .browse-page .browse-filters > .ghost,
+  html body .account-gate .account-submit,
+  .file-pick-button { min-height: 44px; }
+
+  /* An iOS pop-up button: the value and a small pair of arrows, no blue box. */
+  html body :is(.browse-page, .settings-page, .anime-page) .browse-select-trigger {
+    min-height: 44px;
+    height: 44px;
+    border-radius: var(--radius-card);
+    box-shadow: none;
+  }
+  html body :is(.browse-page, .settings-page, .anime-page) .browse-select-option { min-height: 44px; }
+  html body :is(.browse-page, .settings-page, .anime-page) .browse-select-indicator { background: transparent; }
+  html body :is(.browse-page, .settings-page, .anime-page) .browse-select-indicator > svg { width: 20px; height: 20px; color: var(--muted); }
+}
+
+/* A phone on its side has little height to give to a title. */
+@media (max-height: 480px) { :root { --font-size-page: 1.75rem; } }
+
+/* ---------- Increase Contrast ---------- */
+@media (prefers-contrast: more) {
+  :root {
+    --muted: #e5e5ea;
+    --placeholder: #d1d1d6;
+    --line: rgba(255, 255, 255, .5);
+    --line-soft: rgba(255, 255, 255, .35);
+    --accent-text: #8fd0ff;
+    --accent-fill: #0058b8;
+    --focus-ring: #ffffff;
+  }
+  :root[data-theme="light"],
+  :root[data-theme="light"] .watch-page {
+    --muted: #2c2c2e;
+    --placeholder: #3a3a3c;
+    --line: rgba(0, 0, 0, .55);
+    --line-soft: rgba(0, 0, 0, .4);
+    --accent-text: #003f8a;
+    --focus-ring: #000000;
+  }
+  html body :is(.settings-action, .file-pick-button, .ghost, .browse-select-trigger, .searchbox) { box-shadow: inset 0 0 0 1px var(--line); }
+  html body .topbar::before { background: var(--bg); }
+  .app[data-shell="phone"] .bottom-nav { --goo-fill: var(--panel); }
+}

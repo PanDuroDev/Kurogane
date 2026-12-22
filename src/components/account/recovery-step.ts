@@ -23,4 +23,7 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
+/** Whether a recovery code is being made, or waits to be saved. */
+export const hasRecoveryStep = () => step !== null;
+
 export const useRecoveryStep = () => useSyncExternalStore(subscribe, () => step);

@@ -268,24 +268,6 @@
   background: rgba(255, 255, 255, .3);
 }
 
-.catalog-page .empty-state {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md, 0);
-  background: var(--surface);
-}
-
-.catalog-page .empty-state .retry-button {
-  min-height: var(--control-height-sm, 36px);
-  border-radius: var(--radius-md, 0);
-  background: var(--panel);
-  color: var(--text);
-}
-
-.catalog-page .empty-state .retry-button:hover {
-  border-color: var(--line-strong);
-  background: var(--soft);
-}
-
 /* Browse controls share the final design tokens and touch target scale. */
 .browse-page .browse-filters {
   align-items: flex-end;
@@ -351,11 +333,6 @@
   white-space: nowrap;
 }
 
-.browse-page .browse-filter-error {
-  color: var(--muted);
-}
-
-.browse-page .browse-filter-error .ghost,
 .browse-page .browse-filters > .ghost {
   min-height: var(--control-height-sm, 36px);
   border-radius: var(--radius-md, 0);
@@ -437,8 +414,7 @@
   .catalog-page .favorite-toggle,
   :is(.browse-page, .settings-page, .anime-page) .browse-select-trigger,
   :is(.browse-page, .settings-page, .anime-page) .browse-select-option,
-  .browse-page .browse-filters > .ghost,
-  .browse-page .browse-filter-error .ghost {
+  .browse-page .browse-filters > .ghost {
     min-width: 48px;
     min-height: 48px;
   }

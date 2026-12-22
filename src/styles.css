@@ -16,6 +16,7 @@
 @import "./styles/pages/favorites.css";
 @import "./styles/pages/catalog.css";
 @import "./styles/base/shared-status.css";
+@import "./styles/ui/goo.css"; /* before its owners, which place it */
 @import "./styles/finish/platform-polish.css";
 @import "./styles/finish/apple-pages.css";
 @import "./styles/finish/macos-finish.css";
@@ -32,4 +33,6 @@
 @import "./styles/shell/splash.css";
 @import "./styles/shell/pull-refresh.css";
 @import "./styles/shell/phone-keyboard.css";
+@import "./styles/finish/apple-sizes.css";
+@import "./styles/ui/messages.css";
 @import "./styles/ui/icon-buttons.css";

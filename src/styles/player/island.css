@@ -1,4 +1,4 @@
-/* The Dynamic Island: a black pill, alone in its own window on computers.
+/* The Dynamic Island: a glass pill, alone in its own window on computers.
    Android draws its own (FloatingIsland.kt).
    --cover is the cover's own colour (set by MusicIsland); registered, so it
    fades from one song's colour to the next. */
@@ -25,8 +25,16 @@ body.island-body {
   .island-stage.island-stage { --spring: linear(0, 0.04, 0.137, 0.263, 0.398, 0.529, 0.647, 0.749, 0.832, 0.898, 0.947, 0.982, 1.006, 1.021, 1.029, 1.031, 1.031, 1.028, 1.024, 1.02, 1.016, 1.012, 1.009, 1.006, 1.004, 1.002, 1.001, 1, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 0.999, 1); }
 }
 
-/* The pill. Its two sizes match COMPACT and EXPANDED in music/island.rs. */
+/* The pill. Its two sizes match COMPACT and EXPANDED in music/island.rs;
+   lyrics share the open one with the controls, half each. */
 .island-stage {
+  /* The card menus' dark grey (--panel in foundation.css, which this window
+     doesn't load). Solid until Windows blurs the desktop behind it: a
+     backdrop-filter reaches only this page, and words over a sharp desktop
+     are hard to read. */
+  --panel: #3a3a3c;
+  --goo-fill: var(--panel);
+  --goo-line: rgba(255, 255, 255, .18);
   --compact-w: 230px;
   --compact-h: 32px;
   --open-w: 360px;
@@ -45,10 +53,12 @@ body.island-body {
   box-sizing: border-box;
   padding-top: var(--gap);
 }
+/* As see-through as the card menus, over the same blur (island_glass.rs). */
+.island-stage.is-blurred { --goo-fill: color-mix(in srgb, var(--panel) 58%, transparent); }
+.island-stage .goo-glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .island-stage.is-fill { padding-top: 0; }
 
-/* How far the pill has risen. Registered, so it is one animated value that
-   the pill and its silhouette (below) both read, and they never drift apart.
+/* How far the pill has risen. Registered, so it can be animated.
    Away (another app in front), the pill rises until only its lower edge
    shows, and stops there; touched, it drops back. The rise is a little slower. */
 @property --lift { syntax: "<length>"; inherits: true; initial-value: 0px; }
@@ -61,13 +71,28 @@ body.island-body {
   transition: --lift .75s var(--spring);
 }
 
+/* The shell has the pill's outline and shadow; the glass (ui/Goo.tsx) lies
+   under the pill's contents and melts into the screen's edge as it nears. */
 .island-shell {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex: 0 0 auto;
+  border-radius: calc(var(--compact-h) / 2);
+  /* Shadows stay well inside the window (FRAME in music/island.rs), which
+     would otherwise cut them off. */
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .25);
   transform: translateY(var(--lift));
+  animation: island-in .55s var(--spring);
+  transition: border-radius .42s var(--settle), box-shadow .42s var(--settle), --cover .7s ease;
 }
-.island-stage.is-fill .island-shell { width: 100%; height: 100%; transform: none; }
+.island-shell.is-open {
+  --goo-line: color-mix(in srgb, var(--cover) 28%, rgba(255, 255, 255, .18));
+  border-radius: 30px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .38);
+  transition: border-radius .62s var(--spring), box-shadow .4s ease, --cover .7s ease;
+}
+.island-stage.is-fill .island-shell { width: 100%; height: 100%; transform: none; animation: none; background: var(--panel); }
 /* Brought down, the pill sits below the screen's edge, where the pointer came
    from: this strip keeps that gap part of it (as over_pill does in Rust). */
 .island-stage.is-tucked .island-shell::before {
@@ -78,10 +103,8 @@ body.island-body {
   left: 0;
   height: var(--gap);
 }
-/* No light outline while it can melt into the edge: it would draw a line at the joint. */
-.island-stage.is-tucked .island:not(.is-open) { box-shadow: 0 4px 12px rgba(0, 0, 0, .25); }
-/* Against the edge the pill's top is flat, so it reads as part of the screen's frame. */
-.island-stage.is-away .island:not(.is-open) { border-radius: 0 0 11px 11px; }
+/* A tighter curve for the little that still shows. */
+.island-stage.is-away .island-shell:not(.is-open) { border-radius: 11px; }
 
 /* Only the pill's lower edge shows, so its contents fade while it is away
    instead of showing cut in half, and come back as it drops. */
@@ -90,94 +113,30 @@ body.island-body {
   transition: opacity .18s ease;
 }
 
-/* The pill melts into the screen's edge, like two metaballs: a black
-   silhouette of the pill and a black bar just above the screen are blurred
-   together and cut back to solid where they are dense (#island-goo in
-   MusicIsland). Apart, each keeps its own shape; as the pill nears the edge,
-   their blurs add up between them and a bridge with concave sides grows,
-   widening as they meet and stretching thin as they part. It follows the
-   pill on every frame, since it is drawn from the pill's own position. The
-   real pill lies on top, so its contents stay sharp. */
-.island-goo {
-  position: absolute;
-  inset: 0;
-  box-sizing: border-box;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: var(--gap);
-  pointer-events: none;
-  filter: url(#island-goo);
-}
-.island-stage.is-fill .island-goo { display: none; }
-.island-stage .goo-filter { position: absolute; width: 0; height: 0; }
-/* Wholly above the screen: only its blur reaches down to meet the pill. */
-.island-goo-edge {
-  position: absolute;
-  top: -40px;
-  right: -40px;
-  left: -40px;
-  height: 40px;
-  background: #000;
-}
-.island-goo-shell {
-  display: flex;
-  flex: 0 0 auto;
-  transform: translateY(var(--lift));
-}
-/* The pill's shape, with the same sizes and timing as .island. */
-.island-goo-pill {
-  width: var(--compact-w);
-  height: var(--compact-h);
-  border-radius: calc(var(--compact-h) / 2);
-  background: #000;
-  animation: island-in .55s var(--spring);
-  transition: width .42s var(--settle), height .42s var(--settle), border-radius .42s var(--settle);
-}
-.island-goo-pill.is-open {
-  width: var(--open-w);
-  height: var(--open-h);
-  border-radius: 30px;
-  transition: width .62s var(--spring), height .62s var(--spring), border-radius .62s var(--spring);
-}
-.island-stage.is-away .island-goo-pill:not(.is-open) { border-radius: 0 0 11px 11px; }
-
 .island {
   position: relative;
   flex: 0 0 auto;
   width: var(--compact-w);
   height: var(--compact-h);
   overflow: hidden;
-  border-radius: calc(var(--compact-h) / 2);
-  background: #000;
-  /* Shadows stay well inside the window (FRAME in music/island.rs), which
-     would otherwise cut them off. */
-  box-shadow: 0 0 0 .5px rgba(255, 255, 255, .12), 0 4px 12px rgba(0, 0, 0, .25);
-  animation: island-in .55s var(--spring);
+  border-radius: inherit;
   /* Closing settles without overshoot; opening springs (below). */
   transition:
     width .42s var(--settle),
-    height .42s var(--settle),
-    border-radius .42s var(--settle),
-    box-shadow .42s var(--settle),
-    --cover .7s ease;
+    height .42s var(--settle);
 }
 .island.is-open {
   width: var(--open-w);
   height: var(--open-h);
-  border-radius: 30px;
-  box-shadow: 0 0 0 .5px color-mix(in srgb, var(--cover) 28%, rgba(255, 255, 255, .12)), 0 8px 22px rgba(0, 0, 0, .38);
   transition:
     width .62s var(--spring),
-    height .62s var(--spring),
-    border-radius .62s var(--spring),
-    box-shadow .4s ease,
-    --cover .7s ease;
+    height .62s var(--spring);
 }
 /* Without a transparent window, the window is the pill and takes its size. */
 .island-stage.is-fill .island,
-.island-stage.is-fill .island.is-open { width: 100%; height: 100%; animation: none; transition: border-radius .3s; }
-@keyframes island-in { from { transform: scale(.4, .6); opacity: 0; } to { transform: none; opacity: 1; } }
+.island-stage.is-fill .island.is-open { width: 100%; height: 100%; transition: none; }
+/* `scale`, since the shell's transform is its lift. */
+@keyframes island-in { from { scale: .4 .6; opacity: 0; } to { scale: none; opacity: 1; } }
 
 .island button {
   display: inline-grid;
@@ -191,7 +150,7 @@ body.island-body {
 }
 
 /* The cover's colour, lit from behind the artwork. Only when open: at rest
-   the pill is plain black, like the hardware it imitates. */
+   the pill is plain glass. */
 .island-glow {
   position: absolute;
   inset: 0;
@@ -232,6 +191,7 @@ body.island-body {
   color: rgba(255, 255, 255, .85);
   font-size: 12px;
   font-weight: 600;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
   unicode-bidi: plaintext;
@@ -240,13 +200,16 @@ body.island-body {
 
 .island-expanded {
   display: grid;
-  grid-template-rows: auto auto auto 1fr;
-  gap: 4px;
+  /* With lyrics, the controls draw in to the left half. */
+  grid-template-columns: 324px;
+  align-content: space-between;
   width: var(--open-w);
   height: var(--open-h);
-  padding: 14px 18px 8px;
+  padding: 14px 18px 10px;
   pointer-events: none;
+  transition: grid-template-columns .4s var(--settle);
 }
+.has-lyrics .island-expanded { grid-template-columns: 152px; padding: 12px 14px 8px; }
 /* The rows follow the pill one after another, and leave together. */
 .island-expanded > * {
   opacity: 0;
@@ -305,13 +268,20 @@ body.island-body {
   box-shadow: 0 4px 14px color-mix(in srgb, var(--cover) 30%, transparent);
   transition: top .62s var(--spring), left .62s var(--spring), width .62s var(--spring), height .62s var(--spring), border-radius .5s var(--settle), box-shadow .5s ease .1s;
 }
+/* In half the pill: a smaller cover, and no meter, so the title has room. */
+.has-lyrics .island.is-open .island-art { top: 12px; left: 14px; width: 36px; height: 36px; border-radius: 9px; }
+.has-lyrics .island-song { min-height: 36px; padding: 0 0 0 44px !important; }
+.has-lyrics .island-title { font-size: 12.5px; }
+.has-lyrics .island-subtitle { font-size: 11px; }
+.has-lyrics .island.is-open .island-meter { opacity: 0; }
 .island-art > * { grid-area: 1 / 1; animation: island-cover .5s var(--settle); }
 @keyframes island-cover { from { opacity: 0; filter: blur(4px); } }
 .island-art img { width: 100%; height: 100%; object-fit: cover; }
 .island-art.is-letterboxed img { transform: scale(1.34); }
 .island-titles { display: grid; flex: 1; gap: 1px; min-width: 0; animation: island-line .45s var(--settle); }
+/* Beside the cover in either direction of writing. */
 .island-title,
-.island-subtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
+.island-subtitle { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
 .island-title { font-size: 14px; font-weight: 650; }
 .island-subtitle { color: rgba(255, 255, 255, .6); font-size: 12px; }
 
@@ -343,25 +313,53 @@ body.island-body {
 .island-meter span:nth-child(4) { animation-duration: .7s; animation-delay: -.65s; }
 @keyframes island-meter { from { transform: scaleY(.24); } to { transform: none; } }
 
-/* The line being sung: it rises in as each line comes. */
-.island-lyric {
-  height: 18px;
-  margin: 2px 0 0;
-  overflow: hidden;
+/* All the lyrics, in the open pill's right half. They scroll by themselves
+   and fade out above and below, as in Now Playing (music.css). */
+.island-lyrics {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 184px;
+  width: 162px;
+  animation: island-lyrics-in .4s ease .12s backwards;
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 6px, #000 26%, #000 70%, transparent calc(100% - 4px));
+  mask-image: linear-gradient(to bottom, transparent 6px, #000 26%, #000 70%, transparent calc(100% - 4px));
+}
+@keyframes island-lyrics-in { from { opacity: 0; } }
+.island-lyrics::-webkit-scrollbar { display: none; }
+.island-lyrics ol { margin: 0; padding: 46px 0 90px; list-style: none; }
+.island-lyrics li {
+  margin: 0 0 7px;
   color: #fff;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 700;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  unicode-bidi: plaintext;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  opacity: .5;
+  filter: blur(calc(var(--distance, 0) * .3px));
+  transition: opacity .45s ease, filter .45s ease;
+}
+.island-lyrics li.is-past { opacity: .34; }
+.island-lyrics li.is-active { opacity: 1; filter: none; }
+.island-lyrics li.is-rest { font-size: 9px; letter-spacing: .1em; }
+.island-lyrics:hover li { filter: none; }
+.island-lyrics li:hover:not(.is-active) { opacity: .75; }
+.island-lyrics p { margin: 0; padding: 28px 0; font-size: 12.5px; font-weight: 600; line-height: 18px; white-space: pre-line; opacity: .85; }
+/* Bright enough to read ahead on the pill's grey. */
+.island .sung { --unsung: .55; }
+/* A long line moves past as it is sung instead of ending in "…", and fades
+   where it goes on (LyricLine.tsx). */
+.island-compact-title.is-lyric {
+  text-overflow: clip;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-left, 0px), #000 calc(100% - var(--fade-right, 0px)), transparent);
+  color: #fff;
   animation: island-line .45s var(--spring);
 }
-.island-lyric.is-empty { animation: none; }
-/* A long line scrolls along with the singing instead of ending in "…". */
-.island-lyric.is-sung,
-.island-compact-title.is-sung { text-overflow: clip; }
-.island-compact-title.is-lyric { color: #fff; animation: island-line .45s var(--spring); }
 /* No end state: a line that changes while the pill is closed must stay hidden. */
 @keyframes island-line { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } }
 
@@ -440,12 +438,21 @@ body.island-body {
   height: 22px;
   color: rgba(255, 255, 255, .45);
 }
+/* Across the row from the close button. */
+.island-controls .is-lyrics.is-lyrics { position: absolute; inset-inline-start: -8px; }
+/* In half the pill: playback on one row, the rest on the next. */
+.has-lyrics .island-progress { grid-template-columns: auto 1fr auto; gap: 6px; font-size: 10px; }
+.has-lyrics .island-controls { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px 0; justify-items: center; }
+.has-lyrics .island-controls button { order: 1; grid-column: span 4; }
+.has-lyrics .island-controls :is(.is-mode, .island-close) { order: 2; grid-column: span 3; width: 26px; height: 26px; }
+.has-lyrics .island-controls :is(.is-lyrics.is-lyrics, .island-close) { position: relative; inset: auto; }
+.has-lyrics .island-controls .is-mode::after { bottom: 0; }
 .island-controls .island-close:hover { color: #fff; }
 .island svg { fill: currentColor; }
 
 @media (prefers-reduced-motion: reduce) {
   .island.island, .island *, .island-stage .island.is-open .island-expanded > *,
-  .island-stage.island-stage, .island-stage .island-goo-pill { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; }
+  .island-stage.island-stage, .island-stage .island-shell { transition-duration: .01s !important; transition-delay: 0s !important; animation: none !important; }
   .island-meter span { transform: scaleY(.6); }
   .island-meter span:nth-child(even) { transform: none; }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import type { Card } from "../../lib/api";
 import { getSelectedProvider, subscribeProvider } from "../../lib/provider-selection";
 import { providerDisplayName } from "../../lib/provider-definitions";
@@ -14,6 +14,8 @@ import { useVisibleCatalogItems } from "./Catalog";
 export const SUGGESTION_LIMIT = 6;
 /** Typing pause before titles are looked up. */
 export const SUGGESTION_DELAY_MS = 280;
+/** The pause when titles that match already show: there is less hurry to ask again. */
+export const SUGGESTION_DELAY_WITH_TITLES_MS = 550;
 
 /** Label of the menu entry that searches every provider switched on in Settings. */
 const ALL_PROVIDERS = "All providers";
@@ -53,34 +55,30 @@ export default function SearchBox({
   // Each search starts from the results page on screen: its one provider, or every provider.
   const field = useSearchField({ onLift: () => setPicked(shownProvider ?? null) });
   const targets = useSearchTargets(picked ?? undefined);
-  // The text titles were last looked up for, set after a pause in typing.
-  const [lookup, setLookup] = useState("");
   const query = cleanSearchText(value);
   const wantsTitles = field.active && query.length >= 2;
 
-  useEffect(() => {
-    if (!wantsTitles) return;
-    const timer = window.setTimeout(() => setLookup(query), SUGGESTION_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [query, wantsTitles]);
-
-  const fresh = wantsTitles && lookup === query;
-  const suggestions = useUnifiedSearch(lookup, targets, {
-    enabled: fresh,
+  const suggestions = useUnifiedSearch(query, targets, {
+    enabled: field.active,
+    ask: wantsTitles,
+    delayMs: SUGGESTION_DELAY_MS,
+    delayWithResultsMs: SUGGESTION_DELAY_WITH_TITLES_MS,
+    // Rows never move under the pointer or a row chosen with the arrow keys.
+    keepOrder: field.highlighted >= 0,
     timeoutMs: SUGGESTION_TIMEOUT_MS,
     preferredProvider: selectedProvider,
   });
   const names = new Map(suggestions.providers.map((entry) => [entry.providerId, entry.name]));
-  const groups = fresh ? suggestions.groups : [];
+  const { groups } = suggestions;
   const found = groups.map(groupCard);
   const groupByUrl = new Map(groups.map((group) => [group.primary.card.url, group]));
   // `null` while "Hide adult content" is still checking the found titles:
   // that is loading, not "no titles match".
-  const visible = useVisibleCatalogItems(found);
+  const visible = useVisibleCatalogItems(found, "any");
   const titles = (visible ?? []).slice(0, SUGGESTION_LIMIT);
-  const failed = fresh && suggestions.done && suggestions.providers.length > 0 &&
+  const failed = suggestions.done && suggestions.providers.length > 0 &&
     suggestions.failed.length === suggestions.providers.length;
-  const loading = wantsTitles && (!fresh || targets === null || (!suggestions.done && found.length === 0) || visible === null);
+  const loading = wantsTitles && (targets === null || (!suggestions.done && found.length === 0) || visible === null);
 
   return (
     <SearchField<string | null>
@@ -110,9 +108,9 @@ export default function SearchBox({
         onSelect: () => onOpenTitle(card.url),
       }))}
       loading={loading}
-      note={!wantsTitles ? null
+      note={!wantsTitles || titles.length > 0 ? null
         : failed ? "Titles could not be loaded. Press Enter to search."
-        : titles.length === 0 ? "No titles match yet. Press Enter to search." : null}
+        : "No titles match yet. Press Enter to search."}
     />
   );
 }

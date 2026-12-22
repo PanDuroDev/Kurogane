@@ -335,7 +335,7 @@ it("preserves the empty result state and offers retry after a loading error", as
   render(<AnimeScreen url={animeUrl} onSelectEpisode={vi.fn()} />);
 
   expect(await screen.findByText("Network unavailable")).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
   expect(await screen.findByText("No episodes found")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Play episode 1" }).hasAttribute("disabled")).toBe(true);

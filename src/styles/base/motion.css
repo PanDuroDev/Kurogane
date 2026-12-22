@@ -117,9 +117,7 @@ html body .browse-select-menu { transform-origin: top center; }
 html body .account-menu-popover { transform-origin: top right; }
 html body .search-provider-menu { transform-origin: top left; }
 html body .search-suggestions { transform-origin: top center; }
-.library-menu { transform-origin: 90% 100%; animation: sheet-rise var(--motion-menu) var(--spring); }
-.update-banner,
-.storage-full-notice { animation: sheet-rise var(--motion-enter) var(--spring); }
+.update-banner { animation: sheet-rise var(--motion-enter) var(--spring); }
 .update-window-backdrop { animation: motion-fade-in var(--motion-medium) ease-out; }
 .update-window { animation: dialog-in var(--motion-enter) var(--spring); }
 @keyframes sheet-rise { from { opacity: 0; transform: translateY(20px) scale(.96); } }
@@ -184,4 +182,9 @@ html body .sidebar-link.is-active::before {
 
 @media (prefers-reduced-motion: reduce) {
   .provider-health-details::details-content { transition: none; }
+}
+
+/* With motion off a button dims under the press instead of moving in (lib/press-feedback.ts). */
+@media (prefers-reduced-motion: reduce) {
+  html body :is(button, [role="button"]):active:not(:disabled) { opacity: .7; }
 }

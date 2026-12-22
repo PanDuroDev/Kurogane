@@ -94,7 +94,6 @@ export const BACK_DISMISSAL_PRIORITY = {
   playerFullscreen: 40,
   navigationMenu: 35,
   nowPlaying: 30,
-  libraryMenu: 20,
   accountMenu: 10,
 } as const;
 

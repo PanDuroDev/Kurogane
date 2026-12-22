@@ -23,6 +23,13 @@ export type ProviderDefinition = {
   anime: boolean;
   /** Browse `type` filter values the provider accepts. */
   catalogTypes: readonly string[];
+  /**
+   * A search finds everything the provider has that matches, so a longer
+   * search can be answered from a shorter one. Leave it out unless that is
+   * certain: sites cut their answers to a page, and Akwam even finds more
+   * for "death note" than for "death n".
+   */
+  searchFindsAll?: boolean;
   /** Exact HTTPS hosts of the provider's title and episode pages. */
   hosts: readonly string[];
   /** Other and earlier hosts of a site that moved. Links on them become links to `hosts[0]`. */
@@ -113,10 +120,11 @@ const topcinema: ProviderDefinition = {
   name: "TopCinema",
   anime: false,
   catalogTypes: ["movies", "series"],
+  // Kept links stay on this host; Rust asks the address the site answers at now.
   hosts: ["topcineema.co"],
   // Mirrors `ALIAS_HOSTS` in src-tauri/src/providers/topcinema.rs.
   aliasHosts: [
-    "www.topcineema.co", "topcineema.net", "www.topcineema.net", "topcineema.com", "www.topcineema.com",
+    "web.topcineema.com", "www.topcineema.co", "topcineema.net", "www.topcineema.net", "topcineema.com", "www.topcineema.com",
     "topcinema.guru", "www.topcinema.guru",
   ],
   identityFromUrl(url) {
@@ -287,6 +295,8 @@ const youtube: ProviderDefinition = {
   name: "YouTube",
   anime: false,
   catalogTypes: ["series"],
+  // The search looks through the list of series in the app itself.
+  searchFindsAll: true,
   hosts: ["www.youtube.com"],
   // Mirrors `parse_url` in src-tauri/src/providers/youtube.rs, which also
   // checks that the playlist is one of its series.

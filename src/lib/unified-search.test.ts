@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Card } from "./api";
 import { providerProblem, searchOneProvider, useUnifiedSearch, type SearchFunction } from "./unified-search";
@@ -90,6 +90,60 @@ describe("useUnifiedSearch", () => {
     pending.get("new")?.([card("New", "n1")]);
     await waitFor(() => expect(result.current.done).toBe(true));
     expect(result.current.groups.map((group) => group.primary.card.name)).toEqual(["New"]);
+  });
+
+  it("asks only the providers that may have more, when a search grows", async () => {
+    // YouTube's search looks through a list in the app, so its answer is complete.
+    const two = [{ id: "youtube", name: "YouTube" }, { id: "akwam", name: "Akwam" }];
+    const run = vi.fn<SearchFunction>((query, id) => Promise.resolve(
+      [card("Captain Tsubasa", `${id}1`), card("Capeta", `${id}2`), card("Captain Harlock", `${id}3`)]
+        .filter((entry) => id === "youtube" || query === "cap" || entry.name.includes("Harlock"))));
+    const { result, rerender } = renderHook(({ query }) => useUnifiedSearch(query, two, { run }), { initialProps: { query: "cap" } });
+    await waitFor(() => expect(result.current.done).toBe(true));
+    run.mockClear();
+
+    rerender({ query: "captain" });
+    // The very first render has the titles that still match.
+    expect(result.current.groups.map((group) => group.primary.card.name)).toEqual(["Captain Tsubasa", "Captain Harlock"]);
+    await waitFor(() => expect(result.current.done).toBe(true));
+    expect(run.mock.calls).toEqual([["captain", "akwam"]]);
+    // Akwam's page listed only one of them this time; the other keeps its place.
+    expect(result.current.groups.map((group) => group.primary.card.name)).toEqual(["Captain Tsubasa", "Captain Harlock"]);
+  });
+
+  it("keeps titles on screen in place when more are found", async () => {
+    let finish!: (cards: Card[]) => void;
+    const run: SearchFunction = (_query, id) => (id === "slow"
+      ? new Promise((resolve) => { finish = resolve; })
+      : Promise.resolve([card("Naruto One", "f1"), card("Naruto Two", "f2")]));
+    const { result } = renderHook(() => useUnifiedSearch("naruto", [targets[1], targets[0]], { run }));
+    await waitFor(() => expect(result.current.groups).toHaveLength(2));
+    act(() => finish([card("Naruto Zero", "s0"), card("Naruto Two", "s2")]));
+    await waitFor(() => expect(result.current.done).toBe(true));
+    expect(result.current.groups.map((group) => group.primary.card.name)).toEqual(["Naruto One", "Naruto Two", "Naruto Zero"]);
+  });
+
+  it("still shows known titles when a provider fails", async () => {
+    const one = [{ id: "a", name: "A" }];
+    const run: SearchFunction = (query) => (query === "mo" ? Promise.resolve([card("Monster", "m1")]) : Promise.reject(new Error("down")));
+    const { result, rerender } = renderHook(({ query }) => useUnifiedSearch(query, one, { run }), { initialProps: { query: "mo" } });
+    await waitFor(() => expect(result.current.done).toBe(true));
+    rerender({ query: "mon" });
+    await waitFor(() => expect(result.current.failed).toHaveLength(1));
+    expect(result.current.groups).toHaveLength(1);
+  });
+
+  it("uses a late answer to a shorter search for the longer one on screen", async () => {
+    const pending = new Map<string, (cards: Card[]) => void>();
+    const run: SearchFunction = (query) => new Promise((resolve) => { pending.set(query, resolve); });
+    const one = [{ id: "a", name: "A" }];
+    const { result, rerender } = renderHook(({ query }) => useUnifiedSearch(query, one, { run }), { initialProps: { query: "mo" } });
+    await waitFor(() => expect(pending.has("mo")).toBe(true));
+    rerender({ query: "mon" });
+    await waitFor(() => expect(pending.has("mon")).toBe(true));
+    pending.get("mo")?.([card("Mob Psycho", "m1"), card("Monster", "m2")]);
+    await waitFor(() => expect(result.current.groups.map((group) => group.primary.card.name)).toEqual(["Monster"]));
+    expect(result.current.done).toBe(false);
   });
 
   it("searches nothing for an empty query, while disabled or before targets load", () => {

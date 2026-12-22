@@ -37,6 +37,14 @@ export function isLabeledAdultContent(
     KITSU_ADULT_RATINGS.has(metadata.ageRating.trim().toLocaleUpperCase());
 }
 
+/**
+ * Titles checked since the app started that have no verdict, and why: the
+ * service doesn't know them (most films and series), or the lookup failed.
+ * They were shown, so a list with them again needn't wait; a title that was
+ * never checked still does. Only a failed lookup is asked again.
+ */
+const withoutVerdict = new Map<string, "unknown" | "failed">();
+
 /** Unknown ratings and lookup failures stay visible instead of being guessed. */
 export async function filterLabeledAdultItems<T>(
   items: readonly T[],
@@ -59,12 +67,15 @@ export async function filterLabeledAdultItems<T>(
         results[index].adult = remembered;
         continue;
       }
+      if (key !== null && withoutVerdict.get(key) === "unknown") continue;
       try {
         const metadata = await getMetadata(items[index]);
         results[index].adult = isLabeledAdultContent(metadata);
         if (key !== null && metadata) rememberMaturityVerdict(key, results[index].adult);
+        else if (key !== null) withoutVerdict.set(key, "unknown");
       } catch {
         // An outage is unknown metadata, not an adult label.
+        if (key !== null) withoutVerdict.set(key, "failed");
       }
     }
   };
@@ -132,8 +143,8 @@ export function rememberMaturityVerdict(key: string, adult: boolean): void {
 }
 
 /**
- * The items remembered as suitable, when verdicts are remembered for at least
- * this share of the list, else null. Items without one are left out.
+ * The items remembered as suitable, when at least this share of the list was
+ * checked before, else null. Items never checked are left out.
  */
 export function filterFromRememberedVerdicts<T>(
   items: readonly T[],
@@ -144,7 +155,7 @@ export function filterFromRememberedVerdicts<T>(
   let unknown = 0;
   for (const item of items) {
     const key = keyFor(item);
-    const adult = key === null ? false : cachedMaturityVerdict(key);
+    const adult = key === null ? false : cachedMaturityVerdict(key) ?? (withoutVerdict.has(key) ? false : undefined);
     if (adult === undefined) unknown += 1;
     else if (!adult) visible.push(item);
   }
@@ -153,4 +164,5 @@ export function filterFromRememberedVerdicts<T>(
 
 export function resetMaturityVerdictsForTests(): void {
   verdictCache = null;
+  withoutVerdict.clear();
 }

@@ -1,6 +1,6 @@
 import { useCallback, useContext, useState, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { ContextMenu, contextMenuPoint, type ContextMenuPoint } from "../../ui/ContextMenu";
-import { Icon, type IconName } from "../../ui/Icon";
+import { Icon } from "../../ui/Icon";
 import MusicArt from "./MusicArt";
 import {
   formatTime,
@@ -20,7 +20,7 @@ import {
 } from "../../lib/music-library";
 import { canDownload, downloadOf, downloadSong, removeDownload, useDownload, useDownloads } from "../../lib/music-downloads";
 import { addToQueue, currentItem, playNext, playQueue, playShuffled, togglePlay, useMusicPlayer } from "../../lib/music-player";
-import { Button } from "../../ui/Button";
+import { Highlighted } from "../../ui/Highlighted";
 import { Poster } from "../../ui/Poster";
 import { SelectOverlay, type Selection } from "../../ui/Selection";
 import { ScrollerContext, ShelfArrows, useShelfScroller } from "../../ui/Shelf";
@@ -74,7 +74,7 @@ function ItemMenu({ item, at, onClose, onRemove }: {
         focusItem="Delete"
         onClose={onClose}
         items={[
-          { label: "Delete", icon: "delete", onSelect: onRemove },
+          { label: "Delete", icon: "delete", destructive: true, onSelect: onRemove },
           { label: "Cancel", icon: "close", keepOpen: true, onSelect: () => setStep("back") },
         ]}
       />
@@ -97,7 +97,7 @@ function ItemMenu({ item, at, onClose, onRemove }: {
           ? [{ label: download === "failed" ? "Try the download again" : "Download", icon: "download" as const, onSelect: () => { void downloadSong(track); } }]
           : []),
         ...(track && download === "saved" && !onRemove
-          ? [{ label: "Remove download", icon: "delete" as const, onSelect: () => { void removeDownload(track.id); } }]
+          ? [{ label: "Remove download", icon: "delete" as const, destructive: true, onSelect: () => { void removeDownload(track.id); } }]
           : []),
         ...(onRemove ? [{ label: REMOVE_LABEL, icon: "delete" as const, keepOpen: true, onSelect: () => setStep("confirm") }] : []),
       ]}
@@ -181,14 +181,14 @@ export function TrackRows({ items, numbered = false, folded = false, onRemove, s
                 </span>
                 <span className="music-row-copy">
                   <span className="music-row-title" dir="auto">
-                    {itemTitle(item)}
+                    <Highlighted text={itemTitle(item)} />
                     {track?.explicit && <span className="music-explicit" title="Explicit">E</span>}
                   </span>
                   <span className="music-row-subtitle" dir="auto">
                     {track && downloadOf(downloads, track.id).state === "saved" && (
                       <span className="music-row-saved" role="img" aria-label="Downloaded" title="Downloaded"><Icon name="download" size={11} /></span>
                     )}
-                    {itemSubtitle(item)}
+                    <Highlighted text={itemSubtitle(item)} />
                   </span>
                 </span>
                 <span className="music-row-album" dir="auto">{track?.extra ?? track?.album ?? ""}</span>
@@ -310,9 +310,9 @@ export function Unavailable({ sources, onRetry, retrying = false }: { sources: s
   const unsupported = quiet.length < sources.length;
   if (!sources.length) return null;
   return (
-    <div className="music-unavailable" role="status">
-      <span className="music-unavailable-mark" aria-hidden="true"><Icon name="warning" size={18} /></span>
-      <div className="music-unavailable-copy">
+    <div className="inline-notice" role="status">
+      <span className="notice-mark" aria-hidden="true"><Icon name="warning" size={18} /></span>
+      <div className="notice-copy">
         {quiet.length > 0 && (
           <>
             <strong>{quiet.join(", ").replace(/, ([^,]*)$/, " and $1")} {quiet.length === 1 ? "isn't" : "aren't"} answering</strong>
@@ -338,28 +338,5 @@ export function SkeletonShelf() {
       {Array.from({ length: 6 }, (_, index) => <span key={index} className="music-tile-skeleton" />)}
     </div>
   );
-}
-
-/** The quiet version of `EmptyState`: an icon over one line. */
-export function MusicNote({ icon, size = 22, inline = false, role, children, action }: {
-  icon: IconName;
-  size?: number;
-  /** Inside a section that has more in it. */
-  inline?: boolean;
-  role?: "alert";
-  children: ReactNode;
-  action?: ReactNode;
-}) {
-  return (
-    <div className={`music-empty${inline ? " is-inline" : ""}`} role={role}>
-      <Icon name={icon} size={size} />
-      <p>{children}</p>
-      {action}
-    </div>
-  );
-}
-
-export function ErrorNote({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return <MusicNote icon="warning" role="alert" action={<Button variant="pill" onClick={onRetry}>Try again</Button>}>{message}</MusicNote>;
 }
 

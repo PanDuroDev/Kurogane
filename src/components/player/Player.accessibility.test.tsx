@@ -58,8 +58,8 @@ it("moves focus into Player settings and restores it after Escape", async () => 
   expect(screen.getByRole("region", { name: "Video player: Focus Fixture, episode 1" })).toBeTruthy();
   await user.click(trigger);
   expect(await screen.findByRole("dialog", { name: "Player settings" })).toBeTruthy();
-  const cinematicSwitch = screen.getByRole("switch", { name: "Cinematic light" });
-  await waitFor(() => expect(document.activeElement).toBe(cinematicSwitch));
+  const firstSwitch = screen.getAllByRole("switch")[0];
+  await waitFor(() => expect(document.activeElement).toBe(firstSwitch));
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
   expect(trigger.getAttribute("aria-controls")).toBe("player-settings-panel");
   const dialog = screen.getByRole("dialog", { name: "Player settings" });

@@ -1,4 +1,4 @@
-//! The desktop "Dynamic Island": a small black pill at the top centre of the
+//! The desktop "Dynamic Island": a small glass pill at the top centre of the
 //! screen that shows the song while the app is in the background, and opens
 //! to the controls when hovered.
 //!
@@ -15,6 +15,8 @@
 //! here follows the pointer and lets the window take the mouse only while the
 //! pointer is over the pill. Elsewhere, without transparency, the window is
 //! the pill and takes its size.
+//!
+//! The desktop shows blurred behind the pill (Windows 11, island_glass.rs).
 //!
 //! While another app is in front on its screen (Windows), a game or any
 //! other window, the pill rises
@@ -133,6 +135,8 @@ fn window(app: &AppHandle) -> Result<WebviewWindow, String> {
         let _ = window.set_ignore_cursor_events(true);
     }
     let _ = window.hide();
+    #[cfg(target_os = "windows")]
+    super::island_glass::attach(&window);
     Ok(window)
 }
 
@@ -305,6 +309,8 @@ fn follow_pointer(app: AppHandle) {
             };
             ticks = ticks.wrapping_add(1);
             if ticks % FRONT_APP_EVERY == 1 {
+                #[cfg(target_os = "windows")]
+                super::island_glass::check_effects(&app);
                 // The island's own centre names its screen.
                 let centre = (origin.x + (FRAME.0 * scale / 2.0) as i32, origin.y + (TOP * scale) as i32);
                 if let Some(front) = other_app_in_front(centre) {
@@ -361,17 +367,33 @@ pub async fn music_island_set(_app: AppHandle, _state: Option<Value>, _show: boo
     Ok(())
 }
 
-/// From the island window: what to show now, and whether to tuck away
-/// because another app is in front.
+/// From the island window: what to show now, whether to tuck away because
+/// another app is in front, and whether the desktop is blurred behind the pill.
 #[tauri::command]
 pub fn music_island_state() -> Option<Value> {
     let island = lock();
     let mut state = island.state.clone()?;
     if let Some(fields) = state.as_object_mut() {
         fields.insert("tucked".into(), Value::Bool(island.tucked));
+        #[cfg(target_os = "windows")]
+        fields.insert("blurred".into(), Value::Bool(super::island_glass::is_on()));
     }
     Some(state)
 }
+
+/// From the island window: the pill's outlines on each frame it moves, for
+/// the blur behind it.
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub fn music_island_shape(app: AppHandle, outlines: super::island_glass::Outlines) {
+    if let Some(window) = app.get_webview_window(LABEL) {
+        super::island_glass::follow(&app, outlines, FRAME, window.scale_factor().unwrap_or(1.0));
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+#[tauri::command]
+pub fn music_island_shape(_outlines: Value) {}
 
 /// From the island window: a button was used. Opening and closing the pill
 /// is handled here; the rest goes to the main window, which plays the music.

@@ -187,6 +187,17 @@ function renderPlayer(activeEpisode = { number: 1, name: "Episode 1", url: episo
   );
 }
 
+/** The switch in the settings menu, opened for it if need be. */
+async function pipSwitch() {
+  if (screen.getByRole("button", { name: "Settings" }).getAttribute("aria-expanded") !== "true") {
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+  }
+  return screen.findByRole("switch", { name: "Picture in picture" });
+}
+const expectPip = (on: boolean) => waitFor(async () => {
+  expect((await pipSwitch()).getAttribute("aria-checked")).toBe(String(on));
+});
+
 beforeEach(() => {
   media.source = 0;
   media.selectSource.mockClear();
@@ -204,13 +215,11 @@ it("tracks PiP entry and exit and restores PiP on the same video after a source 
   const user = userEvent.setup();
   const view = renderPlayer();
   const video = view.container.querySelector("video");
-  const pipButton = await screen.findByRole("button", { name: "Picture in picture" });
-  await user.click(pipButton);
-  await waitFor(() => expect(pipButton.getAttribute("aria-pressed")).toBe("true"));
+  await user.click(await pipSwitch());
+  await expectPip(true);
   expect(pip.request).toHaveBeenCalledTimes(1);
   expect(pip.activeElement).toBe(video);
 
-  await user.click(screen.getByRole("button", { name: "Settings" }));
   await user.click(screen.getByRole("button", { name: "Open server settings" }));
   // Simulate a WebView that exits PiP while reloading the media element.
   pip.clearActive();
@@ -222,10 +231,10 @@ it("tracks PiP entry and exit and restores PiP on the same video after a source 
 
   await waitFor(() => expect(pip.request).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(pip.activeElement).toBe(video));
-  await waitFor(() => expect(pipButton.getAttribute("aria-pressed")).toBe("true"));
+  await expectPip(true);
 
-  await user.click(pipButton);
-  await waitFor(() => expect(pipButton.getAttribute("aria-pressed")).toBe("false"));
+  await user.click(await pipSwitch());
+  await expectPip(false);
   expect(pip.exit).toHaveBeenCalledTimes(1);
 });
 
@@ -234,10 +243,9 @@ it("keeps PiP active when Auto Next changes the episode", async () => {
   restorePictureInPicture = restorePictureInPictureEnvironment;
   const view = renderPlayer();
   const video = view.container.querySelector("video");
-  const pipButton = await screen.findByRole("button", { name: "Picture in picture" });
 
-  await userEvent.setup().click(pipButton);
-  await waitFor(() => expect(pipButton.getAttribute("aria-pressed")).toBe("true"));
+  await userEvent.setup().click(await pipSwitch());
+  await expectPip(true);
   expect(pip.activeElement).toBe(video);
 
   // Simulate a WebView which drops PiP while the next episode is loaded.
@@ -262,7 +270,7 @@ it("keeps PiP active when Auto Next changes the episode", async () => {
   fireEvent.loadedMetadata(video as HTMLVideoElement);
   await waitFor(() => expect(pip.request).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(pip.activeElement).toBe(video));
-  await waitFor(() => expect(pipButton.getAttribute("aria-pressed")).toBe("true"));
+  await expectPip(true);
 });
 
 it("hides PiP for embedded playback", async () => {
@@ -271,7 +279,8 @@ it("hides PiP for embedded playback", async () => {
   media.source = 3;
 
   const view = renderPlayer();
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Picture in picture" })).toBeNull());
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  expect(screen.queryByRole("switch", { name: "Picture in picture" })).toBeNull();
   expect(view.container.querySelector("iframe")).not.toBeNull();
   expect(view.container.querySelector("video")).toBeNull();
 });
@@ -288,24 +297,24 @@ it("guards platforms without the app's native video PiP support", async () => {
   });
 
   renderPlayer();
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Picture in picture" })).toBeNull());
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  expect(screen.queryByRole("switch", { name: "Picture in picture" })).toBeNull();
 });
 
 it("hides PiP when the browser API is unavailable", async () => {
   restorePictureInPicture = restorePictureInPictureEnvironment;
   renderPlayer();
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Picture in picture" })).toBeNull());
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  expect(screen.queryByRole("switch", { name: "Picture in picture" })).toBeNull();
 });
 
 it("offers consistently named player modes on desktop but not on a phone", async () => {
   installPictureInPicture();
   restorePictureInPicture = restorePictureInPictureEnvironment;
   const desktop = renderPlayer();
-  const theaterButton = await screen.findByRole("button", { name: "Theater mode" });
-  const pipButton = screen.getByRole("button", { name: "Picture in picture" });
+  expect((await pipSwitch()).getAttribute("aria-checked")).toBe("false");
+  expect(screen.getByRole("switch", { name: "Theater mode" }).getAttribute("aria-checked")).toBe("false");
   const fullscreenButton = screen.getByRole("button", { name: "Fullscreen" });
-  expect(theaterButton.getAttribute("title")).toBe("Theater mode");
-  expect(pipButton.getAttribute("title")).toBe("Picture in picture");
   expect(fullscreenButton.getAttribute("title")).toBe("Fullscreen (F)");
 
   fireEvent.contextMenu(desktop.container.querySelector(".player")!, { clientX: 80, clientY: 60 });
@@ -322,6 +331,6 @@ it("offers consistently named player modes on desktop but not on a phone", async
     },
   });
   renderPlayer();
-  await screen.findByRole("button", { name: "Settings" });
-  expect(screen.queryByRole("button", { name: "Theater mode" })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
+  expect(screen.queryByRole("switch", { name: "Theater mode" })).toBeNull();
 });

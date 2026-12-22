@@ -84,6 +84,14 @@ it("shows progress, the site's check and failures", async () => {
   expect(store.downloadEpisode).toHaveBeenCalledWith(anime, episode(3), 720);
 });
 
+it("names each episode and its quality, and counts a failed one apart", () => {
+  store.state = { ...store.state, jobs: [job(1, { received: MB, total: 100 * MB }), job(3, { status: "failed", error: "No answer" })] };
+  show();
+  expect(screen.getByText(/^Episode 1 · 720p/)).toBeTruthy();
+  expect(screen.getByText(/^Episode 3 · 720p/)).toBeTruthy();
+  expect(screen.getByText("1 item · 1 failed")).toBeTruthy();
+});
+
 it("says what can be kept when there is nothing yet", async () => {
   const { onBrowse } = show();
   await userEvent.click(await screen.findByRole("button", { name: "Browse anime" }));
