@@ -3,13 +3,13 @@ import type { Card } from "../lib/api";
 import { CardGrid, CardSkeletonGrid } from "../components/anime/Catalog";
 import { countOf } from "../lib/text";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
-import { HighlightMatches } from "../ui/Highlighted";
 import { Icon } from "../ui/Icon";
 import { getSelectedProvider, subscribeProvider } from "../lib/provider-selection";
 import { groupCard, type SearchGroup } from "../lib/search-grouping";
 import { providerProblem, useUnifiedSearch, type ProviderSearch } from "../lib/unified-search";
 import { providerDisplayName } from "../lib/provider-definitions";
 import { useRegisteredProviders, useSearchTargets } from "../lib/use-search-providers";
+import { HighlightMatches } from "../ui/Highlighted";
 
 /** The providers a title was found on; the first opens with the title. */
 function ResultSources({
