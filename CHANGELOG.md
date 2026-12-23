@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **PressPlayZ, a new provider** for movies and series. It has search, and the 20 most popular of each to browse.
+- **VidMario, one more server** in CNo and PressPlayZ. It goes on from where you stopped.
 - **Providers that fail say why:** the site doesn't answer, shows a browser check, or has moved. A dropped connection or a server error gets one more try.
 - **Anime and Movies & TV** still show the shelves that loaded when one of a provider's sections fails.
 - **Ahwak TV works again.** The site moved to a new address; the app now follows it when it moves, and your saved titles and history stay as they were. A removed title says so, and search finds a title typed with ه for ة among other words.

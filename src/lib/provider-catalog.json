@@ -77,6 +77,17 @@
       "mediaHosts": []
     },
     {
+      "id": "pressplayz",
+      "name": "PressPlayZ",
+      "category": "Movies and series",
+      "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": false, "servers": true, "embeds": true },
+      "catalogTypes": ["movies", "series"],
+      "downloads": "none",
+      "hosts": ["pressplayz.top"],
+      "aliasHosts": [],
+      "mediaHosts": []
+    },
+    {
       "id": "qesset",
       "name": "Qissat Eshq",
       "category": "Turkish and Arabic series",
@@ -156,12 +167,20 @@
       ]
     },
     "cinesrc": {
-      "provider": "cno",
+      "providers": ["cno"],
       "hosts": ["cinesrc.st"]
     },
     "vidfast": {
-      "provider": "cno",
+      "providers": ["cno", "pressplayz"],
       "hosts": ["vidfast.vc"]
+    },
+    "ani": {
+      "providers": ["cno"],
+      "hosts": ["ani.pm"]
+    },
+    "vidmario": {
+      "providers": ["cno", "pressplayz"],
+      "hosts": ["player.vidmario.net"]
     },
     "youtube": {
       "hosts": ["www.youtube-nocookie.com"]

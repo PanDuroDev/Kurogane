@@ -49,11 +49,9 @@ back to direct playback. The frontend repeats the check before rendering an
 iframe, and Tauri production and development frame-src policies contain only
 the same origins.
 
-Add a player only after its exact host has been reviewed. Put it in `embeds`, run
-`npm run providers:csp` for both Tauri CSP policies, and add it to
-`EMBEDDED_PLAYER_HOSTS` in the webview and to `scripts/test-csp.mjs`. A test fails
-while they differ. [adding-a-provider.md](adding-a-provider.md) has the whole
-procedure.
+Add a player only after its exact host has been reviewed. Put it in `embeds` and run
+`npm run providers:csp` for both Tauri CSP policies. A test fails while they differ.
+[adding-a-provider.md](adding-a-provider.md) has the whole procedure.
 
 ## Iframe restrictions
 
@@ -72,6 +70,12 @@ postMessage channel of YouTube's IFrame API, accepting messages only from that
 origin and that exact frame. It starts where the episode was left, saves
 progress and moves on to the next episode. A video whose channel only allows it
 on YouTube's site gets a button that opens it there.
+
+CineSrc, VidFast, ani.pm and VidMario do not start in a sandbox, so their
+frames have none. They come from the code of the providers named in `embeds`,
+never from a link on a page. The navigation guard keeps them from moving the app's
+window. VidMario (`player.vidmario.net`) documents its events and `SET_TIME`, which
+the app uses to save progress and to go on from the saved place.
 
 ## Progress reporting and limitations
 

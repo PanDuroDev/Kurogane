@@ -9,6 +9,7 @@ const SAMPLE_TITLE_URLS: Record<string, string> = {
   akwam: "https://akwam.ss/movie/11331/batman-knightfall-part-1-knightfall",
   arabseed: "https://myseed.tv/selary/%D9%85%D8%B3%D9%84%D8%B3%D9%84-fringe/",
   wyn: "https://wyn.ahwaktv.net/view-serie.php?name=khamsin-khamsin-series",
+  pressplayz: "https://pressplayz.top/watch/tv-game-of-thrones-kitg0",
   qesset: "https://qesset.net/yeni-show/zahret-althalouth-kqvmt/",
   youtube: "https://www.youtube.com/playlist?list=PLg-BQoKldIxZpNKUPWnuVUcfpcNuZRK49",
 };
@@ -118,6 +119,19 @@ describe("provider definitions", () => {
   });
 
   it("match the Rust ids for Qissat Eshq", () => {
+    const pressplayz = (path: string) => providerIdentityFromUrl(new URL(`https://pressplayz.top${path}`));
+    expect(pressplayz("/watch/tv-from-aw32e?season=2&episode=3")).toEqual({
+      providerId: "pressplayz",
+      mediaId: "pressplayz:tv:from-aw32e",
+      playbackItemId: "pressplayz:tv:from-aw32e:season:2:episode:3",
+    });
+    // Its addresses keep apostrophes and accents.
+    expect(pressplayz("/watch/movie-howl's-moving-castle-x9y83")?.mediaId).toBe("pressplayz:movie:howl's-moving-castle-x9y83");
+    expect(pressplayz("/watch/movie-léon-ykcy7")?.mediaId).toBe("pressplayz:movie:l%C3%A9on-ykcy7");
+    for (const path of ["/movies", "/watch-party", "/watch/dune", "/watch/movie-a/b", "/watch/tv-a?season=0&episode=1", "/watch/tv-a?season=1", "/watch/movie-a?season=1&episode=1"]) {
+      expect(pressplayz(path), path).toBeNull();
+    }
+    expect(providerDefinition("pressplayz")!.urlFromMediaId("pressplayz:tv:../x")).toBeNull();
     expect(providerIdentityFromUrl(new URL("https://qesset.net/clarus/hercai-episode-1/"))?.mediaId)
       .toBe("qesset:episode:hercai-episode-1");
     expect(providerIdentityFromUrl(new URL("https://qesset.net/movies/mustang"))?.mediaId).toBe("qesset:movie:mustang");

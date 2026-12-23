@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import tauriConfig from "../../src-tauri/tauri.conf.json";
 import catalog from "./provider-catalog.json";
-import { EMBEDDED_PLAYER_HOSTS } from "./embedded-player";
 import { MEDIA_HOST_ALLOWLIST } from "./media-hosts";
 import { withProviderHosts, type CspPolicy, type ProviderCatalog } from "./provider-csp";
 import {
@@ -60,7 +59,7 @@ describe("the provider catalogue", () => {
   it("keeps the ids saved items use", () => {
     // Adding one here is fine; changing or dropping one loses people's saved titles.
     expect(PROVIDER_DEFINITIONS.map(({ id }) => id))
-      .toEqual(expect.arrayContaining(["anime3rb", "cno", "topcinema", "akwam", "arabseed", "wyn", "qesset", "youtube"]));
+      .toEqual(expect.arrayContaining(["anime3rb", "cno", "topcinema", "akwam", "arabseed", "wyn", "pressplayz", "qesset", "youtube"]));
   });
 
   it("gives each player to one group, and only to providers it has", () => {
@@ -69,14 +68,8 @@ describe("the provider catalogue", () => {
     expect(hosts.filter((host) => !HOST.test(host))).toEqual([]);
     const ids = new Set(catalog.providers.map(({ id }) => id));
     for (const group of Object.values(catalog.embeds as ProviderCatalog["embeds"])) {
-      if (group.provider) expect(ids).toContain(group.provider);
+      for (const provider of group.providers ?? []) expect(ids).toContain(provider);
     }
-  });
-
-  it("names the players the webview lets into a frame", () => {
-    const groups = Object.fromEntries(Object.entries(catalog.embeds).map(([group, { hosts }]) => [group, [...hosts].sort()]));
-    const allowed = Object.fromEntries(Object.entries(EMBEDDED_PLAYER_HOSTS).map(([group, hosts]) => [group, [...hosts].sort()]));
-    expect(allowed).toEqual(groups);
   });
 
   it.each(["csp", "devCsp"] as const)("matches the security policy (%s); run `npm run providers:csp` if not", (name) => {
@@ -132,7 +125,7 @@ describe("a made-up provider", () => {
   it("gets its players and streams into the policy, and out again", () => {
     const withHarbor: ProviderCatalog = {
       providers: [...catalog.providers, HARBOR_FACTS],
-      embeds: { ...catalog.embeds, harbor: { provider: "harbor", hosts: ["player.harbor.example"] } },
+      embeds: { ...catalog.embeds, harbor: { providers: ["harbor"], hosts: ["player.harbor.example"] } },
     };
     const policy: CspPolicy = tauriConfig.app.security.csp;
     const added = withProviderHosts(withHarbor, policy);

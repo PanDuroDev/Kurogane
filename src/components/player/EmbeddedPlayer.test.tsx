@@ -165,6 +165,29 @@ describe("EmbeddedPlayer", () => {
     expect(frame.src).toBe(target.url);
   });
 
+  it("orders VidMario to the saved place once its video is there", () => {
+    const onProgress = vi.fn();
+    const origin = "https://player.vidmario.net";
+    renderPlayer({ target: { type: "embed", provider: "vidmario", url: `${origin}/embed/movie/1` }, title: "VidMario", startAt: 90.5, onProgress });
+    const frame = screen.getByTitle("VidMario") as HTMLIFrameElement;
+    expect(frame.getAttribute("sandbox")).toBeNull();
+    const source = frame.contentWindow!;
+    const postMessage = vi.fn();
+    Object.defineProperty(source, "postMessage", { configurable: true, value: postMessage });
+    const say = (event: string, currentTime: number, duration: number) => act(() => {
+      window.dispatchEvent(new MessageEvent("message", { origin, source, data: { type: "PLAYER_EVENT", data: { event, currentTime, duration } } }));
+    });
+
+    say("play", 0, 0);
+    expect(postMessage).not.toHaveBeenCalled();
+    say("timeupdate", 1, 600);
+    say("timeupdate", 2, 600);
+    expect(postMessage.mock.calls).toEqual([[{ type: "SET_TIME", time: 90 }, origin]]);
+    expect(onProgress).not.toHaveBeenCalled();
+    say("timeupdate", 91, 600);
+    expect(onProgress).toHaveBeenLastCalledWith(91, 600);
+  });
+
   it.each(["vidfast", "cinesrc"] as const)(
     "leaves %s unsandboxed because it refuses sandboxed frames",
     (provider) => {
