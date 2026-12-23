@@ -204,6 +204,12 @@ mod embedded_player_tests {
             "https://arabveturk.com/embed-ubkh3qzkesde.html",
             "https://extreamnow.org/embed-tydvs9pygttb.html",
             "https://iplayerhls.com/e/pp34wupfpdvq",
+            // Shahiid Anime servers.
+            "https://sendvid.com/embed/a1b2c3d4",
+            "https://videa.hu/player?v=a1b2c3d4",
+            "https://dood.to/e/a1b2c3d4",
+            "https://dood.wf/e/a1b2c3d4",
+            "https://streamtape.com/e/a1b2c3d4",
         ] {
             assert_eq!(embedded_player_provider(url), Some(FILEHOST_EMBEDS));
         }

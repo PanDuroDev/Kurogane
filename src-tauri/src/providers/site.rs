@@ -100,6 +100,35 @@ impl Site {
         None
     }
 
+    /// Where one of the site's pages redirects to, when that is another of its
+    /// pages; `None` when it does not redirect.
+    pub async fn redirect_of(&self, url: &reqwest::Url) -> Result<Option<reqwest::Url>, String> {
+        self.checked(url)?;
+        let client = client()?;
+        crate::provider_reliability::request_with_retry(self.id, GET_ATTEMPTS, || {
+            let request = client.get(url.clone()).header("accept", PAGE_TYPES);
+            async move {
+                let response = request.send().await.map_err(|error| self.unanswered(&error))?;
+                let status = response.status();
+                if status.is_success() {
+                    return Ok(None);
+                }
+                if !status.is_redirection() {
+                    return Err(status_failure(self.name, status));
+                }
+                let target = response
+                    .headers()
+                    .get("location")
+                    .and_then(|value| value.to_str().ok())
+                    .and_then(|value| url.join(value).ok())
+                    .ok_or_else(|| RequestFailure::permanent(self.layout_changed("a redirect", "an address")))?;
+                self.checked(&target).map_err(RequestFailure::permanent)?;
+                Ok(Some(target))
+            }
+        })
+        .await
+    }
+
     pub fn owns_image_host(&self, host: &str) -> bool {
         let host = host.trim_end_matches('.').to_ascii_lowercase();
         self.image_hosts.contains(&host.as_str()) || self.may_move_to(&host)

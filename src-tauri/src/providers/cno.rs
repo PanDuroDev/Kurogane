@@ -5,55 +5,45 @@
 //! the generic command dispatchers.
 //!
 //! The provider is on by default; `ANIME3RB_ENABLE_CNO_PROVIDER=0` hides it.
-//! CNo's own HLS servers sit behind a browser-only token gate and answer 404
-//! without it (checked live on 2026-12-14), so `keep_answering_servers` drops
-//! any that refuse. Variant playlists are served from `cno.to` or `v.lumenbox.top`, so
-//! both exact hosts are on the frontend media allowlist; if CNo rotates in a
-//! new CDN host, playback fails closed until that host is added. The embed
-//! players (cinesrc.st, vidfast.vc) play through the embedded-player allowlist.
+//! CNo's own HLS servers: "Server 20" answers any visitor and plays in the
+//! app's player. The others (18, 19, 21, 22, 23) open only for a connection
+//! whose browser has passed the site's own check (seen on 2026-12-23), so the app
+//! leaves them out (`GATED_SERVERS`). Server 20's files are on `cno.to`; that host
+//! and `v.lumenbox.top` are on the frontend media allowlist, and playback from
+//! any other host fails closed. The embed players (cinesrc.st, vidfast.vc, and
+//! ani.pm for anime) play through the embedded-player allowlist.
 
+use crate::providers::shared::{movie_item, offers_by_host, parallel};
+use crate::providers::site::{client, Site};
 use crate::scrape::parsing::urls::plain_https;
 use crate::providers::{
-    AdapterFuture, Capabilities, MediaKind, MediaWork, PlaybackItem, PlaybackOffer, ProviderAdapter,
+    AdapterFuture, MediaKind, MediaWork, PlaybackItem, PlaybackOffer, ProviderAdapter,
     ProviderEntry, SubtitleTrack,
 };
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
 use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Rail, Season};
 use serde::Deserialize;
 use serde_json::Value;
-use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use tauri::AppHandle;
 
 pub const CNO_PROVIDER_ID: &str = "cno";
 const BASE: &str = "https://cno.to";
 const TMDB_IMAGE_BASE: &str = "https://image.tmdb.org/t/p/w500";
-const MAX_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
-const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+pub(crate) const SITE: Site = Site {
+    id: CNO_PROVIDER_ID,
+    name: "CNo",
+    hosts: &["cno.to"],
+    image_hosts: &["image.tmdb.org", "media.themoviedb.org"],
+    max_page_bytes: 8 * 1024 * 1024,
+    moves_to: None,
+};
 
-fn client() -> Result<&'static reqwest::Client, String> {
-    CLIENT
-        .get_or_init(|| {
-            reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .user_agent(UA)
-                .connect_timeout(std::time::Duration::from_secs(8))
-                .timeout(std::time::Duration::from_secs(30))
-                .build()
-                .map_err(|error| error.to_string())
-        })
-        .as_ref()
-        .map_err(Clone::clone)
-}
+const CHALLENGE_MESSAGE: &str = "CNo is behind a Cloudflare browser check right now";
 
-const CHALLENGE_MESSAGE: &str =
-    "CNo is behind a Cloudflare/JavaScript challenge; the provider is unavailable until it clears";
-
-/// CNo normally answers the JSON API directly, but Cloudflare can interpose an
-/// HTML interstitial. Detect it so the UI gets an honest reason instead of a
-/// generic JSON parsing error.
+/// Cloudflare can answer a subtitle request with an HTML interstitial, which
+/// must not be read as subtitles.
 fn is_challenge(
     status: reqwest::StatusCode,
     headers: &reqwest::header::HeaderMap,
@@ -76,43 +66,9 @@ fn is_challenge(
 }
 
 async fn get_json(path: &str) -> Result<Value, String> {
-    let result = get_json_inner(path).await;
-    match &result {
-        Ok(_) => crate::provider_reliability::record_success(CNO_PROVIDER_ID),
-        Err(error) => crate::provider_reliability::record_failure(CNO_PROVIDER_ID, error),
-    }
-    result
-}
-
-async fn get_json_inner(path: &str) -> Result<Value, String> {
-    let response = client()?
-        .get(format!("{BASE}{path}"))
-        .header("accept", "application/json")
-        .send()
-        .await
-        .map_err(|error| format!("CNo request failed: {error}"))?;
-    if response
-        .content_length()
-        .is_some_and(|length| length > MAX_PAYLOAD_BYTES as u64)
-    {
-        return Err("CNo response exceeds the 8 MiB limit".to_owned());
-    }
-    let status = response.status();
-    let headers = response.headers().clone();
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|error| format!("CNo response could not be read: {error}"))?;
-    if bytes.len() > MAX_PAYLOAD_BYTES {
-        return Err("CNo response exceeds the 8 MiB limit".to_owned());
-    }
-    if is_challenge(status, &headers, &bytes) {
-        return Err(CHALLENGE_MESSAGE.to_owned());
-    }
-    if !status.is_success() {
-        return Err(format!("CNo request failed with HTTP {status}"));
-    }
-    serde_json::from_slice(&bytes).map_err(|error| format!("CNo returned invalid JSON: {error}"))
+    let url = reqwest::Url::parse(&format!("{BASE}{path}")).map_err(|_| "Unsupported CNo request URL".to_owned())?;
+    let body = SITE.get(&url).await?;
+    serde_json::from_str(&body).map_err(|error| format!("CNo returned invalid JSON: {error}"))
 }
 
 pub(crate) const ENABLE_FLAG: &str = "ANIME3RB_ENABLE_CNO_PROVIDER";
@@ -130,12 +86,19 @@ struct Title {
     poster: String,
     #[serde(default)]
     genres: Vec<String>,
+    #[serde(default)]
+    year: Option<u32>,
+    #[serde(default)]
+    playable: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
 struct Shelf {
     #[serde(default)]
     title: String,
+    /// Where the shelf's "See all" leads.
+    #[serde(default)]
+    href: String,
     #[serde(default)]
     items: Vec<Title>,
 }
@@ -152,6 +115,8 @@ struct HomeResponse {
 struct SearchResponse {
     #[serde(default)]
     results: Vec<Title>,
+    #[serde(default, rename = "totalPages")]
+    total_pages: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -160,6 +125,8 @@ struct MovieDetail {
     title: Title,
     #[serde(default)]
     sources: Vec<SourceEntry>,
+    #[serde(default)]
+    recommendations: Vec<Title>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -171,12 +138,33 @@ struct SeasonEntry {
     episodes: u32,
 }
 
+/// An episode's place in its series. `title` is only sent in a season's own answer.
+#[derive(Debug, Clone, Deserialize)]
+struct EpisodeEntry {
+    #[serde(default)]
+    season: u32,
+    episode: u32,
+    #[serde(default)]
+    title: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct SeasonDetail {
+    #[serde(default)]
+    episodes: Vec<EpisodeEntry>,
+}
+
 #[derive(Debug, Deserialize)]
 struct TvDetail {
     #[serde(flatten)]
     title: Title,
     #[serde(default, rename = "seasonList")]
     season_list: Vec<SeasonEntry>,
+    /// The latest episode that has been shown.
+    #[serde(default, rename = "lastEpisode")]
+    last_episode: Option<EpisodeEntry>,
+    #[serde(default)]
+    recommendations: Vec<Title>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -285,7 +273,7 @@ fn validate_image_url(value: &str) -> Result<reqwest::Url, String> {
     let url = reqwest::Url::parse(value).map_err(|_| "Unsupported CNo image URL".to_owned())?;
     let host = url.host_str().unwrap_or_default();
     if !plain_https(&url)
-        || !matches!(host, "image.tmdb.org" | "media.themoviedb.org")
+        || !SITE.owns_image_host(host)
     {
         return Err("Unsupported CNo image URL".to_owned());
     }
@@ -399,8 +387,28 @@ fn card(title: &Title) -> Option<Card> {
     })
 }
 
+/// The titles that can be watched, each once. Different titles of one name
+/// ("The Office" has seven) carry their year, or nothing tells them apart.
 fn cards(titles: impl IntoIterator<Item = Title>) -> Vec<Card> {
-    titles.into_iter().filter_map(|title| card(&title)).collect()
+    let mut seen = HashSet::new();
+    let titles: Vec<Title> = titles
+        .into_iter()
+        .filter(|title| title.playable != Some(false) && seen.insert(title_key(&title.kind, title.id)))
+        .collect();
+    let mut names: HashMap<String, usize> = HashMap::new();
+    for title in &titles {
+        *names.entry(title.title.to_lowercase()).or_default() += 1;
+    }
+    titles
+        .iter()
+        .filter_map(|title| {
+            let mut card = card(title)?;
+            if let (Some(year), true) = (title.year, names[&title.title.to_lowercase()] > 1) {
+                card.name = format!("{} ({year})", card.name);
+            }
+            Some(card)
+        })
+        .collect()
 }
 
 fn parse_home(value: &Value) -> Result<Home, String> {
@@ -412,6 +420,10 @@ fn parse_home(value: &Value) -> Result<Home, String> {
         rails.push(Rail { title: "Featured".to_owned(), items: hero });
     }
     for shelf in response.shelves {
+        // Nothing on it is out yet, so nothing on it plays.
+        if shelf.href == "/coming-soon" {
+            continue;
+        }
         let items = cards(shelf.items);
         if !items.is_empty() {
             rails.push(Rail { title: shelf.title, items });
@@ -456,14 +468,23 @@ fn browse_kind(catalog_type: Option<&str>) -> Result<&'static str, String> {
     }
 }
 
-fn browse_path(page: u32, genre: Option<&str>, catalog_type: Option<&str>) -> Result<String, String> {
+/// CNo's own orders. Without one it lists what is popular.
+const SORTS: &[(&str, &str)] = &[("popular", "Popular"), ("new", "Newest"), ("top", "Top rated")];
+
+/// The order asked for, or CNo's own when it is not one of these.
+fn browse_sort(requested: Option<&str>) -> &'static str {
+    SORTS.iter().map(|(value, _)| *value).find(|value| requested == Some(*value)).unwrap_or("popular")
+}
+
+fn browse_path(page: u32, genre: Option<&str>, catalog_type: Option<&str>, sort: &str) -> Result<String, String> {
     let page = page.max(1);
+    let sort = if sort == "popular" { String::new() } else { format!("&sort={sort}") };
     match genre.map(str::trim).filter(|value| !value.is_empty()) {
         Some(genre) => {
             let (kind, id) = parse_genre_filter(genre).ok_or_else(|| "Unsupported CNo genre filter".to_owned())?;
-            Ok(format!("/api/browse?type={kind}&genre={id}&page={page}"))
+            Ok(format!("/api/browse?type={kind}&genre={id}{sort}&page={page}"))
         }
-        None => Ok(format!("/api/browse?type={}&page={page}", browse_kind(catalog_type)?)),
+        None => Ok(format!("/api/browse?type={}{sort}&page={page}", browse_kind(catalog_type)?)),
     }
 }
 
@@ -495,13 +516,25 @@ async fn fetch_browse_filters() -> Result<crate::scrape::BrowseFilterOptions, St
     })
 }
 
-async fn fetch_browse(page: u32, genre: Option<String>, catalog_type: Option<String>) -> Result<crate::scrape::BrowseResult, String> {
-    let path = browse_path(page, genre.as_deref(), catalog_type.as_deref())?;
+async fn fetch_browse(
+    page: u32,
+    genre: Option<String>,
+    catalog_type: Option<String>,
+    sort_value: Option<String>,
+) -> Result<crate::scrape::BrowseResult, String> {
+    let sort = browse_sort(sort_value.as_deref());
+    let path = browse_path(page, genre.as_deref(), catalog_type.as_deref(), sort)?;
     let items = parse_search(&get_json(&path).await?)?;
     Ok(crate::scrape::BrowseResult {
         items,
-        sort_options: Vec::new(),
-        selected_sort: None,
+        sort_options: SORTS
+            .iter()
+            .map(|(value, label)| crate::scrape::BrowseSortOption {
+                value: (*value).to_owned(),
+                label: (*label).to_owned(),
+            })
+            .collect(),
+        selected_sort: Some(sort.to_owned()),
         ascending: None,
     })
 }
@@ -510,48 +543,86 @@ fn parse_movie(value: &Value) -> Result<Anime, String> {
     let detail: MovieDetail =
         serde_json::from_value(value.clone()).map_err(|error| format!("Invalid CNo movie payload: {error}"))?;
     let work = media_work(&detail.title).ok_or_else(|| "CNo movie has an unsupported type".to_owned())?;
-    let playback_item = PlaybackItem {
-        id: format!("{}:movie", work.id),
-        work_id: work.id.clone(),
-        number: 1,
-        title: work.title.clone(),
-        url: work.url.clone(),
-    };
+    let playback_item = movie_item(&work);
     Ok(Anime {
         name: work.title.clone(),
         work,
         episodes: Vec::new(),
         seasons: Vec::new(),
         playback_item: Some(playback_item),
-        related: Vec::new(),
+        related: cards(detail.recommendations),
     })
 }
 
-fn parse_tv(value: &Value) -> Result<Anime, String> {
+/// The numbers of the episodes that have been shown, for each season in order.
+///
+/// CNo counts long anime through (One Piece's second season opens with episode
+/// 62), and knows no "season 2, episode 1" there. It only gives how many a
+/// season has, and that way of counting shows in the latest episode, whose
+/// number is past the count of its own season and of those before it.
+fn shown_episodes(detail: &TvDetail) -> Vec<(&SeasonEntry, std::ops::RangeInclusive<u32>)> {
+    // Season 0 is TMDB "Specials"; the app's season route only accepts
+    // positive numbers, so keep specials out instead of exposing a link
+    // that cannot be opened.
+    let mut seasons: Vec<&SeasonEntry> =
+        detail.season_list.iter().filter(|season| season.number > 0 && season.episodes > 0).collect();
+    seasons.sort_by_key(|season| season.number);
+    let last = detail.last_episode.as_ref().filter(|last| last.season > 0);
+    let counted_through = last.is_some_and(|last| {
+        let own = seasons.iter().find(|season| season.number == last.season).map_or(0, |season| season.episodes);
+        let earlier: u32 = seasons.iter().filter(|season| season.number < last.season).map(|season| season.episodes).sum();
+        own > 0 && earlier > 0 && last.episode > own.max(earlier)
+    });
+    let mut before = 0;
+    seasons
+        .into_iter()
+        .filter_map(|season| {
+            let first = if counted_through { before + 1 } else { 1 };
+            before += season.episodes;
+            let mut end = first + season.episodes - 1;
+            if let Some(last) = last {
+                if season.number > last.season {
+                    return None;
+                }
+                if season.number == last.season {
+                    end = end.min(last.episode);
+                }
+            }
+            (first <= end).then_some((season, first..=end))
+        })
+        .collect()
+}
+
+/// "Episode 3 - The Name", or just the number when the name says no more.
+fn episode_name(number: u32, title: Option<&str>) -> String {
+    let title = title.map(str::trim).unwrap_or_default();
+    if title.is_empty() || title.eq_ignore_ascii_case(&format!("Episode {number}")) {
+        format!("Episode {number}")
+    } else {
+        format!("Episode {number} - {title}")
+    }
+}
+
+/// `names` holds the episodes' titles by season and number, where they are known.
+fn parse_tv(value: &Value, names: &HashMap<(u32, u32), String>) -> Result<Anime, String> {
     let detail: TvDetail =
         serde_json::from_value(value.clone()).map_err(|error| format!("Invalid CNo tv payload: {error}"))?;
     let work = media_work(&detail.title).ok_or_else(|| "CNo series has an unsupported type".to_owned())?;
 
     let mut seasons = Vec::new();
     let mut episodes = Vec::new();
-    for entry in detail.season_list {
-        // Season 0 is TMDB "Specials"; the app's season route only accepts
-        // positive numbers, so keep specials out instead of exposing a link
-        // that cannot be opened.
-        if entry.number == 0 || entry.episodes == 0 {
-            continue;
-        }
+    for (entry, numbers) in shown_episodes(&detail) {
         let season_id = format!("{}:season:{}", work.id, entry.number);
         let title = if entry.name.trim().is_empty() {
             format!("Season {}", entry.number)
         } else {
             entry.name.clone()
         };
-        let season_episodes: Vec<Episode> = (1..=entry.episodes)
+        let season_episodes: Vec<Episode> = numbers
             .map(|number| Episode {
                 id: format!("{season_id}:episode:{number}"),
                 number,
-                name: format!("Episode {number}"),
+                name: episode_name(number, names.get(&(entry.number, number)).map(String::as_str)),
                 url: episode_url(detail.title.id, entry.number, number),
                 season_id: Some(season_id.clone()),
                 season_number: Some(entry.number),
@@ -577,7 +648,7 @@ fn parse_tv(value: &Value) -> Result<Anime, String> {
         episodes,
         seasons,
         playback_item: None,
-        related: Vec::new(),
+        related: cards(detail.recommendations),
     })
 }
 
@@ -618,9 +689,8 @@ fn source_from_entry(entry: SourceEntry) -> Option<Source> {
                 Some("application/vnd.apple.mpegurl".to_owned()),
             )
         }
-        // Embeds are represented for the shared offer contract, but the
-        // generic player only renders the embedded-player hosts allowed by
-        // #189, so CNo embeds are not expected to play yet.
+        // The player only opens the hosts of `embeds` in provider-catalog.json;
+        // `provider` is the group's name there.
         "embed" => {
             let provider = embed_provider(&entry.url)?;
             (
@@ -661,12 +731,20 @@ fn parse_sources(entries: Vec<SourceEntry>) -> Vec<Source> {
 
 const SERVER_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(6);
 
-/// CNo lists its own HLS servers ("Server 20", "Server 21") for every title,
-/// but they answer `404 {"error":"Not on this server"}` unless the request
-/// carries a token from the site's browser-only gate. The app does not work
-/// around that gate, so each listed server is asked once and dropped when it
-/// refuses. The working embed players then lead the list instead of a
-/// server that can never start.
+/// CNo's own servers behind the site's browser-only check. The app does not work
+/// around it. They must not be asked either: after a visit to the site in a
+/// browser on the same connection they answer for a while, and one then led the
+/// list although its files are on hosts the app does not open.
+const GATED_SERVERS: &[&str] = &["18", "19", "21", "22", "23"];
+
+fn is_gated_server(url: &str) -> bool {
+    url.strip_prefix("https://cno.to/api/s/")
+        .and_then(|rest| rest.split('/').next())
+        .is_some_and(|server| GATED_SERVERS.contains(&server))
+}
+
+/// The other servers of CNo's own are listed for titles they do not have, and
+/// say so only when asked.
 async fn server_answers(url: &str) -> bool {
     let Ok(client) = client() else { return false };
     let request = client
@@ -680,14 +758,15 @@ async fn server_answers(url: &str) -> bool {
 }
 
 async fn keep_answering_servers(sources: Vec<Source>) -> Vec<Source> {
-    let mut kept = Vec::with_capacity(sources.len());
-    for source in sources {
-        if is_own_server(&source) && !server_answers(&source.src).await {
-            continue;
-        }
-        kept.push(source);
-    }
-    kept
+    // Asked together: anime lists three or four of them.
+    let checks = sources
+        .into_iter()
+        .map(|source| async move {
+            let keep = !is_own_server(&source) || (!is_gated_server(&source.src) && server_answers(&source.src).await);
+            keep.then_some(source)
+        })
+        .collect();
+    parallel(checks).await.into_iter().flatten().flatten().collect()
 }
 
 fn is_own_server(source: &Source) -> bool {
@@ -767,13 +846,72 @@ async fn fetch_search(query: &str) -> Result<Vec<Card>, String> {
     if query.chars().count() > 200 {
         return Err("CNo search query is too long".to_owned());
     }
-    parse_search(&get_json(&format!("/api/search?q={}&page=1", urlencoding::encode(query))).await?)
+    let found = search_titles(query).await?;
+    if !found.is_empty() {
+        return Ok(cards(found));
+    }
+    // CNo looks for the whole text in its titles, so "Dune 2021", "breaking bad
+    // season 2" and "فيلم العراب" find nothing. Its titles are whole works.
+    let Some((title, year)) = crate::scrape::search_query::title_only(query) else {
+        return Ok(Vec::new());
+    };
+    let mut found = search_titles(&title).await?;
+    if year.is_some() {
+        found.sort_by_key(|title| title.year != year);
+    }
+    Ok(cards(found))
+}
+
+/// The first two pages of a search; one page is 20 titles.
+async fn search_titles(query: &str) -> Result<Vec<Title>, String> {
+    let page = |number: u32| format!("/api/search?q={}&page={number}", urlencoding::encode(query));
+    let read = |value: Value| {
+        serde_json::from_value::<SearchResponse>(value).map_err(|error| format!("Invalid CNo search payload: {error}"))
+    };
+    let first = read(get_json(&page(1)).await?)?;
+    let mut titles = first.results;
+    // A word of one or two letters fits hundreds of titles: more of them say nothing.
+    if first.total_pages > 1 && query.chars().count() > 2 {
+        if let Ok(second) = get_json(&page(2)).await.and_then(read) {
+            titles.extend(second.results);
+        }
+    }
+    Ok(titles)
+}
+
+/// Each season's names take a request of their own. Longer series go without.
+const NAMED_SEASONS_MAX: usize = 8;
+const SEASON_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+async fn fetch_episode_names(series: u64, value: &Value) -> HashMap<(u32, u32), String> {
+    let Ok(detail) = serde_json::from_value::<TvDetail>(value.clone()) else {
+        return HashMap::new();
+    };
+    let seasons: Vec<u32> = shown_episodes(&detail).into_iter().map(|(season, _)| season.number).collect();
+    if seasons.len() > NAMED_SEASONS_MAX {
+        return HashMap::new();
+    }
+    let requests = seasons
+        .into_iter()
+        .map(|season| async move {
+            let path = format!("/api/tv/{series}/season/{season}");
+            // The page opens without names rather than wait for them or fail.
+            let answer = tokio::time::timeout(SEASON_TIMEOUT, get_json(&path)).await.ok()?.ok()?;
+            let detail: SeasonDetail = serde_json::from_value(answer).ok()?;
+            Some(detail.episodes.into_iter().map(move |entry| ((season, entry.episode), entry.title)).collect::<Vec<_>>())
+        })
+        .collect();
+    parallel(requests).await.into_iter().flatten().flatten().flatten().collect()
 }
 
 async fn fetch_detail(reference: WorkRef) -> Result<Anime, String> {
     match reference {
         WorkRef::Movie(id) => parse_movie(&get_json(&format!("/api/movie/{id}")).await?),
-        WorkRef::Series(id) => parse_tv(&get_json(&format!("/api/tv/{id}")).await?),
+        WorkRef::Series(id) => {
+            let value = get_json(&format!("/api/tv/{id}")).await?;
+            let names = fetch_episode_names(id, &value).await;
+            parse_tv(&value, &names)
+        }
         WorkRef::Episode { .. } => Err("CNo episode URLs are not work details".to_owned()),
     }
 }
@@ -794,14 +932,16 @@ async fn fetch_subtitles(kind: &str, id: u64, season: Option<u32>, episode: Opti
 async fn fetch_episode_sources(reference: WorkRef) -> Result<(Vec<Source>, String), String> {
     match reference {
         WorkRef::Movie(id) => {
-            let value = get_json(&format!("/api/movie/{id}")).await?;
+            // Both at once: the film waits for its subtitles either way.
+            let path = format!("/api/movie/{id}");
+            let (value, subtitles) = tokio::join!(get_json(&path), fetch_subtitles("movie", id, None, None));
+            let value = value?;
             let detail: MovieDetail = serde_json::from_value(value.clone())
                 .map_err(|error| format!("Invalid CNo movie payload: {error}"))?;
             let mut sources = keep_answering_servers(parse_sources(detail.sources)).await;
             if sources.is_empty() {
                 return Err("CNo returned no playable sources for this movie".to_owned());
             }
-            let subtitles = fetch_subtitles("movie", id, None, None).await;
             if !subtitles.is_empty() {
                 for source in &mut sources {
                     source.subtitles = subtitles.clone();
@@ -813,14 +953,16 @@ async fn fetch_episode_sources(reference: WorkRef) -> Result<(Vec<Source>, Strin
             // Verified live on 2026-12-04: this endpoint returns the show,
             // episode metadata and per-episode sources (the bare
             // `/api/tv/<id>/<season>/<episode>` path is a 404).
-            let value = get_json(&format!("/api/tv/{series}/episode/{season}/{episode}")).await?;
+            let path = format!("/api/tv/{series}/episode/{season}/{episode}");
+            let (value, subtitles) =
+                tokio::join!(get_json(&path), fetch_subtitles("tv", series, Some(season), Some(episode)));
+            let value = value?;
             let response: EpisodeResponse = serde_json::from_value(value)
                 .map_err(|error| format!("Invalid CNo episode payload: {error}"))?;
             let mut sources = keep_answering_servers(parse_sources(response.sources)).await;
             if sources.is_empty() {
                 return Err("CNo returned no playable sources for this episode".to_owned());
             }
-            let subtitles = fetch_subtitles("tv", series, Some(season), Some(episode)).await;
             if !subtitles.is_empty() {
                 for source in &mut sources {
                     source.subtitles = subtitles.clone();
@@ -848,23 +990,15 @@ async fn fetch_episode(url: &str) -> Result<EpisodeData, String> {
 async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, String> {
     let reference = parse_work_ref(&work.url).ok_or_else(|| "Unsupported CNo work URL".to_owned())?;
     match reference {
-        WorkRef::Movie(_) => Ok(vec![PlaybackItem {
-            id: format!("{}:movie", work.id),
-            work_id: work.id.clone(),
-            number: 1,
-            title: work.title.clone(),
-            url: work.url.clone(),
-        }]),
+        WorkRef::Movie(_) => Ok(vec![movie_item(work)]),
         WorkRef::Series(series) => {
             let detail = get_json(&format!("/api/tv/{series}")).await?;
             let response: TvDetail = serde_json::from_value(detail)
                 .map_err(|error| format!("Invalid CNo tv payload: {error}"))?;
-            Ok(response
-                .season_list
+            Ok(shown_episodes(&response)
                 .into_iter()
-                .filter(|season| season.number > 0 && season.episodes > 0)
-                .flat_map(|season| {
-                    (1..=season.episodes).map(move |number| PlaybackItem {
+                .flat_map(|(season, numbers)| {
+                    numbers.map(move |number| PlaybackItem {
                         id: format!("{}:season:{}:episode:{}", work.id, season.number, number),
                         work_id: work.id.clone(),
                         number,
@@ -876,31 +1010,6 @@ async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, Str
         }
         WorkRef::Episode { .. } => Err("CNo episode URLs are not work details".to_owned()),
     }
-}
-
-fn playback_offers_from_sources(sources: Vec<Source>) -> Vec<PlaybackOffer> {
-    sources
-        .into_iter()
-        .map(|source| {
-            let server = reqwest::Url::parse(&source.src)
-                .ok()
-                .and_then(|url| url.host_str().map(str::to_owned));
-            let embed = matches!(source.target, PlaybackTarget::Embed { .. });
-            PlaybackOffer {
-                label: source.label,
-                resolution: source.res,
-                url: source.src,
-                mime: source.mime,
-                headers: source.headers,
-                referer: source.referer,
-                server,
-                embed,
-                subtitles: source.subtitles,
-                audio_tracks: source.audio_tracks,
-                transcript: source.transcript,
-            }
-        })
-        .collect()
 }
 
 fn validate_subtitle_url(url: &str) -> Result<reqwest::Url, String> {
@@ -959,11 +1068,7 @@ pub struct CnoAdapter;
 
 impl ProviderAdapter for CnoAdapter {
     fn entry(&self) -> ProviderEntry {
-        ProviderEntry {
-            id: CNO_PROVIDER_ID.to_owned(),
-            name: "CNo".to_owned(),
-            capabilities: Capabilities::cno(),
-        }
+        crate::providers::catalog::entry(CNO_PROVIDER_ID)
     }
 
     fn health_check(&self) -> AdapterFuture<'_, ()> {
@@ -987,11 +1092,11 @@ impl ProviderAdapter for CnoAdapter {
         page: u32,
         genre: Option<String>,
         catalog_type: Option<String>,
-        _sort_value: Option<String>,
+        sort_value: Option<String>,
         _ascending: Option<bool>,
     ) -> AdapterFuture<'_, crate::scrape::BrowseResult> {
         Box::pin(async move {
-            let mut result = fetch_browse(page, genre, catalog_type).await?;
+            let mut result = fetch_browse(page, genre, catalog_type, sort_value).await?;
             crate::providers::clean_provider_browse(&mut result);
             Ok(result)
         })
@@ -1023,7 +1128,7 @@ impl ProviderAdapter for CnoAdapter {
     }
 
     fn owns_image_host(&self, host: &str) -> bool {
-        matches!(host, "image.tmdb.org" | "media.themoviedb.org")
+        SITE.owns_image_host(host)
     }
 
     fn subtitle_track(&self, url: String, format: String) -> AdapterFuture<'_, String> {
@@ -1051,7 +1156,7 @@ impl ProviderAdapter for CnoAdapter {
     ) -> AdapterFuture<'_, Option<Vec<PlaybackOffer>>> {
         Box::pin(async move {
             let playback = fetch_episode(&item.url).await?;
-            Ok(Some(playback_offers_from_sources(playback.sources)))
+            Ok(Some(offers_by_host(playback.sources)))
         })
     }
 }
@@ -1146,7 +1251,7 @@ mod tests {
 
     #[test]
     fn series_detail_builds_seasons_and_episode_urls_from_season_list() {
-        let series = parse_tv(&value(TV)).expect("tv parses");
+        let series = parse_tv(&value(TV), &HashMap::new()).expect("tv parses");
         assert_eq!(series.work.id, "cno:tv:2287");
         assert_eq!(series.work.kind, MediaKind::Series);
         assert_eq!(series.seasons.len(), 3);
@@ -1185,7 +1290,7 @@ mod tests {
     #[test]
     fn sources_map_to_offers_without_inventing_metadata() {
         let detail: MovieDetail = serde_json::from_value(value(MOVIE)).unwrap();
-        let offers = playback_offers_from_sources(parse_sources(detail.sources));
+        let offers = offers_by_host(parse_sources(detail.sources));
         assert_eq!(offers.len(), 3);
         assert!(!offers[0].embed);
         assert_eq!(offers[0].resolution, None);
@@ -1212,13 +1317,111 @@ mod tests {
 
     #[test]
     fn browse_paths_map_types_and_genres() {
-        assert_eq!(browse_path(1, None, None).unwrap(), "/api/browse?type=movie&page=1");
-        assert_eq!(browse_path(3, None, Some("series")).unwrap(), "/api/browse?type=tv&page=3");
-        assert_eq!(browse_path(2, Some("movie-16"), None).unwrap(), "/api/browse?type=movie&genre=16&page=2");
-        assert_eq!(browse_path(1, Some("tv-10759"), None).unwrap(), "/api/browse?type=tv&genre=10759&page=1");
-        assert!(browse_path(1, Some("anime-1"), None).is_err());
-        assert!(browse_path(1, Some("movie-x"), None).is_err());
-        assert!(browse_path(1, None, Some("ova")).is_err());
+        assert_eq!(browse_path(1, None, None, "popular").unwrap(), "/api/browse?type=movie&page=1");
+        assert_eq!(browse_path(3, None, Some("series"), "popular").unwrap(), "/api/browse?type=tv&page=3");
+        assert_eq!(browse_path(2, Some("movie-16"), None, "popular").unwrap(), "/api/browse?type=movie&genre=16&page=2");
+        assert_eq!(browse_path(1, Some("tv-10759"), None, "new").unwrap(), "/api/browse?type=tv&genre=10759&sort=new&page=1");
+        assert!(browse_path(1, Some("anime-1"), None, "popular").is_err());
+        assert!(browse_path(1, Some("movie-x"), None, "popular").is_err());
+        assert!(browse_path(1, None, Some("ova"), "popular").is_err());
+        assert_eq!(browse_sort(Some("top")), "top");
+        assert_eq!(browse_sort(Some("box&x=1")), "popular");
+        assert_eq!(browse_sort(None), "popular");
+    }
+
+    fn series(seasons: Value, last: Value) -> Value {
+        json!({
+            "type": "tv", "id": 7, "title": "Made up", "seasonList": seasons, "lastEpisode": last,
+            "recommendations": [
+                { "type": "movie", "id": 8, "title": "Also made up" },
+                { "type": "movie", "id": 9, "title": "Not out", "playable": false }
+            ]
+        })
+    }
+
+    #[test]
+    fn a_series_counted_through_keeps_its_own_numbers() {
+        let value = series(
+            json!([
+                { "number": 0, "name": "Specials", "episodes": 5 },
+                { "number": 1, "episodes": 60 },
+                { "number": 2, "episodes": 16 },
+                { "number": 3, "episodes": 10 }
+            ]),
+            json!({ "season": 3, "episode": 80 }),
+        );
+        let anime = parse_tv(&value, &HashMap::new()).unwrap();
+        let ends: Vec<_> = anime
+            .seasons
+            .iter()
+            .map(|season| (season.episodes[0].number, season.episodes.last().unwrap().number))
+            .collect();
+        assert_eq!(ends, [(1, 60), (61, 76), (77, 80)]);
+        assert_eq!(anime.seasons[1].episodes[0].url, "https://cno.to/tv/7/2/61");
+    }
+
+    #[test]
+    fn episodes_not_shown_yet_are_left_out_and_names_are_kept() {
+        let value = series(
+            json!([
+                { "number": 1, "episodes": 3 }, { "number": 2, "episodes": 4 }, { "number": 3, "episodes": 1 }
+            ]),
+            json!({ "season": 2, "episode": 2 }),
+        );
+        let names = HashMap::from([((1, 1), "The Start".to_owned()), ((1, 2), "Episode 2".to_owned())]);
+        let anime = parse_tv(&value, &names).unwrap();
+        assert_eq!(anime.seasons.iter().map(|season| season.episodes.len()).collect::<Vec<_>>(), [3, 2]);
+        assert_eq!(anime.episodes[0].name, "Episode 1 - The Start");
+        assert_eq!(anime.episodes[1].name, "Episode 2");
+        assert_eq!(anime.episodes[3].url, "https://cno.to/tv/7/2/1");
+        assert_eq!(anime.related.iter().map(|card| card.name.as_str()).collect::<Vec<_>>(), ["Also made up"]);
+        // Without a latest episode every listed one stays.
+        let unknown = series(json!([{ "number": 1, "episodes": 3 }]), Value::Null);
+        assert_eq!(parse_tv(&unknown, &HashMap::new()).unwrap().episodes.len(), 3);
+    }
+
+    #[test]
+    fn titles_of_one_name_show_their_year_and_none_repeats() {
+        let found = parse_search(&json!({ "results": [
+            { "type": "tv", "id": 1, "title": "Harbour", "year": 2005 },
+            { "type": "tv", "id": 2, "title": "Harbour", "year": 2001 },
+            { "type": "tv", "id": 1, "title": "Harbour", "year": 2005 },
+            { "type": "movie", "id": 1, "title": "Harbour Nights", "year": 1999 },
+            { "type": "movie", "id": 3, "title": "Unreleased", "playable": false }
+        ] }))
+        .unwrap();
+        let names: Vec<_> = found.iter().map(|card| card.name.as_str()).collect();
+        assert_eq!(names, ["Harbour (2005)", "Harbour (2001)", "Harbour Nights"]);
+    }
+
+    #[test]
+    fn home_leaves_out_what_is_not_out_yet() {
+        let item = json!([{ "type": "movie", "id": 1, "title": "Harbour" }]);
+        let home = parse_home(&json!({ "shelves": [
+            { "title": "Soon", "href": "/coming-soon", "items": item },
+            { "title": "Popular", "href": "/tv", "items": item }
+        ] }))
+        .unwrap();
+        assert_eq!(home.rails.iter().map(|rail| rail.title.as_str()).collect::<Vec<_>>(), ["Popular"]);
+    }
+
+    #[test]
+    fn servers_behind_the_sites_check_are_left_out() {
+        assert!(is_gated_server("https://cno.to/api/s/21/movie/1?v=3"));
+        assert!(is_gated_server("https://cno.to/api/s/18/tv/1/1/1"));
+        assert!(!is_gated_server("https://cno.to/api/s/20/movie/1"));
+        assert!(!is_gated_server("https://cinesrc.st/embed/movie/1"));
+    }
+
+    #[test]
+    fn the_anime_player_is_named_for_the_frontend_allowlist() {
+        let sources = parse_sources(
+            serde_json::from_value(json!([
+                { "id": "a", "kind": "embed", "label": "Anime Player", "url": "https://ani.pm/embed/ani/1/1/sub" }
+            ]))
+            .unwrap(),
+        );
+        assert!(matches!(&sources[0].target, PlaybackTarget::Embed { provider, .. } if provider == "ani"));
     }
 
     #[test]

@@ -36,11 +36,21 @@ ArabSeed and Ahwak TV (`see.php`) add their own server hosts, such as
 `vidmoly.org`, `playmogo.com`, `1vid.xyz` and `send.now`, and Qissat Eshq adds
 `arabhd.onl`, `arabveturk.com`, `extreamnow.org` and `iplayerhls.com`. Its
 Dailymotion copies may play only on Dailymotion's own site, so the app
-leaves them out. The authoritative
+leaves them out. Shahiid Anime adds `sendvid.com`, `videa.hu`, `dood.to`,
+`dood.wf` and `streamtape.com`; the last three are only framed, and the app
+never reads their pages. The authoritative
 list is `embeds` in `src/lib/provider-catalog.json`, which Rust reads.
 
 The YouTube provider plays `www.youtube-nocookie.com` (provider `youtube`), YouTube's
 own player, which music uses too.
+
+CNo hands out `cinesrc.st`, `vidfast.vc` and, for anime, `ani.pm`. They refuse a
+sandbox, so they run without one, and each reports progress in its own messages
+(`src/lib/embed-messages.ts`). CineSrc offers to be controlled from outside, so
+**App player controls** in Settings can replace its controls. VidFast obeys only
+websites it has verified, and ani.pm asks that nothing covers its player: both keep
+theirs. VidFast's is dressed like the app's through its public options, and its
+full screen button fills the screen with the app's player.
 
 Matching is exact. A subdomain, lookalike suffix, non-HTTPS URL, credentialed
 URL, non-default port or URL fragment is rejected. The Rust parser marks an
@@ -51,8 +61,8 @@ the same origins.
 
 Add a player only after its exact host has been reviewed. Put it in `embeds`, run
 `npm run providers:csp` for both Tauri CSP policies, and add it to
-`EMBEDDED_PLAYER_HOSTS` in the webview and to `scripts/test-csp.mjs`. A test fails
-while they differ. [adding-a-provider.md](adding-a-provider.md) has the whole
+`scripts/test-csp.mjs`. A test fails while they differ. The webview reads `embeds`
+itself. [adding-a-provider.md](adding-a-provider.md) has the whole
 procedure.
 
 ## Iframe restrictions
@@ -83,10 +93,16 @@ subscription to that window.
 
 This is best-effort progress, not a trusted playback signal. The embedded page
 controls the reported time and can spoof it; the message channel is not used
-for commands, authentication or any privileged action. Providers that do not
+for authentication or any privileged action. Providers that do not
 implement the expected Player.js events do not report progress. Playback
 controls, seeking, auto-next and detailed buffering state are not available
 through this integration; the provider's own player remains in control.
+
+**App player controls** in Settings changes that. The app then asks a
+file host's player to be worked through Player.js (`lib/player-js-media.ts`):
+play, pause, seek and volume. One that doesn't answer within 6 seconds of loading,
+lacks one of those commands or fails gets its own controls back, and its host is
+not asked again until the app restarts. vidfast.vc and ani.pm are never asked.
 
 The existing Anime3rb-to-Vid3rb hidden-WebView source capture path is unchanged.
 Direct media and HLS sources continue through the existing native player path.

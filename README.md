@@ -135,8 +135,8 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 
 ### Downloads
 - Download an episode or movie from the watch page, or from the menu of a Home card that opens the
-  video, in the qualities its provider offers. Anime3rb, TopCinema, Akwam, ArabSeed, Ahwak TV and Qissat
-  Eshq have downloads; CNo and YouTube don't.
+  video, in the qualities its provider offers. Anime3rb, Shahiid Anime, TopCinema, Akwam, ArabSeed, Ahwak
+  TV and Qissat Eshq have downloads; CNo and YouTube don't.
 - Songs can be kept with their cover and lyrics where the source allows it. YouTube songs can't.
 - The **Downloads** page lists both, and plays them without a connection. It asks before removing an episode.
 - Anime3rb may ask you to pass its check in a window first. On Android, keep the app open while an
@@ -236,6 +236,7 @@ downloaded only in the free qualities a provider offers, and servers that encryp
 | Provider | Content | Playback |
 | --- | --- | --- |
 | Anime3rb | Anime | App player |
+| Shahiid Anime | Anime with Arabic subtitles in the picture, and some dubbed into Arabic | App player where the server allows it, otherwise its embedded player |
 | CNo | Movies and series | App player where the server allows it, otherwise its embedded player |
 | TopCinema | Movies and series | App player where the server allows it, otherwise its embedded player |
 | Akwam | Movies and series | App player |
@@ -244,7 +245,7 @@ downloaded only in the free qualities a provider offers, and servers that encryp
 | Qissat Eshq | Turkish series and movies in their own sound, with Arabic subtitles | App player where the server allows it, otherwise its embedded player |
 | YouTube | Turkish, Syrian, Lebanese and Egyptian series from their official channels | YouTube's own player, or the app's controls over it (a switch in Settings) |
 
-Setting `ANIME3RB_ENABLE_<CNO|TOPCINEMA|AKWAM|ARABSEED|WYN|QESSET|YOUTUBE>_PROVIDER=0` hides one (`WYN` is Ahwak TV, `QESSET` is Qissat Eshq).
+Setting `ANIME3RB_ENABLE_<SHAHIID|CNO|TOPCINEMA|AKWAM|ARABSEED|WYN|QESSET|YOUTUBE>_PROVIDER=0` hides one (`WYN` is Ahwak TV, `QESSET` is Qissat Eshq).
 
 Adding a provider takes one entry in `src/lib/provider-catalog.json`, one Rust module and the code
 that reads its links. [`docs/adding-a-provider.md`](docs/adding-a-provider.md) has the steps.

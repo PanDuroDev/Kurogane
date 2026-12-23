@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { embedAddress, fullscreenState, readEmbedMessage, speaksItsOwnWords, volumeCommand } from "../../lib/embed-messages";
 import {
   isAllowedEmbeddedPlayerTarget,
   type EmbeddedPlaybackTarget,
@@ -33,6 +34,11 @@ type Props = {
   onVolumeSet?: () => void;
   /** The server could not play: the app moves on to the next one. */
   onFailed?: () => void;
+  /** The user went to the next episode inside the other site's player. */
+  onNextEpisode?: () => void;
+  /** Whether the app's player fills the screen, and the button for it in a player that leaves it to the app. */
+  fullscreen?: boolean;
+  onFullscreen?: () => void;
   /** Opens the app's server list, offered when this one fails. */
   onChooseServer?: () => void;
 };
@@ -82,6 +88,9 @@ function PlayerJsEmbed({
   sleep,
   onVolumeSet,
   onFailed,
+  onNextEpisode,
+  fullscreen = false,
+  onFullscreen,
   onChooseServer,
 }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -114,6 +123,18 @@ function PlayerJsEmbed({
   const onVolumeSetRef = useRef(onVolumeSet);
   onVolumeSetRef.current = onVolumeSet;
 
+  const onNextEpisodeRef = useRef(onNextEpisode);
+  onNextEpisodeRef.current = onNextEpisode;
+  const onFullscreenRef = useRef(onFullscreen);
+  onFullscreenRef.current = onFullscreen;
+  /** It plays another episode now: what it says is not about this one. */
+  const elsewhere = useRef(false);
+
+  /** To a player with words of its own, which is not sandboxed and so has an address. */
+  const tell = useCallback((message: Record<string, unknown> | null) => {
+    if (message) frame.current?.contentWindow?.postMessage(message, new URL(target.url).origin);
+  }, [target.url]);
+
   const post = useCallback((command: Record<string, unknown>) => {
     frame.current?.contentWindow?.postMessage(JSON.stringify({
       context: "player.js",
@@ -124,10 +145,10 @@ function PlayerJsEmbed({
 
   /** Asks first: without an answer Sleep mode could make it louder. */
   const askVolume = useCallback(() => {
-    if (ready.current && (sleepRef.current?.fading || setVolume.current !== null)) {
-      post({ method: "getVolume", listener: VOLUME_LISTENER });
-    }
-  }, [post]);
+    if (!ready.current || !(sleepRef.current?.fading || setVolume.current !== null)) return;
+    if (speaksItsOwnWords(target.provider)) tell(volumeCommand(target.provider));
+    else post({ method: "getVolume", listener: VOLUME_LISTENER });
+  }, [post, tell, target.provider]);
 
   const answerVolume = useCallback((level: number) => {
     const asked = sleepRef.current;
@@ -140,10 +161,18 @@ function PlayerJsEmbed({
     if (ownVolume.current === null) return;
     const wanted = asked?.fading ? Math.round(sleepVolume(ownVolume.current / 100, asked) * 100) : ownVolume.current;
     setVolume.current = asked?.fading ? wanted : null;
-    if (wanted !== level) post({ method: "setVolume", value: wanted });
-  }, [post]);
+    if (wanted === level) return;
+    if (speaksItsOwnWords(target.provider)) tell(volumeCommand(target.provider, wanted));
+    else post({ method: "setVolume", value: wanted });
+  }, [post, tell, target.provider]);
 
   useEffect(askVolume, [askVolume, sleep?.fading, sleep?.cap, sleep?.startCap]);
+
+  const fullscreenRef = useRef(fullscreen);
+  fullscreenRef.current = fullscreen;
+  useEffect(() => {
+    if (ready.current) tell(fullscreenState(target.provider, fullscreen));
+  }, [fullscreen, tell, target.provider]);
 
   const clearLoadTimer = useCallback(() => {
     if (loadTimer.current !== null) {
@@ -197,11 +226,18 @@ function PlayerJsEmbed({
     }, SILENT_PAGE_MS);
   }, [clearLoadTimer]);
 
+  // Kept while the frame lives: a new address would load it again.
+  const address = useMemo(
+    () => isAllowedEmbeddedPlayerTarget(target) ? embedAddress(target, resumeAt.current) : "",
+    [target.url, target.provider, retryKey],
+  );
+
   useEffect(() => {
     setLoadFailed(false);
     setSilent(false);
     lastProgress.current = null;
     ready.current = false;
+    elsewhere.current = false;
     ownVolume.current = null;
     setVolume.current = null;
     resume.current = resumeAt.current >= 1 ? { at: resumeAt.current, since: null } : null;
@@ -211,15 +247,79 @@ function PlayerJsEmbed({
     loadTimer.current = window.setTimeout(handleFrameFailure, LOAD_LIMIT_MS);
     // Shared file hosts (TopCinema, ArabSeed servers) post Player.js messages
     // from an opaque sandbox.
-    // Vidfast and CineSrc refuse sandboxed frames / controls, so they run
+    // Vidfast, CineSrc and ani.pm refuse sandboxed frames / controls, so they run
     // unsandboxed in their own origin. The Rust navigation guard stops them
     // from navigating the app window itself.
     const expectedOrigin = sandboxed ? "null" : new URL(target.url).origin;
+
+    const isReady = () => {
+      ready.current = true;
+      clearLoadTimer();
+      clearSilentTimer();
+      setSilent(false);
+      if (resume.current) resume.current.since ??= Date.now();
+    };
+
+    const onTime = (position: unknown, duration: unknown) => {
+      if (
+        typeof position !== "number" ||
+        typeof duration !== "number" ||
+        !Number.isFinite(position) ||
+        !Number.isFinite(duration) ||
+        position < 0 ||
+        duration <= 0
+      ) return;
+
+      const progress = { position: Math.min(position, duration), duration };
+      const pending = resume.current;
+      if (pending) {
+        const reached = progress.position >= Math.min(pending.at, duration) - RESUME_TOLERANCE_SECONDS;
+        const ignored = pending.since !== null && Date.now() - pending.since >= RESUME_GRACE_MS;
+        if (!reached && !ignored) return;
+        resume.current = null;
+      }
+      lastProgress.current = progress;
+      // Try again starts where it stopped.
+      resumeAt.current = progress.position;
+      onProgressRef.current?.(progress.position, progress.duration);
+    };
 
     const onMessage = (event: MessageEvent<unknown>) => {
       const node = frame.current;
       // Bind every message to the exact frame window as well as its origin.
       if (!node?.contentWindow || event.source !== node.contentWindow || event.origin !== expectedOrigin) return;
+
+      const said = readEmbedMessage(target.provider, event.data);
+      if (said) {
+        if (said.type === "fullscreen") {
+          onFullscreenRef.current?.();
+          return;
+        }
+        if (said.type === "volume") {
+          answerVolume(said.level);
+          return;
+        }
+        if (elsewhere.current) return;
+        if (said.type === "next" || said.type === "elsewhere") {
+          elsewhere.current = true;
+          if (said.type === "next") onNextEpisodeRef.current?.();
+          return;
+        }
+        if (said.type === "error") {
+          handleFrameFailure();
+          return;
+        }
+        if (!ready.current) {
+          isReady();
+          tell(fullscreenState(target.provider, fullscreenRef.current));
+          askVolume();
+        }
+        if (said.type === "time") onTime(said.position, said.duration);
+        else if (said.type !== "ready") {
+          onPlaybackStateChangeRef.current?.(said.type === "play" ? "playing" : said.type === "ended" ? "ended" : "paused");
+        }
+        return;
+      }
 
       const message = asPlayerJsMessage(event.data);
       if (message?.context !== "player.js") return;
@@ -246,10 +346,6 @@ function PlayerJsEmbed({
             }), "*");
           }
         }
-        ready.current = true;
-        clearLoadTimer();
-        clearSilentTimer();
-        setSilent(false);
         if (resume.current) {
           node.contentWindow?.postMessage(JSON.stringify({
             context: "player.js",
@@ -257,8 +353,8 @@ function PlayerJsEmbed({
             method: "setCurrentTime",
             value: resume.current.at,
           }), "*");
-          resume.current.since = Date.now();
         }
+        isReady();
         askVolume();
         return;
       }
@@ -279,29 +375,7 @@ function PlayerJsEmbed({
       if (typeof message.value !== "object" || message.value === null) return;
 
       const value = message.value as Record<string, unknown>;
-      const position = value.seconds;
-      const duration = value.duration;
-      if (
-        typeof position !== "number" ||
-        typeof duration !== "number" ||
-        !Number.isFinite(position) ||
-        !Number.isFinite(duration) ||
-        position < 0 ||
-        duration <= 0
-      ) return;
-
-      const progress = { position: Math.min(position, duration), duration };
-      const pending = resume.current;
-      if (pending) {
-        const reached = progress.position >= Math.min(pending.at, duration) - RESUME_TOLERANCE_SECONDS;
-        const ignored = pending.since !== null && Date.now() - pending.since >= RESUME_GRACE_MS;
-        if (!reached && !ignored) return;
-        resume.current = null;
-      }
-      lastProgress.current = progress;
-      // Try again starts where it stopped.
-      resumeAt.current = progress.position;
-      onProgressRef.current?.(progress.position, progress.duration);
+      onTime(value.seconds, value.duration);
     };
 
     const onVisibility = () => {
@@ -322,7 +396,7 @@ function PlayerJsEmbed({
       flushProgress();
       lastProgress.current = null;
     };
-  }, [target.url, target.provider, retryKey, clearLoadTimer, clearSilentTimer, handleFrameFailure, flushProgress, askVolume, answerVolume]);
+  }, [target.url, target.provider, retryKey, clearLoadTimer, clearSilentTimer, handleFrameFailure, flushProgress, askVolume, answerVolume, tell]);
 
   if (!isAllowedEmbeddedPlayerTarget(target)) {
     return (
@@ -356,7 +430,7 @@ function PlayerJsEmbed({
         key={retryKey}
         ref={frame}
         className="player-embed"
-        src={target.url}
+        src={address}
         title={title}
         sandbox={sandboxed ? "allow-scripts allow-forms allow-presentation" : undefined}
         // WebKitGTK's fullscreen can take the Linux app down; the player's own
