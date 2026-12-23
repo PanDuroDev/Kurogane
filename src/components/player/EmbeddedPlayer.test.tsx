@@ -413,3 +413,70 @@ it("lowers an embedded player only after it tells its volume, and leaves a hand-
   expect(onVolumeSet).toHaveBeenCalledOnce();
   expect(told().slice(-1)[0]).toBe("getVolume");
 });
+
+describe("players with words of their own", () => {
+  function open(provider: "cinesrc" | "vidfast", url: string, props: Partial<ComponentProps<typeof EmbeddedPlayer>> = {}) {
+    const element = (more: Partial<ComponentProps<typeof EmbeddedPlayer>> = {}) => (
+      <EmbeddedPlayer target={{ type: "embed", provider, url }} title="Own words" episodeUrl={episodeUrl} {...props} {...more} />
+    );
+    const view = render(element());
+    const source = (screen.getByTitle("Own words") as HTMLIFrameElement).contentWindow!;
+    const postMessage = vi.fn();
+    Object.defineProperty(source, "postMessage", { configurable: true, value: postMessage });
+    const { origin } = new URL(url);
+    const say = (data: Record<string, unknown>, from = origin) => act(() => {
+      window.dispatchEvent(new MessageEvent("message", { origin: from, source, data }));
+    });
+    return { say, postMessage, origin, update: (more: Partial<ComponentProps<typeof EmbeddedPlayer>>) => view.rerender(element(more)) };
+  }
+  const place = (currentTime: number) => ({ type: "cinesrc:timeupdate", currentTime, duration: 1_800 });
+
+  it("never says nothing plays over CineSrc while it plays", () => {
+    vi.useFakeTimers();
+    try {
+      const { say } = open("cinesrc", "https://cinesrc.st/embed/movie/7");
+      fireEvent.load(screen.getByTitle("Own words"));
+      say(place(2));
+      act(() => { vi.advanceTimersByTime(60_000); });
+      expect(screen.queryByText(/Nothing playing/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("follows CineSrc to the next episode, and saves nothing of another one as this one", () => {
+    const onProgress = vi.fn();
+    const onNextEpisode = vi.fn();
+    const { say } = open("cinesrc", "https://cinesrc.st/embed/tv/7?s=1&e=1", { onProgress, onNextEpisode });
+    say(place(30));
+    say({ type: "cinesrc:nextepisode", season: 1, episode: 2, source: "button" });
+    expect(onNextEpisode).toHaveBeenCalledOnce();
+    onProgress.mockClear();
+    say(place(900));
+    expect(onProgress).not.toHaveBeenCalled();
+  });
+
+  it("lowers CineSrc for Sleep mode from the volume it tells", () => {
+    const { say, postMessage, origin } = open("cinesrc", "https://cinesrc.st/embed/movie/7", {
+      sleep: { active: true, fading: true, cap: 0.4, startCap: 0.8 } as never,
+    });
+    say({ type: "cinesrc:loadedmetadata", duration: 1_800 });
+    expect(postMessage).toHaveBeenLastCalledWith({ type: "cinesrc:command", command: "getVolume", args: [] }, origin);
+    say({ type: "cinesrc:response", command: "getVolume", result: 0.8 });
+    const [sent] = postMessage.mock.lastCall as [{ command: string; args: number[] }];
+    expect(sent.command).toBe("setVolume");
+    expect(sent.args[0]).toBeLessThan(0.8);
+  });
+
+  it("fills the screen with the app's player from VidFast's button, and tells it so", () => {
+    const onFullscreen = vi.fn();
+    const { say, postMessage, origin, update } = open("vidfast", "https://vidfast.vc/movie/7", { onFullscreen });
+    say({ type: "vidfast:fullscreen-click", action: "enter" }, "https://elsewhere.example");
+    expect(onFullscreen).not.toHaveBeenCalled();
+    say({ type: "vidfast:fullscreen-click", action: "enter" });
+    expect(onFullscreen).toHaveBeenCalledOnce();
+    say({ type: "PLAYER_EVENT", data: { event: "ready", stage: "media" } });
+    update({ fullscreen: true });
+    expect(postMessage).toHaveBeenLastCalledWith({ type: "vidfast:fullscreen-state", fullscreen: true }, origin);
+  });
+});

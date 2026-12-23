@@ -1894,6 +1894,7 @@ export default function Player({
       <div
       ref={wrap}
       className={`player${isEmbeddedSource ? " is-embedded" : ""}${playing ? " is-playing" : ""}${hidden ? " hide" : ""}${cursorHidden ? " cursor-hidden" : ""}${buffering ? " is-buffering" : ""}${theater ? " theater" : ""}${fullscreen && !theater && (IS_DESKTOP || window.Anime3rbAndroid) ? " is-native-fullscreen" : ""}${menu ? " has-open-menu" : ""}${locked ? " is-locked" : ""}`}
+      data-embed={isEmbeddedSource && current?.target?.type === "embed" ? current.target.provider : undefined}
       role="region"
       aria-label={isMediaOnly ? `Video player: ${animeName}` : `Video player: ${animeName}, episode ${episode.number}`}
       tabIndex={-1}
@@ -1945,6 +1946,9 @@ export default function Player({
             if (state === "ended") advanceEmbeddedEpisode();
           }}
           onFailed={() => media.reportExternalFailure(source)}
+          onNextEpisode={goToNext}
+          fullscreen={fullscreen || theater}
+          onFullscreen={() => void toggleFullscreen()}
           onChooseServer={serverOptions.length > 1 ? () => {
             setSettingsPage("server");
             setMenu(true);

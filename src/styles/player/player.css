@@ -851,6 +851,9 @@ html[data-anime3rb-cinema="true"] .watch-details {
 }
 .player:is(.theater, .is-native-fullscreen) .player-tools { top: 14px; right: max(16px, env(safe-area-inset-right, 0px)); }
 .player:fullscreen .player-tools { top: 14px; right: max(16px, env(safe-area-inset-right, 0px)); }
+/* CineSrc has buttons of its own in that corner, and none in the other. */
+.player.is-embedded[data-embed="cinesrc"] .controls .player-tools { right: auto; left: max(12px, env(safe-area-inset-left, 0px)); }
+.player.is-embedded[data-embed="cinesrc"] .controls .panel { right: auto; left: 0; }
 .player-tools .btn svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
 
 /* Full screen: what is playing, shown with the controls. */

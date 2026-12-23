@@ -13,10 +13,11 @@
 //! any other host fails closed. The embed players (cinesrc.st, vidfast.vc, and
 //! ani.pm for anime) play through the embedded-player allowlist.
 
-use crate::providers::arabseed::parallel;
+use crate::providers::shared::{movie_item, offers_by_host, parallel};
+use crate::providers::site::{client, Site};
 use crate::scrape::parsing::urls::plain_https;
 use crate::providers::{
-    AdapterFuture, Capabilities, MediaKind, MediaWork, PlaybackItem, PlaybackOffer, ProviderAdapter,
+    AdapterFuture, MediaKind, MediaWork, PlaybackItem, PlaybackOffer, ProviderAdapter,
     ProviderEntry, SubtitleTrack,
 };
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
@@ -24,38 +25,25 @@ use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Rail, Season};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::OnceLock;
 use tauri::AppHandle;
 
 pub const CNO_PROVIDER_ID: &str = "cno";
 const BASE: &str = "https://cno.to";
 const TMDB_IMAGE_BASE: &str = "https://image.tmdb.org/t/p/w500";
-const MAX_PAYLOAD_BYTES: usize = 8 * 1024 * 1024;
-const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+pub(crate) const SITE: Site = Site {
+    id: CNO_PROVIDER_ID,
+    name: "CNo",
+    hosts: &["cno.to"],
+    image_hosts: &["image.tmdb.org", "media.themoviedb.org"],
+    max_page_bytes: 8 * 1024 * 1024,
+    moves_to: None,
+};
 
-fn client() -> Result<&'static reqwest::Client, String> {
-    CLIENT
-        .get_or_init(|| {
-            reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .user_agent(UA)
-                .connect_timeout(std::time::Duration::from_secs(8))
-                .timeout(std::time::Duration::from_secs(30))
-                .build()
-                .map_err(|error| error.to_string())
-        })
-        .as_ref()
-        .map_err(Clone::clone)
-}
+const CHALLENGE_MESSAGE: &str = "CNo is behind a Cloudflare browser check right now";
 
-const CHALLENGE_MESSAGE: &str =
-    "CNo is behind a Cloudflare/JavaScript challenge; the provider is unavailable until it clears";
-
-/// CNo normally answers the JSON API directly, but Cloudflare can interpose an
-/// HTML interstitial. Detect it so the UI gets an honest reason instead of a
-/// generic JSON parsing error.
+/// Cloudflare can answer a subtitle request with an HTML interstitial, which
+/// must not be read as subtitles.
 fn is_challenge(
     status: reqwest::StatusCode,
     headers: &reqwest::header::HeaderMap,
@@ -78,43 +66,9 @@ fn is_challenge(
 }
 
 async fn get_json(path: &str) -> Result<Value, String> {
-    let result = get_json_inner(path).await;
-    match &result {
-        Ok(_) => crate::provider_reliability::record_success(CNO_PROVIDER_ID),
-        Err(error) => crate::provider_reliability::record_failure(CNO_PROVIDER_ID, error),
-    }
-    result
-}
-
-async fn get_json_inner(path: &str) -> Result<Value, String> {
-    let response = client()?
-        .get(format!("{BASE}{path}"))
-        .header("accept", "application/json")
-        .send()
-        .await
-        .map_err(|error| format!("CNo request failed: {error}"))?;
-    if response
-        .content_length()
-        .is_some_and(|length| length > MAX_PAYLOAD_BYTES as u64)
-    {
-        return Err("CNo response exceeds the 8 MiB limit".to_owned());
-    }
-    let status = response.status();
-    let headers = response.headers().clone();
-    let bytes = response
-        .bytes()
-        .await
-        .map_err(|error| format!("CNo response could not be read: {error}"))?;
-    if bytes.len() > MAX_PAYLOAD_BYTES {
-        return Err("CNo response exceeds the 8 MiB limit".to_owned());
-    }
-    if is_challenge(status, &headers, &bytes) {
-        return Err(CHALLENGE_MESSAGE.to_owned());
-    }
-    if !status.is_success() {
-        return Err(format!("CNo request failed with HTTP {status}"));
-    }
-    serde_json::from_slice(&bytes).map_err(|error| format!("CNo returned invalid JSON: {error}"))
+    let url = reqwest::Url::parse(&format!("{BASE}{path}")).map_err(|_| "Unsupported CNo request URL".to_owned())?;
+    let body = SITE.get(&url).await?;
+    serde_json::from_str(&body).map_err(|error| format!("CNo returned invalid JSON: {error}"))
 }
 
 pub(crate) const ENABLE_FLAG: &str = "ANIME3RB_ENABLE_CNO_PROVIDER";
@@ -319,7 +273,7 @@ fn validate_image_url(value: &str) -> Result<reqwest::Url, String> {
     let url = reqwest::Url::parse(value).map_err(|_| "Unsupported CNo image URL".to_owned())?;
     let host = url.host_str().unwrap_or_default();
     if !plain_https(&url)
-        || !matches!(host, "image.tmdb.org" | "media.themoviedb.org")
+        || !SITE.owns_image_host(host)
     {
         return Err("Unsupported CNo image URL".to_owned());
     }
@@ -589,13 +543,7 @@ fn parse_movie(value: &Value) -> Result<Anime, String> {
     let detail: MovieDetail =
         serde_json::from_value(value.clone()).map_err(|error| format!("Invalid CNo movie payload: {error}"))?;
     let work = media_work(&detail.title).ok_or_else(|| "CNo movie has an unsupported type".to_owned())?;
-    let playback_item = PlaybackItem {
-        id: format!("{}:movie", work.id),
-        work_id: work.id.clone(),
-        number: 1,
-        title: work.title.clone(),
-        url: work.url.clone(),
-    };
+    let playback_item = movie_item(&work);
     Ok(Anime {
         name: work.title.clone(),
         work,
@@ -741,8 +689,8 @@ fn source_from_entry(entry: SourceEntry) -> Option<Source> {
                 Some("application/vnd.apple.mpegurl".to_owned()),
             )
         }
-        // The player only opens the hosts in EMBEDDED_PLAYER_HOSTS
-        // (src/lib/embedded-player.ts); `provider` is the key there.
+        // The player only opens the hosts of `embeds` in provider-catalog.json;
+        // `provider` is the group's name there.
         "embed" => {
             let provider = embed_provider(&entry.url)?;
             (
@@ -1042,13 +990,7 @@ async fn fetch_episode(url: &str) -> Result<EpisodeData, String> {
 async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, String> {
     let reference = parse_work_ref(&work.url).ok_or_else(|| "Unsupported CNo work URL".to_owned())?;
     match reference {
-        WorkRef::Movie(_) => Ok(vec![PlaybackItem {
-            id: format!("{}:movie", work.id),
-            work_id: work.id.clone(),
-            number: 1,
-            title: work.title.clone(),
-            url: work.url.clone(),
-        }]),
+        WorkRef::Movie(_) => Ok(vec![movie_item(work)]),
         WorkRef::Series(series) => {
             let detail = get_json(&format!("/api/tv/{series}")).await?;
             let response: TvDetail = serde_json::from_value(detail)
@@ -1068,31 +1010,6 @@ async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, Str
         }
         WorkRef::Episode { .. } => Err("CNo episode URLs are not work details".to_owned()),
     }
-}
-
-fn playback_offers_from_sources(sources: Vec<Source>) -> Vec<PlaybackOffer> {
-    sources
-        .into_iter()
-        .map(|source| {
-            let server = reqwest::Url::parse(&source.src)
-                .ok()
-                .and_then(|url| url.host_str().map(str::to_owned));
-            let embed = matches!(source.target, PlaybackTarget::Embed { .. });
-            PlaybackOffer {
-                label: source.label,
-                resolution: source.res,
-                url: source.src,
-                mime: source.mime,
-                headers: source.headers,
-                referer: source.referer,
-                server,
-                embed,
-                subtitles: source.subtitles,
-                audio_tracks: source.audio_tracks,
-                transcript: source.transcript,
-            }
-        })
-        .collect()
 }
 
 fn validate_subtitle_url(url: &str) -> Result<reqwest::Url, String> {
@@ -1151,11 +1068,7 @@ pub struct CnoAdapter;
 
 impl ProviderAdapter for CnoAdapter {
     fn entry(&self) -> ProviderEntry {
-        ProviderEntry {
-            id: CNO_PROVIDER_ID.to_owned(),
-            name: "CNo".to_owned(),
-            capabilities: Capabilities::cno(),
-        }
+        crate::providers::catalog::entry(CNO_PROVIDER_ID)
     }
 
     fn health_check(&self) -> AdapterFuture<'_, ()> {
@@ -1215,7 +1128,7 @@ impl ProviderAdapter for CnoAdapter {
     }
 
     fn owns_image_host(&self, host: &str) -> bool {
-        matches!(host, "image.tmdb.org" | "media.themoviedb.org")
+        SITE.owns_image_host(host)
     }
 
     fn subtitle_track(&self, url: String, format: String) -> AdapterFuture<'_, String> {
@@ -1243,7 +1156,7 @@ impl ProviderAdapter for CnoAdapter {
     ) -> AdapterFuture<'_, Option<Vec<PlaybackOffer>>> {
         Box::pin(async move {
             let playback = fetch_episode(&item.url).await?;
-            Ok(Some(playback_offers_from_sources(playback.sources)))
+            Ok(Some(offers_by_host(playback.sources)))
         })
     }
 }
@@ -1377,7 +1290,7 @@ mod tests {
     #[test]
     fn sources_map_to_offers_without_inventing_metadata() {
         let detail: MovieDetail = serde_json::from_value(value(MOVIE)).unwrap();
-        let offers = playback_offers_from_sources(parse_sources(detail.sources));
+        let offers = offers_by_host(parse_sources(detail.sources));
         assert_eq!(offers.len(), 3);
         assert!(!offers[0].embed);
         assert_eq!(offers[0].resolution, None);
