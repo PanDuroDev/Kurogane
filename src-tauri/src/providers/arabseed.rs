@@ -41,10 +41,9 @@ use crate::providers::{
     AdapterFuture, MediaKind, MediaWork, PlaybackItem, PlaybackOffer,
     ProviderAdapter, ProviderEntry,
 };
-pub(crate) use crate::providers::shared::parallel;
 use crate::providers::shared::{
     clean_text, decode, digits, episode_items, first_attr, first_text, leading_number, movie_item,
-    movies_and_series, season_number, text_of,
+    movies_and_series, parallel, season_number, text_of,
 };
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
 use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Rail, Season};

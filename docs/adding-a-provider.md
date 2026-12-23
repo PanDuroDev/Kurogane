@@ -37,9 +37,12 @@ If it uses players that are not in `embeds` yet, review each exact host (see
 npm run providers:csp
 ```
 
-It writes both security policies in `src-tauri/tauri.conf.json`. For now, a new
-player also goes in `src/lib/embedded-player.ts`, and new player and media hosts
-in `scripts/test-csp.mjs`; tests fail until they match.
+It writes both security policies in `src-tauri/tauri.conf.json`. New player and
+media hosts also go in `scripts/test-csp.mjs`, which fails until they match.
+Players that don't speak Player.js need a reader in `src/lib/embed-messages.ts`,
+or their progress and the end of an episode go unnoticed. A player that offers
+to be controlled from outside can take the app's controls
+(`src/lib/app-controls.ts`).
 
 ## 2. Read the site in Rust
 

@@ -80,14 +80,14 @@ pub(crate) fn ids() -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::providers::{akwam, arabseed, qesset, topcinema, wyn, youtube};
+    use crate::providers::{akwam, arabseed, cno, qesset, topcinema, wyn, youtube};
 
     /// Each website's own description of itself, used for requests, says the
     /// same as the shared file.
     #[test]
     fn sites_agree_with_the_file() {
         let file: serde_json::Value = serde_json::from_str(FILE).unwrap();
-        for site in [&topcinema::SITE, &akwam::SITE, &arabseed::SITE, &wyn::SITE, &qesset::SITE, &youtube::SITE] {
+        for site in [&cno::SITE, &topcinema::SITE, &akwam::SITE, &arabseed::SITE, &wyn::SITE, &qesset::SITE, &youtube::SITE] {
             let provider = file["providers"]
                 .as_array()
                 .unwrap()
@@ -106,7 +106,7 @@ mod tests {
     fn players_of_one_provider_are_not_open_to_the_others() {
         assert_eq!(embed_group("voe.sx"), Some("filehost"));
         assert_eq!(embed_group("www.youtube-nocookie.com"), Some("youtube"));
-        for host in ["cinesrc.st", "vidfast.vc", "attacker.voe.sx", "unknown.example"] {
+        for host in ["cinesrc.st", "vidfast.vc", "ani.pm", "attacker.voe.sx", "unknown.example"] {
             assert_eq!(embed_group(host), None, "{host}");
         }
     }

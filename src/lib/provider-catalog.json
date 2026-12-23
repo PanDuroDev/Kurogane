@@ -163,6 +163,10 @@
       "provider": "cno",
       "hosts": ["vidfast.vc"]
     },
+    "ani": {
+      "provider": "cno",
+      "hosts": ["ani.pm"]
+    },
     "youtube": {
       "hosts": ["www.youtube-nocookie.com"]
     }
