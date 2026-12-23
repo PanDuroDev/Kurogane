@@ -37,8 +37,7 @@ ArabSeed and Ahwak TV (`see.php`) add their own server hosts, such as
 `arabhd.onl`, `arabveturk.com`, `extreamnow.org` and `iplayerhls.com`. Its
 Dailymotion copies may play only on Dailymotion's own site, so the app
 leaves them out. The authoritative
-lists are `embedded_player_provider` in Rust and `EMBEDDED_PLAYER_HOSTS` in
-the webview.
+list is `embeds` in `src/lib/provider-catalog.json`, which Rust reads.
 
 The YouTube provider plays `www.youtube-nocookie.com` (provider `youtube`), YouTube's
 own player, which music uses too.
@@ -50,9 +49,11 @@ back to direct playback. The frontend repeats the check before rendering an
 iframe, and Tauri production and development frame-src policies contain only
 the same origins.
 
-Add a provider only after its exact host has been reviewed and added in all
-three places: the Rust URL validator, the frontend provider allowlist and both
-Tauri CSP policies. Add matching tests in the URL and embedded-player suites.
+Add a player only after its exact host has been reviewed. Put it in `embeds`, run
+`npm run providers:csp` for both Tauri CSP policies, and add it to
+`EMBEDDED_PLAYER_HOSTS` in the webview and to `scripts/test-csp.mjs`. A test fails
+while they differ. [adding-a-provider.md](adding-a-provider.md) has the whole
+procedure.
 
 ## Iframe restrictions
 

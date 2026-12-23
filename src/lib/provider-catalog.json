@@ -1,0 +1,170 @@
+{
+  "providers": [
+    {
+      "id": "anime3rb",
+      "name": "Anime3rb",
+      "category": "Anime",
+      "capabilities": { "movies": true, "series": true, "anime": true, "subtitles": false, "servers": true, "embeds": true },
+      "catalogTypes": ["tv", "movie", "ova", "ona", "special", "tv-special", "music", "cm", "pv", "other"],
+      "downloads": "links",
+      "episodeUrlNamesTitle": true,
+      "hosts": ["anime3rb.com", "www.anime3rb.com"],
+      "aliasHosts": [],
+      "mediaHosts": ["anime3rb.com", "*.anime3rb.com", "vid3rb.com", "*.vid3rb.com"]
+    },
+    {
+      "id": "cno",
+      "name": "CNo",
+      "category": "Movies and series",
+      "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": true, "servers": true, "embeds": true },
+      "catalogTypes": ["movies", "series"],
+      "downloads": "none",
+      "hosts": ["cno.to"],
+      "aliasHosts": [],
+      "mediaHosts": ["cno.to", "v.lumenbox.top"]
+    },
+    {
+      "id": "topcinema",
+      "name": "TopCinema",
+      "category": "Movies and series",
+      "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": false, "servers": true, "embeds": true },
+      "catalogTypes": ["movies", "series"],
+      "downloads": "servers",
+      "hosts": ["topcineema.co"],
+      "aliasHosts": [
+        "web.topcineema.com",
+        "www.topcineema.co",
+        "topcineema.net",
+        "www.topcineema.net",
+        "topcineema.com",
+        "www.topcineema.com",
+        "topcinema.guru",
+        "www.topcinema.guru"
+      ],
+      "mediaHosts": []
+    },
+    {
+      "id": "akwam",
+      "name": "Akwam",
+      "category": "Movies and series",
+      "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": false, "servers": true, "embeds": false },
+      "catalogTypes": ["movies", "series"],
+      "downloads": "servers",
+      "hosts": ["akwam.ss", "www.akwam.ss", "old.akwam.ss"],
+      "aliasHosts": [],
+      "mediaHosts": []
+    },
+    {
+      "id": "arabseed",
+      "name": "ArabSeed",
+      "category": "Movies and series",
+      "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": false, "servers": true, "embeds": true },
+      "catalogTypes": ["movies", "series"],
+      "downloads": "servers",
+      "hosts": ["myseed.tv"],
+      "aliasHosts": ["www.myseed.tv", "myseed.sbs", "www.myseed.sbs", "arabseed.ink", "www.arabseed.ink", "asd.homes", "www.asd.homes"],
+      "mediaHosts": []
+    },
+    {
+      "id": "wyn",
+      "name": "Ahwak TV",
+      "category": "Movies and series",
+      "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": false, "servers": true, "embeds": true },
+      "catalogTypes": ["latest", "top", "series"],
+      "downloads": "servers",
+      "hosts": ["wyn.ahwaktv.net"],
+      "aliasHosts": [],
+      "mediaHosts": []
+    },
+    {
+      "id": "qesset",
+      "name": "Qissat Eshq",
+      "category": "Turkish and Arabic series",
+      "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": false, "servers": true, "embeds": true },
+      "catalogTypes": ["latest", "series", "complete", "movies"],
+      "downloads": "servers",
+      "hosts": ["qesset.net"],
+      "aliasHosts": ["qeseh.net"],
+      "mediaHosts": []
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "category": "Turkish and Arabic series",
+      "capabilities": { "movies": false, "series": true, "anime": false, "subtitles": false, "servers": false, "embeds": true },
+      "catalogTypes": ["series"],
+      "searchFindsAll": true,
+      "downloads": "none",
+      "hosts": ["www.youtube.com"],
+      "aliasHosts": [],
+      "mediaHosts": []
+    }
+  ],
+  "embeds": {
+    "filehost": {
+      "hosts": [
+        "topcinema.media",
+        "web.topcinema.cam",
+        "web10.topcinema.cam",
+        "anafast.org",
+        "bysejikuar.com",
+        "dsvplay.com",
+        "hgcloud.to",
+        "luluvdo.com",
+        "mixdrop.top",
+        "mp4plus.org",
+        "mp5.okhd.site",
+        "play.abyssplayer.com",
+        "rty1.film77.xyz",
+        "streamhls.to",
+        "upzur.com",
+        "vidara.to",
+        "vidmoly.net",
+        "vidoba.org",
+        "vidspeed.org",
+        "vidspeeds.org",
+        "voe.sx",
+        "byseqekaho.com",
+        "d0o0d.com",
+        "down.vidtube.one",
+        "firestream.to",
+        "goodstream.one",
+        "lulustream.com",
+        "mixdrop.ps",
+        "ok.ru",
+        "okstream.online",
+        "streamhide.online",
+        "streamtape.cc",
+        "updown.cam",
+        "uptostream.com",
+        "uqload.co",
+        "uqload.cx",
+        "uqload.io",
+        "uqload.is",
+        "uqload.net",
+        "vidmoly.org",
+        "bysezejataos.com",
+        "playmogo.com",
+        "1vid.xyz",
+        "bysesukior.com",
+        "send.now",
+        "uqload.vc",
+        "arabhd.onl",
+        "arabveturk.com",
+        "extreamnow.org",
+        "iplayerhls.com"
+      ]
+    },
+    "cinesrc": {
+      "provider": "cno",
+      "hosts": ["cinesrc.st"]
+    },
+    "vidfast": {
+      "provider": "cno",
+      "hosts": ["vidfast.vc"]
+    },
+    "youtube": {
+      "hosts": ["www.youtube-nocookie.com"]
+    }
+  }
+}

@@ -23,7 +23,7 @@
 use crate::music::playlist::{PlaylistVideo, playlist_videos, valid_playlist_id, valid_video_id};
 use crate::providers::site::Site;
 use crate::providers::{
-    AdapterFuture, Capabilities, MediaKind, MediaWork, PlaybackItem, PlaybackOffer,
+    AdapterFuture, MediaKind, MediaWork, PlaybackItem, PlaybackOffer,
     ProviderAdapter, ProviderEntry,
 };
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
@@ -41,7 +41,7 @@ use tauri::AppHandle;
 pub const YOUTUBE_PROVIDER_ID: &str = "youtube";
 pub(crate) const ENABLE_FLAG: &str = "ANIME3RB_ENABLE_YOUTUBE_PROVIDER";
 
-const SITE: Site = Site {
+pub(crate) const SITE: Site = Site {
     id: YOUTUBE_PROVIDER_ID,
     name: "YouTube",
     hosts: &["www.youtube.com"],
@@ -543,11 +543,7 @@ pub struct YouTubeAdapter;
 
 impl ProviderAdapter for YouTubeAdapter {
     fn entry(&self) -> ProviderEntry {
-        ProviderEntry {
-            id: YOUTUBE_PROVIDER_ID.to_owned(),
-            name: "YouTube".to_owned(),
-            capabilities: Capabilities::youtube(),
-        }
+        crate::providers::catalog::entry(YOUTUBE_PROVIDER_ID)
     }
 
     fn health_check(&self) -> AdapterFuture<'_, ()> {
@@ -612,18 +608,7 @@ impl ProviderAdapter for YouTubeAdapter {
             let (series, _) =
                 parse_url(&work.url).ok_or_else(|| "Unsupported YouTube series URL".to_owned())?;
             let episodes = fetch_episodes(series).await?;
-            Ok(Some(
-                episodes
-                    .into_iter()
-                    .map(|episode| PlaybackItem {
-                        id: episode.id,
-                        work_id: work.id.clone(),
-                        number: episode.number,
-                        title: episode.name,
-                        url: episode.url,
-                    })
-                    .collect(),
-            ))
+            Ok(Some(crate::providers::shared::episode_items(&work.id, episodes)))
         })
     }
 

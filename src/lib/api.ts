@@ -394,7 +394,7 @@ export const episode = async (url: string, provider?: string): Promise<EpisodeDa
   // Enforce the product policy even if a native response contains Premium entries.
   const sources = filterFreeSources(data.sources).map((source) => ({
     ...source,
-    providerId: providerId ?? source.providerId ?? "anime3rb",
+    providerId: providerId ?? source.providerId ?? DEFAULT_PROVIDER_ID,
   }));
   return { ...data, sources };
 };

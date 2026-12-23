@@ -235,9 +235,8 @@ downloaded only in the free qualities a provider offers, and servers that encryp
 
 Setting `ANIME3RB_ENABLE_<CNO|TOPCINEMA|AKWAM|ARABSEED|WYN|QESSET|YOUTUBE>_PROVIDER=0` hides one (`WYN` is Ahwak TV, `QESSET` is Qissat Eshq).
 
-Adding a provider takes one Rust module in `src-tauri/src/providers/` (website providers build
-on `site.rs`), one line in `OPTIONAL_PROVIDERS` and one entry in
-`src/lib/provider-definitions.ts`.
+Adding a provider takes one entry in `src/lib/provider-catalog.json`, one Rust module and the code
+that reads its links. [`docs/adding-a-provider.md`](docs/adding-a-provider.md) has the steps.
 
 ### Where the data comes from
 

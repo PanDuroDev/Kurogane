@@ -32,7 +32,12 @@ pub(crate) struct Site {
     pub moves_to: Option<fn(&str) -> bool>,
 }
 
-fn client() -> Result<&'static reqwest::Client, String> {
+/// A page that is only read is asked for once more when the connection drops
+/// or the server stumbles; several of these sites do that at random.
+pub(crate) const GET_ATTEMPTS: usize = 2;
+
+/// The one HTTP client of every site.
+pub(crate) fn client() -> Result<&'static reqwest::Client, String> {
     static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
@@ -54,14 +59,12 @@ fn host_of(url: &reqwest::Url) -> Option<String> {
     url.host_str().map(|host| host.trim_end_matches('.').to_ascii_lowercase())
 }
 
-fn retryable_status(status: reqwest::StatusCode) -> bool {
-    status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.is_server_error()
-}
-
 fn status_failure(name: &str, status: reqwest::StatusCode) -> RequestFailure {
     let message = format!("{name} request failed with HTTP {status}");
-    if retryable_status(status) {
+    if status.is_server_error() {
         RequestFailure::retryable(message)
+    } else if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+        RequestFailure::outage(message)
     } else {
         RequestFailure::permanent(message)
     }
@@ -106,11 +109,23 @@ impl Site {
         format!("{} provider layout changed while parsing {flow}; expected {expected}.", self.name)
     }
 
-    async fn read_body(&self, response: reqwest::Response) -> Result<String, RequestFailure> {
+    /// Why a request got no answer. One that took too long is not repeated:
+    /// the person has waited long enough.
+    pub(crate) fn unanswered(&self, error: &reqwest::Error) -> RequestFailure {
+        let message = format!("{} request failed: {error}", self.name);
+        if error.is_timeout() && !error.is_connect() {
+            RequestFailure::outage(message)
+        } else {
+            RequestFailure::retryable(message)
+        }
+    }
+
+    /// A page's text, read no further than the size limit.
+    pub(crate) async fn read_body(&self, response: reqwest::Response) -> Result<String, RequestFailure> {
         let name = self.name;
         let max = self.max_page_bytes;
         if response.headers().contains_key("cf-mitigated") {
-            return Err(RequestFailure::retryable(format!(
+            return Err(RequestFailure::outage(format!(
                 "{name} is behind a Cloudflare browser check right now"
             )));
         }
@@ -151,25 +166,22 @@ impl Site {
     /// provider health. `urls` are the addresses that must be the site's own.
     async fn page(
         &self,
+        attempts: usize,
         urls: &[&reqwest::Url],
-        request: impl FnOnce(&reqwest::Client) -> reqwest::RequestBuilder,
+        request: impl Fn(&reqwest::Client) -> reqwest::RequestBuilder,
     ) -> Result<String, String> {
-        let mut request = Some(request);
-        crate::provider_reliability::request_with_retry(self.id, 1, || {
-            let request = request.take();
+        crate::provider_reliability::request_with_retry(self.id, attempts, || {
+            let request = urls
+                .iter()
+                .try_for_each(|url| self.checked(url))
+                .and_then(|()| client())
+                .map(&request);
             async move {
-                for url in urls {
-                    self.checked(url).map_err(RequestFailure::permanent)?;
-                }
-                let request = request.ok_or_else(|| {
-                    RequestFailure::permanent("Provider request was already consumed")
-                })?;
-                let response = request(client().map_err(RequestFailure::permanent)?)
+                let response = request
+                    .map_err(RequestFailure::permanent)?
                     .send()
                     .await
-                    .map_err(|error| {
-                        RequestFailure::retryable(format!("{} request failed: {error}", self.name))
-                    })?;
+                    .map_err(|error| self.unanswered(&error))?;
                 self.read_body(response).await
             }
         })
@@ -178,13 +190,13 @@ impl Site {
 
     /// GETs one of the site's pages.
     pub async fn get(&self, url: &reqwest::Url) -> Result<String, String> {
-        self.page(&[url], |client| client.get(url.clone()).header("accept", PAGE_TYPES)).await
+        self.page(GET_ATTEMPTS, &[url], |client| client.get(url.clone()).header("accept", PAGE_TYPES)).await
     }
 
     /// GETs a page that only answers when it is opened from another page of
     /// the site (Ahwak's player page hides its servers otherwise).
     pub async fn get_with_referer(&self, url: &reqwest::Url, referer: &reqwest::Url) -> Result<String, String> {
-        self.page(&[url, referer], |client| {
+        self.page(GET_ATTEMPTS, &[url, referer], |client| {
             client
                 .get(url.clone())
                 .header("accept", PAGE_TYPES)
@@ -194,7 +206,7 @@ impl Site {
     }
 
     /// POSTs a form the way the site's own XHR does (same-site Referer and
-    /// `X-Requested-With`).
+    /// `X-Requested-With`). Sent once: a form is not known to be safe to repeat.
     pub async fn post_form(
         &self,
         url: &reqwest::Url,
@@ -207,15 +219,15 @@ impl Site {
             .collect::<Vec<_>>()
             .join("&");
         let origin = format!("https://{}", host_of(referer).unwrap_or_default());
-        self.page(&[url, referer], |client| {
+        self.page(1, &[url, referer], |client| {
             client
                 .post(url.clone())
                 .header("accept", "*/*")
                 .header("x-requested-with", "XMLHttpRequest")
                 .header("referer", referer.as_str())
-                .header("origin", origin)
+                .header("origin", origin.as_str())
                 .header("content-type", "application/x-www-form-urlencoded; charset=UTF-8")
-                .body(body)
+                .body(body.clone())
         })
         .await
     }
@@ -292,16 +304,27 @@ mod tests {
         reqwest::Url::parse(value).unwrap()
     }
 
-    #[test]
-    fn only_transport_and_upstream_outages_are_retryable() {
+    /// How many times a status is asked for, and whether it counts as a failure.
+    async fn asked(id: &str, status: reqwest::StatusCode) -> (usize, u32) {
+        let mut calls = 0;
+        let _ = crate::provider_reliability::request_with_retry(id, GET_ATTEMPTS, || {
+            calls += 1;
+            async move { Err::<(), _>(status_failure("Example", status)) }
+        })
+        .await;
+        (calls, crate::provider_reliability::health_snapshot(id, "Example").consecutive_failures)
+    }
+
+    #[tokio::test]
+    async fn only_a_stumbling_server_is_asked_again() {
         use reqwest::StatusCode;
 
-        assert!(!retryable_status(StatusCode::NOT_FOUND));
-        assert!(!retryable_status(StatusCode::BAD_REQUEST));
-        assert!(!retryable_status(StatusCode::FORBIDDEN));
-        assert!(retryable_status(StatusCode::TOO_MANY_REQUESTS));
-        assert!(retryable_status(StatusCode::INTERNAL_SERVER_ERROR));
-        assert!(retryable_status(StatusCode::BAD_GATEWAY));
+        assert_eq!(asked("site-500-test", StatusCode::INTERNAL_SERVER_ERROR).await, (2, 1));
+        assert_eq!(asked("site-502-test", StatusCode::BAD_GATEWAY).await, (2, 1));
+        assert_eq!(asked("site-429-test", StatusCode::TOO_MANY_REQUESTS).await, (1, 1));
+        assert_eq!(asked("site-404-test", StatusCode::NOT_FOUND).await, (1, 0));
+        assert_eq!(asked("site-400-test", StatusCode::BAD_REQUEST).await, (1, 0));
+        assert_eq!(asked("site-403-test", StatusCode::FORBIDDEN).await, (1, 0));
     }
 
     #[tokio::test]

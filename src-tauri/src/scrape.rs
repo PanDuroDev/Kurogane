@@ -2745,11 +2745,7 @@ async fn anime3rb_episode(app: AppHandle, url: String) -> Result<EpisodeData, St
 // The adapter is the only entry point to Anime3rb network requests and parsers.
 impl ProviderAdapter for Anime3rbAdapter {
     fn entry(&self) -> ProviderEntry {
-        ProviderEntry {
-            id: ANIME3RB_PROVIDER_ID.to_owned(),
-            name: "Anime3rb".to_owned(),
-            capabilities: crate::providers::Capabilities::anime3rb(),
-        }
+        crate::providers::catalog::entry(ANIME3RB_PROVIDER_ID)
     }
 
     fn home(&self) -> AdapterFuture<'_, Home> {
@@ -2861,11 +2857,18 @@ impl ProviderAdapter for Anime3rbAdapter {
     }
 }
 
+/// A provider's error as the page shows it.
+fn for_people(adapter: &dyn ProviderAdapter, error: String) -> String {
+    providers::shared::for_people(&adapter.entry().name, error)
+}
+
 // Public Tauri commands are provider-neutral dispatchers. They do not inspect
 // provider URLs, build provider requests, or invoke provider-specific parsers.
 #[tauri::command]
 pub async fn home(provider: Option<String>) -> Result<Home, String> {
-    let home = providers::resolve(provider.as_deref())?.home().await?;
+    let adapter = providers::resolve(provider.as_deref())?;
+    let mut home = adapter.home().await.map_err(|error| for_people(adapter, error))?;
+    home.warnings = home.warnings.into_iter().map(|warning| for_people(adapter, warning)).collect();
     if home.warnings.is_empty() && !home.rails.is_empty() {
         CatalogRequest::Home { provider }.keep(&home);
     }
@@ -2874,7 +2877,8 @@ pub async fn home(provider: Option<String>) -> Result<Home, String> {
 
 #[tauri::command]
 pub async fn browse_filters(provider: Option<String>) -> Result<BrowseFilterOptions, String> {
-    let options = providers::resolve(provider.as_deref())?.browse_filters().await?;
+    let adapter = providers::resolve(provider.as_deref())?;
+    let options = adapter.browse_filters().await.map_err(|error| for_people(adapter, error))?;
     if !options.genres.is_empty() || !options.types.is_empty() {
         CatalogRequest::BrowseFilters { provider }.keep(&options);
     }
@@ -2962,7 +2966,8 @@ pub async fn browse(
     let adapter = providers::resolve(provider.as_deref())?;
     let result = adapter
         .browse(page, genre.clone(), catalog_type.clone(), sort_value.clone(), ascending)
-        .await?;
+        .await
+        .map_err(|error| for_people(adapter, error))?;
     if page == 1 && !result.items.is_empty() {
         CatalogRequest::Browse { provider, genre, catalog_type, sort_value, ascending }.keep(&result);
     }
@@ -2979,12 +2984,14 @@ pub async fn search(
     cno_fallback_enabled: Option<bool>,
 ) -> Result<Vec<Card>, String> {
     let query = search_query::clean(&query);
+    let adapter = providers::resolve(provider.as_deref())?;
     let mut results = search_unranked(
         provider.as_deref(),
         query.clone(),
         cno_fallback_enabled.unwrap_or(true),
     )
-    .await?;
+    .await
+    .map_err(|error| for_people(adapter, error))?;
     search_query::rank_results(&query, &mut results);
     Ok(results)
 }
@@ -3083,7 +3090,8 @@ async fn search_unranked(
 
 #[tauri::command]
 pub async fn anime(url: String, provider: Option<String>) -> Result<Anime, String> {
-    let mut anime = providers::resolve(provider.as_deref())?.anime(url).await?;
+    let adapter = providers::resolve(provider.as_deref())?;
+    let mut anime = adapter.anime(url).await.map_err(|error| for_people(adapter, error))?;
     english::localize_anime(&mut anime);
     Ok(anime)
 }
@@ -3094,7 +3102,8 @@ pub async fn episode(
     url: String,
     provider: Option<String>,
 ) -> Result<EpisodeData, String> {
-    let mut data = providers::resolve(provider.as_deref())?.episode(app, url).await?;
+    let adapter = providers::resolve(provider.as_deref())?;
+    let mut data = adapter.episode(app, url).await.map_err(|error| for_people(adapter, error))?;
     english::localize_sources(&mut data.sources);
     Ok(data)
 }
