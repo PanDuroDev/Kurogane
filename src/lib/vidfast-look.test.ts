@@ -8,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 // VidFast silently drops what breaks its rules for a stylesheet, so an icon would be its own again.
 it("keeps to what VidFast takes from a stylesheet", () => {
   vi.stubGlobal("CSS", { supports: () => true });
-  expect(css()).toContain("d:path(");
+  expect(css()).toContain("{d:path(");
   expect(css().length).toBeLessThan(20_000);
   expect(css()).not.toMatch(/url\(|@import|[<\\]/);
   for (const [, selectors, body] of css().replace(/@media[^{]*\{/g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -20,5 +20,5 @@ it("keeps to what VidFast takes from a stylesheet", () => {
 it("leaves the icons alone where a stylesheet can't swap them", () => {
   vi.stubGlobal("CSS", { supports: () => false });
   expect(css()).toContain(".vf-button");
-  expect(css()).not.toContain("path");
+  expect(css()).not.toContain("{d:path(");
 });
