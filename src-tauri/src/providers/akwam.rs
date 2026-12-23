@@ -52,8 +52,6 @@ pub const AKWAM_PROVIDER_ID: &str = "akwam";
 pub(crate) const ENABLE_FLAG: &str = "ANIME3RB_ENABLE_AKWAM_PROVIDER";
 const BASE: &str = "https://akwam.ss";
 const HOST: &str = "akwam.ss";
-/// Hosts accepted in input URLs. Only [`HOST`] is ever fetched.
-const INPUT_HOSTS: [&str; 3] = ["akwam.ss", "www.akwam.ss", "old.akwam.ss"];
 
 /// The site's pages and posters, through the shared website plumbing.
 pub(crate) const SITE: crate::providers::site::Site = crate::providers::site::Site {
@@ -145,7 +143,8 @@ fn layout_changed(flow: &str, expected: &str) -> String {
 // URLs
 // ---------------------------------------------------------------------------
 
-/// An Akwam URL on one of the input hosts, rewritten to [`HOST`].
+/// An Akwam URL on [`HOST`] or one of its `aliasHosts` in
+/// provider-catalog.json, rewritten to [`HOST`]. Only that one is fetched.
 fn site_url(value: &str) -> Option<reqwest::Url> {
     let value = value.trim();
     let mut parsed = if value.starts_with('/') {
@@ -155,7 +154,7 @@ fn site_url(value: &str) -> Option<reqwest::Url> {
     };
     let host = parsed.host_str()?.trim_end_matches('.').to_ascii_lowercase();
     if !plain_https(&parsed)
-        || !INPUT_HOSTS.contains(&host.as_str())
+        || !(host == HOST || crate::providers::catalog::is_alias_host(AKWAM_PROVIDER_ID, &host))
     {
         return None;
     }
@@ -193,7 +192,7 @@ fn numeric_id(segment: &str) -> Option<u64> {
         .filter(|id| *id > 0)
 }
 
-/// Accepted shapes (slug segments optional, any of [`INPUT_HOSTS`]):
+/// Accepted shapes (slug segments optional, on [`HOST`] or an alias of it):
 /// `/movie/<id>[/<slug>]`, `/series/<id>[/<slug>]`,
 /// `/episode/<id>[/<series-slug>[/<episode-slug>]]` and
 /// `/watch/<watchId>/<id>[/<slug>[/<episode-slug>]]`. Queries are rejected.
