@@ -13,6 +13,8 @@ import { getPreference } from "../../lib/preferences";
 import { filterFromRememberedVerdicts, filterLabeledAdultItems } from "../../lib/content-visibility";
 import { canonicalAnimeUrlFromEpisode } from "../../lib/continue-watching";
 import { animeUrlForEpisode } from "../../lib/episode-url";
+import { knownProvider } from "../../lib/provider-definitions";
+import { DEFAULT_PROVIDER_ID } from "../../lib/provider-selection";
 import { animeSlugFromUrl } from "../../lib/routes";
 import { usePersonalLibrary } from "../../lib/use-personal-library";
 import type { PersonalLibraryAnime } from "../../lib/use-personal-library";
@@ -52,12 +54,10 @@ export function HomeSkeleton() {
 
 export function cardNeedsWorkResolution(item: Card): boolean {
   const identity = mediaIdentityFromUrl(item.url);
-  if (identity.providerId === "legacy" || identity.providerId === "anime3rb") return false;
+  const provider = knownProvider(identity.providerId);
+  if (!provider || provider.episodeUrlNamesTitle) return false;
   return item.episode !== undefined && item.episode !== null
-    || identity.mediaId.startsWith("akwam:episode:")
-    || identity.mediaId.startsWith("qesset:episode:")
-    || identity.mediaId.startsWith("wyn:video:")
-    || (identity.providerId === "arabseed" && item.name.includes("الحلقة"));
+    || provider.isEpisode?.(identity.mediaId, item.name) === true;
 }
 
 /** The URL identity before resolving an episode to the work it belongs to. */
@@ -75,7 +75,7 @@ function animeIdentityForCard(item: Card): PersonalLibraryAnime | null {
   const url = animeSlugFromUrl(item.url) ? item.url : canonicalAnimeUrlFromEpisode(item.url);
   if (url) return { url, name: item.name, image: item.image };
   const providerId = providerIdFromUrl(item.url);
-  if (!providerId || providerId === "anime3rb") return null;
+  if (!providerId || knownProvider(providerId)?.episodeUrlNamesTitle) return null;
   const identity = mediaIdentityFromUrl(item.url);
   return {
     url: item.url,
@@ -120,7 +120,7 @@ function maturityLookupForCard(item: Card): { url: string; name: string; provide
   return {
     url: anime.url,
     name: anime.name || item.name,
-    provider: item.providerId ?? anime.providerId ?? providerIdFromUrl(anime.url) ?? "anime3rb",
+    provider: item.providerId ?? anime.providerId ?? providerIdFromUrl(anime.url) ?? DEFAULT_PROVIDER_ID,
   };
 }
 
@@ -206,7 +206,7 @@ function CardContextMenu({
   if (choosing) {
     // Elsewhere an episode's title is found from its address; Akwam answers the address itself.
     const titleUrl = isWatching ? anime.url
-      : providerIdFromUrl(item.url) === "anime3rb" ? animeUrlForEpisode(item.url) : item.url;
+      : knownProvider(providerIdFromUrl(item.url))?.episodeUrlNamesTitle ? animeUrlForEpisode(item.url) : item.url;
     const title = item.episode ? `${item.name} · Episode ${item.episode}` : item.name;
     return <EpisodeDownloadMenu url={item.url} titleUrl={titleUrl} title={title} x={x} y={y} onClose={onClose} />;
   }

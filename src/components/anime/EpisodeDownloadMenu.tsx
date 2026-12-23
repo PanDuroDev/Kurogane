@@ -13,6 +13,7 @@ import { movieEpisode } from "../../lib/title-video";
 import { providerIdFromUrl } from "../../lib/media-identity";
 import { ContextMenu, type ContextMenuItem } from "../../ui/ContextMenu";
 import { qualityItems } from "./EpisodeDownloadButton";
+import { knownProvider } from "../../lib/provider-definitions";
 import { errorText } from "../../lib/text";
 
 /** What a card doesn't know: its title's details, kept with the file, and the qualities. */
@@ -26,7 +27,7 @@ function episodeOf(anime: Anime, url: string): Episode {
   if (listed) return listed;
   const movie = movieEpisode(anime);
   if (movie?.url === url) return movie;
-  if (providerIdFromUrl(url) !== "anime3rb") throw new Error("This episode is no longer listed. Open its title to download it.");
+  if (!knownProvider(providerIdFromUrl(url))?.episodeUrlNamesTitle) throw new Error("This episode is no longer listed. Open its title to download it.");
   const number = episodeNumber(url);
   return { number, name: `Episode ${number}`, url };
 }

@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "icons": "node scripts/build-icons.mjs",
+    "providers:csp": "node --experimental-strip-types scripts/sync-provider-csp.mjs",
     "android:init": "tauri android init --ci && node scripts/prepare-android.mjs",
     "test:android-updater-abi": "node scripts/test-android-updater-abi.mjs",
     "test:android-signing": "node scripts/test-android-signing.mjs",

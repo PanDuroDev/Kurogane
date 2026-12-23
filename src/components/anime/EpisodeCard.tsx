@@ -8,6 +8,7 @@ import EpisodeDownloadMenu, { useDownloadItems } from "./EpisodeDownloadMenu";
 import { isEpisodeCompleted } from "../../lib/episode-progress.js";
 import { englishOnlyProvider, hasArabic } from "../../lib/english-text";
 import { providerDefinition } from "../../lib/provider-definitions";
+import { DEFAULT_PROVIDER_ID } from "../../lib/provider-selection";
 
 /**
  * "Episode 1071 - Luffy's Peak" reads better as just "Luffy's Peak" next to the
@@ -96,7 +97,7 @@ function EpisodeArtwork({
   fallbackImage: string;
   root?: Element | null;
 }) {
-  const artworkProviderId = providerId?.trim() || "anime3rb";
+  const artworkProviderId = providerId?.trim() || DEFAULT_PROVIDER_ID;
   const hasAnimeCatalogue = providerDefinition(artworkProviderId)?.anime === true;
   const target = useRef<HTMLSpanElement>(null);
   const [image, setImage] = useState("");

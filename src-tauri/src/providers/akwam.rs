@@ -31,13 +31,17 @@
 
 use crate::scrape::parsing::urls::plain_https;
 use crate::providers::{
-    AdapterFuture, Capabilities, MediaKind, MediaWork, PlaybackItem, PlaybackOffer,
+    AdapterFuture, MediaKind, MediaWork, PlaybackItem, PlaybackOffer,
     ProviderAdapter, ProviderEntry,
+};
+use crate::providers::shared::{
+    self, clean_text, decode, episode_items, first_attr, first_text, home_of, leading_number,
+    movie_item, movies_and_series, text_of,
 };
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
 use crate::scrape::{
     Anime, BrowseFilterOption, BrowseFilterOptions, BrowseResult, Card, Episode, EpisodeData,
-    Home, Rail, Season,
+    Home, Season,
 };
 use dom_query::{Document, Selection};
 use std::collections::BTreeMap;
@@ -48,8 +52,6 @@ pub const AKWAM_PROVIDER_ID: &str = "akwam";
 pub(crate) const ENABLE_FLAG: &str = "ANIME3RB_ENABLE_AKWAM_PROVIDER";
 const BASE: &str = "https://akwam.ss";
 const HOST: &str = "akwam.ss";
-/// Hosts accepted in input URLs. Only [`HOST`] is ever fetched.
-const INPUT_HOSTS: [&str; 3] = ["akwam.ss", "www.akwam.ss", "old.akwam.ss"];
 
 /// The site's pages and posters, through the shared website plumbing.
 pub(crate) const SITE: crate::providers::site::Site = crate::providers::site::Site {
@@ -65,15 +67,6 @@ pub(crate) const SITE: crate::providers::site::Site = crate::providers::site::Si
 /// every quality, so the first one that answers is enough. A few more are
 /// tried when one fails.
 const MAX_WATCH_PAGES: usize = 3;
-
-const CAPABILITIES: Capabilities = Capabilities {
-    movies: true,
-    series: true,
-    anime: false,
-    subtitles: false,
-    servers: true,
-    embeds: false,
-};
 
 /// The `category` filter values of `/movies` and `/series` (both lists are
 /// the same), in the site's order.
@@ -146,43 +139,12 @@ fn layout_changed(flow: &str, expected: &str) -> String {
     SITE.layout_changed(flow, expected)
 }
 
-fn decode(value: &str) -> String {
-    urlencoding::decode(value)
-        .map(|decoded| decoded.into_owned())
-        .unwrap_or_else(|_| value.to_owned())
-}
-
-fn clean_text(value: &str) -> String {
-    value.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn text_of(node: &Selection<'_>) -> String {
-    clean_text(&node.text())
-}
-
-fn first_text(document: &Document, selectors: &[&str]) -> Option<String> {
-    selectors.iter().find_map(|selector| {
-        document
-            .select(selector)
-            .iter()
-            .map(|node| text_of(&node))
-            .find(|text| !text.is_empty())
-    })
-}
-
-fn first_attr(document: &Document, selector: &str, attribute: &str) -> Option<String> {
-    document.select(selector).iter().find_map(|node| {
-        node.attr(attribute)
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-    })
-}
-
 // ---------------------------------------------------------------------------
 // URLs
 // ---------------------------------------------------------------------------
 
-/// An Akwam URL on one of the input hosts, rewritten to [`HOST`].
+/// An Akwam URL on [`HOST`] or one of its `aliasHosts` in
+/// provider-catalog.json, rewritten to [`HOST`]. Only that one is fetched.
 fn site_url(value: &str) -> Option<reqwest::Url> {
     let value = value.trim();
     let mut parsed = if value.starts_with('/') {
@@ -192,7 +154,7 @@ fn site_url(value: &str) -> Option<reqwest::Url> {
     };
     let host = parsed.host_str()?.trim_end_matches('.').to_ascii_lowercase();
     if !plain_https(&parsed)
-        || !INPUT_HOSTS.contains(&host.as_str())
+        || !(host == HOST || crate::providers::catalog::is_alias_host(AKWAM_PROVIDER_ID, &host))
     {
         return None;
     }
@@ -230,7 +192,7 @@ fn numeric_id(segment: &str) -> Option<u64> {
         .filter(|id| *id > 0)
 }
 
-/// Accepted shapes (slug segments optional, any of [`INPUT_HOSTS`]):
+/// Accepted shapes (slug segments optional, on [`HOST`] or an alias of it):
 /// `/movie/<id>[/<slug>]`, `/series/<id>[/<slug>]`,
 /// `/episode/<id>[/<series-slug>[/<episode-slug>]]` and
 /// `/watch/<watchId>/<id>[/<slug>[/<episode-slug>]]`. Queries are rejected.
@@ -316,24 +278,6 @@ fn image_url(value: &str) -> Option<String> {
 // Numbers
 // ---------------------------------------------------------------------------
 
-fn ascii_digit(character: char) -> Option<char> {
-    match character {
-        '0'..='9' => Some(character),
-        '٠'..='٩' => char::from_u32(character as u32 - 0x0660 + 0x30),
-        '۰'..='۹' => char::from_u32(character as u32 - 0x06f0 + 0x30),
-        _ => None,
-    }
-}
-
-/// The number written right after a marker word ("حلقة 12", "الحلقة-7").
-fn leading_number(value: &str) -> Option<u32> {
-    let rest = value.trim_start_matches(|character: char| {
-        character.is_whitespace() || matches!(character, '-' | '_' | ':' | '.')
-    });
-    let number: String = rest.chars().map_while(ascii_digit).collect();
-    number.parse::<u32>().ok().filter(|number| *number > 0)
-}
-
 /// "حلقة 12 : …" on the series page, else "/الحلقة-12" in the URL.
 fn episode_number(label: &str, url: &str) -> Option<u32> {
     let decoded = decode(url);
@@ -347,48 +291,9 @@ fn episode_number(label: &str, url: &str) -> Option<u32> {
         })
 }
 
-fn ordinal_unit(word: &str) -> Option<u32> {
-    Some(match word {
-        "الاول" | "الحادي" => 1,
-        "الثاني" => 2,
-        "الثالث" => 3,
-        "الرابع" => 4,
-        "الخامس" => 5,
-        "السادس" => 6,
-        "السابع" => 7,
-        "الثامن" => 8,
-        "التاسع" => 9,
-        _ => return None,
-    })
-}
-
-/// Reads "الموسم 2", "الموسم الثالث", "الموسم الثاني عشر" (12) from a title or
-/// slug; a title without a season is season 1.
+/// The season a title or slug names; one without a season is season 1.
 fn season_number(value: &str) -> u32 {
-    let decoded = decode(value);
-    let Some((_, rest)) = decoded.split_once("الموسم") else {
-        return 1;
-    };
-    let mut words = rest
-        .split(|character: char| character.is_whitespace() || matches!(character, '-' | '_' | '/'))
-        .filter(|word| !word.is_empty())
-        .map(|word| word.replace(['أ', 'إ', 'آ'], "ا"));
-    let Some(first) = words.next() else {
-        return 1;
-    };
-    if let Some(number) = leading_number(&first) {
-        return number;
-    }
-    match first.as_str() {
-        "العاشر" => return 10,
-        "العشرون" | "العشرين" => return 20,
-        _ => {}
-    }
-    match (ordinal_unit(&first), words.next().as_deref()) {
-        (Some(unit), Some("عشر")) => 10 + unit,
-        (Some(unit), _) if first != "الحادي" => unit,
-        _ => 1,
-    }
+    shared::season_number(value).unwrap_or(1)
 }
 
 fn quality_from_name(value: &str) -> Option<u32> {
@@ -805,18 +710,9 @@ fn listing_path(kind: &str, page: u32, genre: Option<&str>) -> Result<String, St
 // Requests
 // ---------------------------------------------------------------------------
 
-/// GETs an Akwam page, retrying once when the connection itself failed (the
-/// site drops some connections at random). HTTP errors are not retried.
-async fn get_url(url: &reqwest::Url) -> Result<String, String> {
-    match SITE.get(url).await {
-        Err(error) if error.starts_with("Akwam request failed: ") => SITE.get(url).await,
-        result => result,
-    }
-}
-
 async fn get_path(path: &str) -> Result<String, String> {
     let url = site_url(path).ok_or_else(|| "Unsupported Akwam request URL".to_owned())?;
-    get_url(&url).await
+    SITE.get(&url).await
 }
 
 /// Akwam answers a title or episode URL without its slug with a 301 to the
@@ -826,21 +722,9 @@ async fn canonical_page(page: Page) -> Result<Page, String> {
     if page.has_slug || page.kind == PageKind::Watch {
         return Ok(page);
     }
-    static CLIENT: std::sync::OnceLock<Result<reqwest::Client, String>> = std::sync::OnceLock::new();
-    let client = CLIENT
-        .get_or_init(|| {
-            reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .user_agent(crate::providers::site::UA)
-                .connect_timeout(Duration::from_secs(8))
-                .timeout(Duration::from_secs(20))
-                .build()
-                .map_err(|error| error.to_string())
-        })
-        .as_ref()
-        .map_err(Clone::clone)?;
-    let response = client
+    let response = crate::providers::site::client()?
         .get(page.url.clone())
+        .timeout(Duration::from_secs(20))
         .send()
         .await
         .map_err(|error| format!("Akwam request failed: {error}"))?;
@@ -860,7 +744,7 @@ async fn canonical_page(page: Page) -> Result<Page, String> {
 
 async fn fetch_page(page: Page) -> Result<(Page, String), String> {
     let page = canonical_page(page).await?;
-    let html = get_url(&page.url).await?;
+    let html = SITE.get(&page.url).await?;
     Ok((page, html))
 }
 
@@ -876,7 +760,7 @@ async fn fetch_search(query: &str) -> Result<Vec<Card>, String> {
         .into_iter()
         .map(|path| async move { parse_cards(&get_path(&path).await?, "search") })
         .collect();
-    join_search_pages(crate::providers::arabseed::parallel(pages).await)
+    join_search_pages(shared::parallel(pages).await)
 }
 
 /// Akwam finds any one word of a search and lists the newest first, so a
@@ -910,28 +794,13 @@ async fn fetch_home() -> Result<Home, String> {
     let movies_path = listing_path("movies", 1, None)?;
     let series_path = listing_path("series", 1, None)?;
     let (movies, series) = tokio::join!(get_path(&movies_path), get_path(&series_path));
-    let movies = parse_cards(&movies?, "home movies")?;
-    let series = parse_cards(&series?, "home series")?;
-    let mut rails = Vec::new();
-    if !movies.is_empty() {
-        rails.push(Rail {
-            title: "Movies".to_owned(),
-            items: movies,
-        });
-    }
-    if !series.is_empty() {
-        rails.push(Rail {
-            title: "Series".to_owned(),
-            items: series,
-        });
-    }
-    if rails.is_empty() {
-        return Err("Akwam home returned no titles".to_owned());
-    }
-    Ok(Home {
-        rails,
-        warnings: Vec::new(),
-    })
+    home_of(
+        vec![
+            ("Movies", movies.and_then(|html| parse_cards(&html, "home movies"))),
+            ("Series", series.and_then(|html| parse_cards(&html, "home series"))),
+        ],
+        || "Akwam home returned no titles".to_owned(),
+    )
 }
 
 async fn fetch_browse(
@@ -1010,7 +879,7 @@ async fn fetch_episode(url: &str) -> Result<EpisodeData, String> {
     };
     let mut last_error = String::new();
     for watch in watch_pages.iter().take(MAX_WATCH_PAGES) {
-        match get_url(watch).await.and_then(|html| parse_watch_page(&html)) {
+        match SITE.get(watch).await.and_then(|html| parse_watch_page(&html)) {
             Ok((files, poster)) => {
                 return Ok(EpisodeData {
                     sources: direct_sources(files),
@@ -1036,40 +905,20 @@ async fn fetch_image(url: &str) -> Result<super::ImageData, String> {
 
 async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, String> {
     if work.kind == MediaKind::Movie {
-        return Ok(vec![PlaybackItem {
-            id: format!("{}:movie", work.id),
-            work_id: work.id.clone(),
-            number: 1,
-            title: work.title.clone(),
-            url: work.url.clone(),
-        }]);
+        return Ok(vec![movie_item(work)]);
     }
     let detail = fetch_detail(&work.url).await?;
     if detail.episodes.is_empty() {
         return Err("Akwam series returned no episodes".to_owned());
     }
-    Ok(detail
-        .episodes
-        .into_iter()
-        .map(|episode| PlaybackItem {
-            id: episode.id,
-            work_id: work.id.clone(),
-            number: episode.number,
-            title: episode.name,
-            url: episode.url,
-        })
-        .collect())
+    Ok(episode_items(&work.id, detail.episodes))
 }
 
 pub struct AkwamAdapter;
 
 impl ProviderAdapter for AkwamAdapter {
     fn entry(&self) -> ProviderEntry {
-        ProviderEntry {
-            id: AKWAM_PROVIDER_ID.to_owned(),
-            name: SITE.name.to_owned(),
-            capabilities: CAPABILITIES,
-        }
+        crate::providers::catalog::entry(AKWAM_PROVIDER_ID)
     }
 
     fn health_check(&self) -> AdapterFuture<'_, ()> {
@@ -1094,16 +943,7 @@ impl ProviderAdapter for AkwamAdapter {
                         label: genre_label(value).unwrap_or(label).to_owned(),
                     })
                     .collect(),
-                types: vec![
-                    BrowseFilterOption {
-                        value: "movies".to_owned(),
-                        label: "Movies".to_owned(),
-                    },
-                    BrowseFilterOption {
-                        value: "series".to_owned(),
-                        label: "Series".to_owned(),
-                    },
-                ],
+                types: movies_and_series(),
             })
         })
     }

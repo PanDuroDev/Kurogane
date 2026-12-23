@@ -13,21 +13,36 @@ const MAX_BACKOFF_MS: u64 = 4_000;
 static PROVIDERS: OnceLock<Mutex<HashMap<String, ProviderRuntime>>> = OnceLock::new();
 static JITTER_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
-/// Why one provider operation failed. Permanent failures (for example a 404
-/// for one missing asset) are not retried and do not count against the
-/// provider's circuit, because the provider itself answered.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FailureKind {
+    Transient,
+    Outage,
+    Permanent,
+}
+
+/// Why one provider operation failed.
 pub struct RequestFailure {
     message: String,
-    retryable: bool,
+    kind: FailureKind,
 }
 
 impl RequestFailure {
+    /// It may work a moment later, so it is tried again while attempts last.
     pub fn retryable(message: impl Into<String>) -> Self {
-        Self { message: message.into(), retryable: true }
+        Self { message: message.into(), kind: FailureKind::Transient }
     }
 
+    /// The provider is not serving, and asking again at once would not help or
+    /// would make it worse (a slow answer, too many requests, a browser
+    /// check). Counts against the provider's circuit, but is not repeated.
+    pub fn outage(message: impl Into<String>) -> Self {
+        Self { message: message.into(), kind: FailureKind::Outage }
+    }
+
+    /// The provider itself answered (for example a 404 for one missing
+    /// asset), so this is not retried and does not count against its circuit.
     pub fn permanent(message: impl Into<String>) -> Self {
-        Self { message: message.into(), retryable: false }
+        Self { message: message.into(), kind: FailureKind::Permanent }
     }
 }
 
@@ -198,12 +213,13 @@ where
             }
             // The provider responded, so a permanent failure must not be
             // retried or counted. Dropping the guard releases a probe slot.
-            Err(error) if !error.retryable => return Err(error.message),
+            Err(error) if error.kind == FailureKind::Permanent => return Err(error.message),
             Err(error) => {
                 last_error = Some(error.message);
-                if attempt + 1 < total_attempts {
-                    tokio::time::sleep(retry_delay(attempt)).await;
+                if error.kind == FailureKind::Outage || attempt + 1 == total_attempts {
+                    break;
                 }
+                tokio::time::sleep(retry_delay(attempt)).await;
             }
         }
     }
@@ -388,6 +404,20 @@ mod tests {
         let health = health_snapshot(provider_id, "Test");
         assert_eq!(health.status, ProviderHealthState::Unknown);
         assert_eq!(health.consecutive_failures, 0);
+    }
+
+    #[tokio::test]
+    async fn outages_are_counted_but_not_repeated() {
+        let provider_id = "test-outage-provider";
+        let mut calls = 0;
+        let result = request_with_retry(provider_id, 3, || {
+            calls += 1;
+            async { Err::<(), _>(RequestFailure::outage("HTTP 429")) }
+        })
+        .await;
+        assert_eq!(result.unwrap_err(), "HTTP 429");
+        assert_eq!(calls, 1);
+        assert_eq!(health_snapshot(provider_id, "Test").consecutive_failures, 1);
     }
 
     #[test]

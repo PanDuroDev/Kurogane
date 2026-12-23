@@ -19,7 +19,8 @@ import { englishDescription, englishGenres } from "../lib/english-text";
 import FavoriteButton from "../components/anime/FavoriteButton";
 import { Select } from "../ui/Select";
 import { canonicalWorkIdFromMetadata } from "../lib/media-identity";
-import { providerDefinition } from "../lib/provider-definitions";
+import { knownProvider, providerDefinition } from "../lib/provider-definitions";
+import { DEFAULT_PROVIDER_ID } from "../lib/provider-selection";
 import { movieEpisode, progressIdentityFor } from "../lib/title-video";
 import AnimeThemes from "../components/music/AnimeThemes";
 
@@ -69,7 +70,7 @@ export default function AnimeScreen({
     url: data.url,
     name: data.name,
     image: data.image,
-    providerId: data.provider ?? "anime3rb",
+    providerId: data.provider ?? DEFAULT_PROVIDER_ID,
     mediaId: data.id ?? data.url,
     canonicalWorkId: canonicalWorkIdFromMetadata(data.metadata),
   } : null;
@@ -106,9 +107,9 @@ export default function AnimeScreen({
   );
   const mediaKind = data?.kind ?? "anime";
   const seasons = data?.seasons ?? [];
-  const providerId = data?.provider ?? "anime3rb";
+  const providerId = data?.provider ?? DEFAULT_PROVIDER_ID;
   const provider = providerDefinition(providerId);
-  const isAnime = provider?.anime ?? providerId === "anime3rb";
+  const isAnime = knownProvider(providerId)?.anime === true;
   const providerName = provider?.name ?? "This provider";
   const selectedSeason = seasons.find((season) => season.number === selectedSeasonNumber) ?? seasons[0];
   const normalizedQuery = cleanSearchText(episodeQuery).toLocaleLowerCase();

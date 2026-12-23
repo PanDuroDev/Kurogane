@@ -38,16 +38,18 @@
 use crate::provider_reliability::RequestFailure;
 use crate::scrape::parsing::urls::plain_https;
 use crate::providers::{
-    AdapterFuture, Capabilities, MediaKind, MediaWork, PlaybackItem, PlaybackOffer,
+    AdapterFuture, MediaKind, MediaWork, PlaybackItem, PlaybackOffer,
     ProviderAdapter, ProviderEntry,
+};
+pub(crate) use crate::providers::shared::parallel;
+use crate::providers::shared::{
+    clean_text, decode, digits, episode_items, first_attr, first_text, leading_number, movie_item,
+    movies_and_series, season_number, text_of,
 };
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
 use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Rail, Season};
 use dom_query::{Document, Selection};
 use std::collections::BTreeMap;
-use std::future::Future;
-use std::sync::OnceLock;
-use std::time::Duration;
 use tauri::AppHandle;
 
 pub const ARABSEED_PROVIDER_ID: &str = "arabseed";
@@ -75,17 +77,12 @@ pub(crate) const SITE: crate::providers::site::Site = crate::providers::site::Si
     moves_to: None,
 };
 
-/// Older and mirror domains that saved links may still hold. They all
-/// redirect to the site, so their URLs are moved to `myseed.tv`.
-const ALIAS_HOSTS: [&str; 7] = [
-    "www.myseed.tv",
-    "myseed.sbs",
-    "www.myseed.sbs",
-    "arabseed.ink",
-    "www.arabseed.ink",
-    "asd.homes",
-    "www.asd.homes",
-];
+/// Older and mirror domains that saved links may still hold (`aliasHosts` in
+/// provider-catalog.json). They all redirect to the site, so their URLs are
+/// moved to `myseed.tv`.
+fn is_alias_host(host: &str) -> bool {
+    crate::providers::catalog::is_alias_host(ARABSEED_PROVIDER_ID, host)
+}
 
 /// Hosts that wrap a third-party embed as `/vid/?id=<base64 URL>`.
 const EMBED_WRAPPERS: [&str; 7] = [
@@ -102,8 +99,6 @@ const EMBED_WRAPPERS: [&str; 7] = [
 const MAX_SEASONS: usize = 40;
 /// Season pages list 40 episodes; this caps a season at 600.
 const MAX_EPISODE_PAGES: usize = 15;
-/// Page and server lookups run this many requests at a time.
-const PARALLEL_REQUESTS: usize = 4;
 const MAX_REDIRECTS: usize = 4;
 
 /// ArabSeed is on unless its flag is set to a false value.
@@ -129,16 +124,6 @@ async fn fetch_image(url: &str) -> Result<super::ImageData, String> {
 }
 
 // --- URLs -------------------------------------------------------------------
-
-fn decode(value: &str) -> String {
-    urlencoding::decode(value)
-        .map(|decoded| decoded.into_owned())
-        .unwrap_or_else(|_| value.to_owned())
-}
-
-fn clean_text(value: &str) -> String {
-    value.split_whitespace().collect::<Vec<_>>().join(" ")
-}
 
 fn host_of(url: &reqwest::Url) -> String {
     url.host_str()
@@ -180,7 +165,7 @@ fn site_page(value: &str) -> Option<reqwest::Url> {
     }
     let host = host_of(&parsed);
     if !SITE.hosts.contains(&host.as_str()) {
-        if !ALIAS_HOSTS.contains(&host.as_str()) {
+        if !is_alias_host(&host) {
             return None;
         }
         parsed.set_host(Some(CANONICAL_HOST)).ok()?;
@@ -269,80 +254,31 @@ fn image_url(value: &str) -> Option<String> {
 
 // --- Requests ---------------------------------------------------------------
 
-fn client() -> Result<&'static reqwest::Client, String> {
-    static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
-    CLIENT
-        .get_or_init(|| {
-            reqwest::Client::builder()
-                // Redirects are followed by hand, and only between the
-                // site's own hosts.
-                .redirect(reqwest::redirect::Policy::none())
-                .user_agent(crate::providers::site::UA)
-                .connect_timeout(Duration::from_secs(8))
-                .timeout(Duration::from_secs(30))
-                .build()
-                .map_err(|error| error.to_string())
-        })
-        .as_ref()
-        .map_err(Clone::clone)
-}
-
-async fn read_capped(response: reqwest::Response) -> Result<String, RequestFailure> {
-    let max = SITE.max_page_bytes;
-    if response.headers().contains_key("cf-mitigated") {
-        return Err(RequestFailure::retryable(
-            "ArabSeed is behind a Cloudflare browser check right now",
-        ));
-    }
-    let status = response.status();
-    if !status.is_success() {
-        let message = format!("ArabSeed request failed with HTTP {status}");
-        return Err(if status == reqwest::StatusCode::TOO_MANY_REQUESTS || status.is_server_error() {
-            RequestFailure::retryable(message)
-        } else {
-            RequestFailure::permanent(message)
-        });
-    }
-    if response.content_length().is_some_and(|length| length > max as u64) {
-        return Err(RequestFailure::permanent("ArabSeed response exceeds the 4 MiB limit"));
-    }
-    let mut response = response;
-    let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|error| {
-        RequestFailure::retryable(format!("ArabSeed response could not be read: {error}"))
-    })? {
-        body.extend_from_slice(&chunk);
-        if body.len() > max {
-            return Err(RequestFailure::permanent("ArabSeed response exceeds the 4 MiB limit"));
-        }
-    }
-    Ok(String::from_utf8_lossy(&body).into_owned())
-}
-
 /// GETs a page on one of `hosts`, following at most a few redirects, all of
 /// which must stay on `hosts`. Circuit admission and health bookkeeping wrap
-/// the whole redirect chain as one provider request.
+/// the whole redirect chain as one provider request. A page asked for with a
+/// `referer` belongs to a server lookup, which [`with_retries`] repeats, so
+/// only the others are asked for twice here.
 async fn fetch_page(
     url: &reqwest::Url,
     referer: Option<&str>,
     hosts: &[&str],
 ) -> Result<(reqwest::Url, String), String> {
-    crate::provider_reliability::request_with_retry(ARABSEED_PROVIDER_ID, 1, || async {
+    let attempts = if referer.is_none() { crate::providers::site::GET_ATTEMPTS } else { 1 };
+    crate::provider_reliability::request_with_retry(ARABSEED_PROVIDER_ID, attempts, || async {
         let mut current = url.clone();
         for _ in 0..=MAX_REDIRECTS {
             if !plain_https(&current) || !hosts.contains(&host_of(&current).as_str()) {
                 return Err(RequestFailure::permanent("Unsupported ArabSeed request URL"));
             }
-            let mut request = client()
+            let mut request = crate::providers::site::client()
                 .map_err(RequestFailure::permanent)?
                 .get(current.clone())
                 .header("accept", "text/html,application/xhtml+xml,*/*;q=0.8");
             if let Some(referer) = referer {
                 request = request.header("referer", referer);
             }
-            let response = request.send().await.map_err(|error| {
-                RequestFailure::retryable(format!("ArabSeed request failed: {error}"))
-            })?;
+            let response = request.send().await.map_err(|error| SITE.unanswered(&error))?;
             if response.status().is_redirection() {
                 let location = response
                     .headers()
@@ -361,7 +297,7 @@ async fn fetch_page(
                 current = next;
                 continue;
             }
-            let body = read_capped(response).await?;
+            let body = SITE.read_body(response).await?;
             return Ok((current, body));
         }
         Err(RequestFailure::permanent("ArabSeed redirected too many times"))
@@ -374,83 +310,7 @@ async fn get_page(value: &str) -> Result<(reqwest::Url, String), String> {
     fetch_page(&url, None, SITE.hosts).await
 }
 
-/// Runs `tasks` a few at a time and returns their results in order; a task
-/// that panicked yields `None`.
-pub(crate) async fn parallel<T, F>(tasks: Vec<F>) -> Vec<Option<T>>
-where
-    T: Send + 'static,
-    F: Future<Output = T> + Send + 'static,
-{
-    let mut results: Vec<Option<T>> = (0..tasks.len()).map(|_| None).collect();
-    let mut pending = tasks.into_iter().enumerate();
-    let mut running = tokio::task::JoinSet::new();
-    loop {
-        while running.len() < PARALLEL_REQUESTS {
-            let Some((position, task)) = pending.next() else {
-                break;
-            };
-            running.spawn(async move { (position, task.await) });
-        }
-        match running.join_next().await {
-            Some(Ok((position, value))) => results[position] = Some(value),
-            Some(Err(_)) => {}
-            None => break,
-        }
-    }
-    results
-}
-
-// --- Text helpers -----------------------------------------------------------
-
-fn text_of(node: &Selection<'_>) -> String {
-    clean_text(&node.text().to_string())
-}
-
-fn first_text(document: &Document, selectors: &[&str]) -> Option<String> {
-    selectors.iter().find_map(|selector| {
-        document
-            .select(selector)
-            .iter()
-            .map(|node| text_of(&node))
-            .find(|text| !text.is_empty())
-    })
-}
-
-fn first_attr(document: &Document, selector: &str, attribute: &str) -> Option<String> {
-    document.select(selector).iter().find_map(|node| {
-        node.attr(attribute)
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-    })
-}
-
-fn ascii_digit(character: char) -> Option<char> {
-    match character {
-        '0'..='9' => Some(character),
-        '٠'..='٩' => char::from_u32(character as u32 - 0x0660 + 0x30),
-        '۰'..='۹' => char::from_u32(character as u32 - 0x06f0 + 0x30),
-        _ => None,
-    }
-}
-
-/// The first run of digits in `value`, Arabic-Indic digits included.
-fn digits(value: &str) -> Option<u32> {
-    let number: String = value
-        .chars()
-        .skip_while(|character| ascii_digit(*character).is_none())
-        .map_while(ascii_digit)
-        .collect();
-    number.parse().ok()
-}
-
-/// The number written right after a marker word ("الحلقة 12").
-fn leading_number(value: &str) -> Option<u32> {
-    let rest = value.trim_start_matches(|character: char| {
-        character.is_whitespace() || matches!(character, '-' | '_' | ':' | '.')
-    });
-    let number: String = rest.chars().map_while(ascii_digit).collect();
-    number.parse::<u32>().ok().filter(|number| *number > 0)
-}
+// --- Numbers ----------------------------------------------------------------
 
 /// Reads "الحلقة 10" from a label, else the slug's "الحلقة-10" or "-eps10".
 fn episode_number(label: &str, url: &str) -> Option<u32> {
@@ -469,47 +329,6 @@ fn episode_number(label: &str, url: &str) -> Option<u32> {
                 .rsplit_once("-eps")
                 .and_then(|(_, rest)| leading_number(rest))
         })
-}
-
-fn ordinal_unit(word: &str) -> Option<u32> {
-    let word = word.replace(['أ', 'إ', 'آ'], "ا");
-    Some(match word.as_str() {
-        "الاول" | "الحادي" => 1,
-        "الثاني" => 2,
-        "الثالث" => 3,
-        "الرابع" => 4,
-        "الخامس" => 5,
-        "السادس" => 6,
-        "السابع" => 7,
-        "الثامن" => 8,
-        "التاسع" => 9,
-        _ => return None,
-    })
-}
-
-/// Reads "الموسم 2", "الموسم الثاني", "الموسم-الثاني-عشر" (12) and so on
-/// from a label or a decoded slug; `None` when there is no season marker.
-fn season_number(text: &str) -> Option<u32> {
-    let decoded = decode(text);
-    let (_, rest) = decoded.split_once("الموسم")?;
-    let mut words = rest
-        .split(|character: char| character.is_whitespace() || matches!(character, '-' | '_' | '/'))
-        .filter(|word| !word.is_empty());
-    let first = words.next()?;
-    if let Some(number) = leading_number(first) {
-        return Some(number);
-    }
-    let normalized = first.replace(['أ', 'إ', 'آ'], "ا");
-    match normalized.as_str() {
-        "العاشر" => return Some(10),
-        "العشرون" | "العشرين" => return Some(20),
-        _ => {}
-    }
-    match (ordinal_unit(first), words.next()) {
-        (Some(unit), Some("عشر")) => Some(10 + unit),
-        (Some(unit), _) if normalized != "الحادي" => Some(unit),
-        _ => None,
-    }
 }
 
 // --- Listings ---------------------------------------------------------------
@@ -1316,7 +1135,7 @@ fn classify_link(raw: &str, base: &reqwest::Url) -> Option<ServerLink> {
     use crate::scrape::parsing::urls::without_www;
     let joined = base.join(raw.trim()).ok()?;
     let host = host_of(&joined);
-    if SITE.hosts.contains(&host.as_str()) || ALIAS_HOSTS.contains(&host.as_str()) {
+    if SITE.hosts.contains(&host.as_str()) || is_alias_host(&host) {
         let page = site_page(joined.as_str())?;
         return (page.path() == "/vids.php" && page.query().is_some())
             .then_some(ServerLink::Direct(page));
@@ -1701,11 +1520,15 @@ async fn fetch_search(query: &str) -> Result<Vec<Card>, String> {
         return Err("ArabSeed search query is too long".to_owned());
     }
     let encoded = urlencoding::encode(query);
-    let mut cards: Vec<Card> = Vec::new();
     // The "all" tab lists episodes too; movies and series are what a search
-    // should open.
-    for kind in ["series", "movies"] {
-        let (_, html) = get_page(&format!("/find/?word={encoded}&type={kind}")).await?;
+    // should open. Both have to answer, or titles would be missing silently.
+    let (series, movies) = (
+        format!("/find/?word={encoded}&type=series"),
+        format!("/find/?word={encoded}&type=movies"),
+    );
+    let (series, movies) = tokio::join!(get_page(&series), get_page(&movies));
+    let mut cards: Vec<Card> = Vec::new();
+    for (_, html) in [series?, movies?] {
         for card in parse_cards(&html, "search")? {
             if !cards.iter().any(|existing| existing.url == card.url) {
                 cards.push(card);
@@ -1718,8 +1541,9 @@ async fn fetch_search(query: &str) -> Result<Vec<Card>, String> {
 async fn fetch_home() -> Result<Home, String> {
     let mut rails: Vec<Rail> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
-    for (path, flow) in [("/movies/", "home movies"), ("/series/", "home series")] {
-        match get_page(path).await.and_then(|(_, html)| parse_rails(&html, flow)) {
+    let (movies, series) = tokio::join!(get_page("/movies/"), get_page("/series/"));
+    for (page, flow) in [(movies, "home movies"), (series, "home series")] {
+        match page.and_then(|(_, html)| parse_rails(&html, flow)) {
             Ok(found) => rails.extend(found),
             Err(error) => warnings.push(error),
         }
@@ -1750,47 +1574,20 @@ async fn fetch_browse(
 
 async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, String> {
     if work.kind == MediaKind::Movie {
-        return Ok(vec![PlaybackItem {
-            id: format!("{}:movie", work.id),
-            work_id: work.id.clone(),
-            number: 1,
-            title: work.title.clone(),
-            url: work.url.clone(),
-        }]);
+        return Ok(vec![movie_item(work)]);
     }
     let detail = fetch_detail(&work.url).await?;
     if detail.episodes.is_empty() {
         return Err("ArabSeed series returned no episodes".to_owned());
     }
-    Ok(detail
-        .episodes
-        .into_iter()
-        .map(|episode| PlaybackItem {
-            id: episode.id,
-            work_id: work.id.clone(),
-            number: episode.number,
-            title: episode.name,
-            url: episode.url,
-        })
-        .collect())
+    Ok(episode_items(&work.id, detail.episodes))
 }
 
 pub struct ArabSeedAdapter;
 
 impl ProviderAdapter for ArabSeedAdapter {
     fn entry(&self) -> ProviderEntry {
-        ProviderEntry {
-            id: ARABSEED_PROVIDER_ID.to_owned(),
-            name: "ArabSeed".to_owned(),
-            capabilities: Capabilities {
-                movies: true,
-                series: true,
-                anime: false,
-                subtitles: false,
-                servers: true,
-                embeds: true,
-            },
-        }
+        crate::providers::catalog::entry(ARABSEED_PROVIDER_ID)
     }
 
     fn health_check(&self) -> AdapterFuture<'_, ()> {
@@ -1816,16 +1613,7 @@ impl ProviderAdapter for ArabSeedAdapter {
                         label: label.to_owned(),
                     })
                     .collect(),
-                types: vec![
-                    crate::scrape::BrowseFilterOption {
-                        value: "movies".to_owned(),
-                        label: "Movies".to_owned(),
-                    },
-                    crate::scrape::BrowseFilterOption {
-                        value: "series".to_owned(),
-                        label: "Series".to_owned(),
-                    },
-                ],
+                types: movies_and_series(),
             })
         })
     }
@@ -2418,7 +2206,7 @@ mod tests {
     #[test]
     fn images_must_be_site_uploads() {
         assert!(image_url("https://myseed.sbs/wp-content/uploads/a.webp").is_some());
-        for host in ALIAS_HOSTS {
+        for host in crate::providers::catalog::alias_hosts(ARABSEED_PROVIDER_ID) {
             assert!(image_url(&format!("https://{host}/wp-content/uploads/a.webp")).is_some(), "{host}");
             assert!(is_image_host(host), "{host}");
         }

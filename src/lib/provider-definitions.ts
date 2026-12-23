@@ -1,15 +1,16 @@
 /**
- * One entry per provider the app can open. URL recognition, saved-item
- * identity and title links all come from this list, so adding a provider is
- * one entry here plus its Rust module and line in `OPTIONAL_PROVIDERS`
- * (src-tauri/src/providers.rs).
+ * Every provider the app can open. What a provider is and can do (its name,
+ * kind, addresses, abilities, players) is stated once, in
+ * `provider-catalog.json`, which the Rust side reads too. Here is only what
+ * needs code: how its page addresses name a work. docs/adding-a-provider.md
+ * has the steps for a new one.
  *
- * This module has no runtime imports so node scripts can load it on its own.
- * Each `identityFromUrl` mirrors the provider's Rust `work_id`. The Rust test
- * `frontend_definitions_match_the_registry` checks that this list names the
- * registry's providers, in its order, with the same names and anime flag, so
- * keep each definition's `id`, `name` and `anime` as its first three fields.
+ * Its one import is that data file, so node scripts can load this module on
+ * its own. Each `identityFromUrl` mirrors the provider's Rust `work_id`.
  */
+
+import catalog from "./provider-catalog.json" with { type: "json" };
+import type { Capabilities } from "./providers";
 
 export type ProviderUrlIdentity = {
   mediaId: string;
@@ -24,13 +25,14 @@ export type ProviderSection = "anime" | "movies";
 export const PROVIDER_SECTIONS: readonly ProviderSection[] = ["anime", "movies"];
 export const SECTION_NAMES: Readonly<Record<ProviderSection, string>> = { anime: "Anime", movies: "Movies & TV" };
 
-export type ProviderDefinition = {
+/** One provider's entry in `provider-catalog.json`. */
+export type ProviderFacts = {
+  /** Kept in saved items and links, so it never changes. */
   id: string;
   name: string;
-  /** Anime catalogs get anime wording and anime-only features. */
-  anime: boolean;
-  /** Settings lists the provider under this heading. */
+  /** Settings lists the provider under this heading. "Anime" also puts it on the Anime page. */
   category: (typeof PROVIDER_CATEGORIES)[number];
+  capabilities: Capabilities;
   /** Browse `type` filter values the provider accepts. */
   catalogTypes: readonly string[];
   /**
@@ -40,14 +42,35 @@ export type ProviderDefinition = {
    * for "death note" than for "death n".
    */
   searchFindsAll?: boolean;
+  /**
+   * Where an episode's file comes from: `servers` are the ones the player
+   * uses, `links` are the site's own download links (Anime3rb), and `none`
+   * is for sites with only other sites' players, which give no file.
+   */
+  downloads: "servers" | "links" | "none";
+  /** An episode's address holds its title and number the way lib/episode-url.ts reads them (Anime3rb). */
+  episodeUrlNamesTitle?: boolean;
   /** Exact HTTPS hosts of the provider's title and episode pages. */
   hosts: readonly string[];
   /** Other and earlier hosts of a site that moved. Links on them become links to `hosts[0]`. */
-  aliasHosts?: readonly string[];
+  aliasHosts: readonly string[];
+  /** Hosts the player loads streams from by itself, as the CSP's `connect-src` names them. */
+  mediaHosts: readonly string[];
+};
+
+/** How a provider's page addresses name a work. */
+export type ProviderAddresses = {
   /** The work (and episode, when the URL names one) a page URL points to. */
   identityFromUrl(url: URL): ProviderUrlIdentity | null;
   /** The canonical title URL for a work id, or null for a foreign id. */
   urlFromMediaId(mediaId: string): string | null;
+  /** The card is an episode's, so its title has to be looked up. Leave it out when addresses can't tell. */
+  isEpisode?(mediaId: string, cardName: string): boolean;
+};
+
+export type ProviderDefinition = ProviderFacts & ProviderAddresses & {
+  /** Anime catalogs get anime wording and anime-only features. */
+  anime: boolean;
 };
 
 const ANIME3RB_SLUG = /^[a-z0-9](?:[a-z0-9-]{0,126}[a-z0-9])?$/i;
@@ -63,13 +86,7 @@ function postSlug(url: URL, reserved: ReadonlySet<string>): { slug: string; seri
   return { slug, series: Boolean(series) };
 }
 
-const anime3rb: ProviderDefinition = {
-  id: "anime3rb",
-  name: "Anime3rb",
-  anime: true,
-  category: "Anime",
-  catalogTypes: ["tv", "movie", "ova", "ona", "special", "tv-special", "music", "cm", "pv", "other"],
-  hosts: ["anime3rb.com", "www.anime3rb.com"],
+const anime3rb: ProviderAddresses = {
   identityFromUrl(url) {
     const title = url.pathname.match(/^\/titles\/([a-z0-9-]+)\/?$/i);
     const episode = url.pathname.match(/^\/episode\/([a-z0-9-]+)\/([0-9]+)\/?$/i);
@@ -92,13 +109,7 @@ const anime3rb: ProviderDefinition = {
   },
 };
 
-const cno: ProviderDefinition = {
-  id: "cno",
-  name: "CNo",
-  anime: false,
-  category: "Movies and series",
-  catalogTypes: ["movies", "series"],
-  hosts: ["cno.to"],
+const cno: ProviderAddresses = {
   identityFromUrl(url) {
     const work = url.pathname.match(/^\/(movie|tv)\/([0-9]{1,12})\/?$/i);
     const episode = url.pathname.match(/^\/tv\/([0-9]{1,12})\/([0-9]{1,6})\/([0-9]{1,6})\/?$/i);
@@ -127,19 +138,7 @@ const TOPCINEMA_RESERVED = new Set([
   "watch", "list",
 ]);
 
-const topcinema: ProviderDefinition = {
-  id: "topcinema",
-  name: "TopCinema",
-  anime: false,
-  category: "Movies and series",
-  catalogTypes: ["movies", "series"],
-  // Kept links stay on this host; Rust asks the address the site answers at now.
-  hosts: ["topcineema.co"],
-  // Mirrors `ALIAS_HOSTS` in src-tauri/src/providers/topcinema.rs.
-  aliasHosts: [
-    "web.topcineema.com", "www.topcineema.co", "topcineema.net", "www.topcineema.net", "topcineema.com", "www.topcineema.com",
-    "topcinema.guru", "www.topcinema.guru",
-  ],
+const topcinema: ProviderAddresses = {
   identityFromUrl(url) {
     const post = postSlug(url, TOPCINEMA_RESERVED);
     if (!post) return null;
@@ -154,13 +153,7 @@ const topcinema: ProviderDefinition = {
   },
 };
 
-const akwam: ProviderDefinition = {
-  id: "akwam",
-  name: "Akwam",
-  anime: false,
-  category: "Movies and series",
-  catalogTypes: ["movies", "series"],
-  hosts: ["akwam.ss", "www.akwam.ss", "old.akwam.ss"],
+const akwam: ProviderAddresses = {
   // Mirrors `parse_page` in src-tauri/src/providers/akwam.rs. Movie and
   // series pages accept one optional slug; episode and watch pages accept two.
   // A watch page names its episode's id in segment three, not its watch id.
@@ -179,6 +172,7 @@ const akwam: ProviderDefinition = {
       ? `https://akwam.ss/${match[1] === "episode" ? "episode" : match[1]}/${match[2]}`
       : null;
   },
+  isEpisode: (mediaId) => mediaId.startsWith("akwam:episode:"),
 };
 
 /** Root paths on ArabSeed that are listings or site pages, not posts. */
@@ -194,18 +188,7 @@ function lowerEscapes(value: string): string {
   return value.replace(/%[0-9a-f]{2}/gi, (escape) => escape.toLowerCase());
 }
 
-const arabseed: ProviderDefinition = {
-  id: "arabseed",
-  name: "ArabSeed",
-  anime: false,
-  category: "Movies and series",
-  catalogTypes: ["movies", "series"],
-  hosts: ["myseed.tv"],
-  // Mirrors ALIAS_HOSTS in src-tauri/src/providers/arabseed.rs.
-  aliasHosts: [
-    "www.myseed.tv", "myseed.sbs", "www.myseed.sbs", "arabseed.ink",
-    "www.arabseed.ink", "asd.homes", "www.asd.homes",
-  ],
+const arabseed: ProviderAddresses = {
   // Mirrors `work_url`/`work_id` in src-tauri/src/providers/arabseed.rs:
   // `/<slug>/` is a movie or episode, `/selary/<slug>/` a series.
   identityFromUrl(url) {
@@ -222,19 +205,14 @@ const arabseed: ProviderDefinition = {
     if (!match || !WORDPRESS_SLUG.test(match[2]) || match[2].includes(".")) return null;
     return match[1] ? `https://myseed.tv/selary/${match[2]}/` : `https://myseed.tv/${match[2]}/`;
   },
+  isEpisode: (_mediaId, cardName) => cardName.includes("الحلقة"),
 };
 
 // The letters `serie_name` accepts in src-tauri/src/providers/wyn.rs; most
 // series are named in Arabic.
 const WYN_SERIES_NAME = /^[A-Za-z0-9_\-\u00C0-\u024F\u0600-\u06FF\u0750-\u077F]{1,160}$/;
 
-const wyn: ProviderDefinition = {
-  id: "wyn",
-  name: "Ahwak TV",
-  anime: false,
-  category: "Movies and series",
-  catalogTypes: ["latest", "top", "series"],
-  hosts: ["wyn.ahwaktv.net"],
+const wyn: ProviderAddresses = {
   // Mirrors `page`/`work_id` in src-tauri/src/providers/wyn.rs: a watch page is
   // its own video work; a series page keeps the `?name=` and `?id=` forms apart.
   identityFromUrl(url) {
@@ -273,21 +251,14 @@ const wyn: ProviderDefinition = {
       return null;
     }
   },
+  isEpisode: (mediaId) => mediaId.startsWith("wyn:video:"),
 };
 
 // The slugs `slug` accepts in src-tauri/src/providers/qesset.rs.
 const QESSET_SLUG = /^[a-z0-9_%-]{1,512}$/;
 const QESSET_PATHS: Readonly<Record<string, string>> = { series: "yeni-show", episode: "clarus", movie: "movies" };
 
-const qesset: ProviderDefinition = {
-  id: "qesset",
-  name: "Qissat Eshq",
-  anime: false,
-  category: "Turkish and Arabic series",
-  catalogTypes: ["latest", "series", "complete", "movies"],
-  hosts: ["qesset.net"],
-  // Mirrors `ALIAS_HOSTS` in src-tauri/src/providers/qesset.rs.
-  aliasHosts: ["qeseh.net"],
+const qesset: ProviderAddresses = {
   // Mirrors `page` in src-tauri/src/providers/qesset.rs. An episode URL names
   // only the episode; Rust finds its series when it is opened.
   identityFromUrl(url) {
@@ -303,19 +274,12 @@ const qesset: ProviderDefinition = {
       ? `https://qesset.net/${QESSET_PATHS[match[1]]}/${match[2]}/`
       : null;
   },
+  isEpisode: (mediaId) => mediaId.startsWith("qesset:episode:"),
 };
 
 const YOUTUBE_PLAYLIST = /^[A-Za-z0-9_-]{10,64}$/;
 
-const youtube: ProviderDefinition = {
-  id: "youtube",
-  name: "YouTube",
-  anime: false,
-  category: "Turkish and Arabic series",
-  catalogTypes: ["series"],
-  // The search looks through the list of series in the app itself.
-  searchFindsAll: true,
-  hosts: ["www.youtube.com"],
+const youtube: ProviderAddresses = {
   // Mirrors `parse_url` in src-tauri/src/providers/youtube.rs, which also
   // checks that the playlist is one of its series.
   identityFromUrl(url) {
@@ -334,16 +298,29 @@ const youtube: ProviderDefinition = {
   },
 };
 
-export const PROVIDER_DEFINITIONS: readonly ProviderDefinition[] = [
+/** By provider id. A test fails when the catalogue names a provider that isn't here, or the reverse. */
+export const PROVIDER_ADDRESSES: Readonly<Record<string, ProviderAddresses>> = {
   anime3rb, cno, topcinema, akwam, arabseed, wyn, qesset, youtube,
-];
+};
+
+/** A provider's facts and its addresses, together. */
+export const defineProvider = (facts: ProviderFacts, addresses: ProviderAddresses): ProviderDefinition =>
+  ({ ...facts, ...addresses, anime: facts.capabilities.anime });
+
+export const PROVIDER_DEFINITIONS: readonly ProviderDefinition[] = (catalog.providers as readonly ProviderFacts[])
+  .map((facts) => defineProvider(facts, PROVIDER_ADDRESSES[facts.id]));
+
+/** Everything this build knows of a provider, also one that is switched off in this run. */
+export function knownProvider(id: string | null | undefined): ProviderDefinition | undefined {
+  return PROVIDER_DEFINITIONS.find((definition) => definition.id === id);
+}
 
 /**
  * The page a provider's titles belong to. Saved items without a provider, or
  * with one this build does not know, are from when the app had only anime.
  */
 export function providerSection(id: string | null | undefined): ProviderSection {
-  const category = PROVIDER_DEFINITIONS.find((definition) => definition.id === id)?.category;
+  const category = knownProvider(id)?.category;
   return category === undefined || category === "Anime" ? "anime" : "movies";
 }
 
@@ -377,13 +354,13 @@ export function registeredProvidersSnapshot(): ReadonlySet<string> | null {
 
 export function isProviderRegistered(id: string): boolean {
   return registeredProviderIds === null
-    ? PROVIDER_DEFINITIONS.some((definition) => definition.id === id)
+    ? knownProvider(id) !== undefined
     : registeredProviderIds.has(id);
 }
 
 export function providerDefinition(id: string | null | undefined): ProviderDefinition | undefined {
   if (!id || (registeredProviderIds !== null && !registeredProviderIds.has(id))) return undefined;
-  return PROVIDER_DEFINITIONS.find((definition) => definition.id === id);
+  return knownProvider(id);
 }
 
 /**
@@ -399,7 +376,7 @@ export function providerDisplayName(
 }
 
 const CURRENT_HOSTS: ReadonlyMap<string, string> = new Map(
-  PROVIDER_DEFINITIONS.flatMap(({ hosts, aliasHosts = [] }) => aliasHosts.map((alias) => [alias, hosts[0]] as const)),
+  PROVIDER_DEFINITIONS.flatMap(({ hosts, aliasHosts }) => aliasHosts.map((alias) => [alias, hosts[0]] as const)),
 );
 
 /**

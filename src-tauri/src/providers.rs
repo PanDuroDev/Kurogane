@@ -11,7 +11,11 @@ use tauri::AppHandle;
 pub mod cno;
 pub(crate) mod akwam;
 pub(crate) mod arabseed;
+pub(crate) mod catalog;
 pub(crate) mod embeds;
+#[cfg(test)]
+mod made_up;
+pub(crate) mod shared;
 pub(crate) mod site;
 pub(crate) mod topcinema;
 pub(crate) mod wyn;
@@ -164,30 +168,6 @@ pub struct Capabilities {
 }
 
 impl Capabilities {
-    pub const fn none() -> Self {
-        Self {
-            movies: false,
-            series: false,
-            anime: false,
-            subtitles: false,
-            servers: false,
-            embeds: false,
-        }
-    }
-
-    /// Anime3rb serves titles/episodes and multiple player servers, but does
-    /// not currently expose provider-supplied subtitle tracks.
-    pub const fn anime3rb() -> Self {
-        Self {
-            movies: true,
-            series: true,
-            anime: true,
-            subtitles: false,
-            servers: true,
-            embeds: true,
-        }
-    }
-
     /// CNo covers movies and series, serves provider subtitle tracks and
     /// exposes both HLS servers and third-party embeds. It is not an anime
     /// catalog.
@@ -198,44 +178,6 @@ impl Capabilities {
             anime: false,
             subtitles: true,
             servers: true,
-            embeds: true,
-        }
-    }
-
-    /// TopCinema covers movies and series and exposes iframe embeds only; it
-    /// never serves a direct HLS/MP4 URL or provider subtitle tracks.
-    pub const fn topcinema() -> Self {
-        Self {
-            movies: true,
-            series: true,
-            anime: false,
-            subtitles: false,
-            servers: true,
-            embeds: true,
-        }
-    }
-
-    /// Ahwak TV covers its movie and series catalogue and exposes iframe
-    /// embeds only; no direct HLS/MP4 URL and no provider subtitle tracks.
-    pub const fn wyn() -> Self {
-        Self {
-            movies: true,
-            series: true,
-            anime: false,
-            subtitles: false,
-            servers: true,
-            embeds: true,
-        }
-    }
-
-    /// YouTube here is a list of official series, in YouTube's own player.
-    pub const fn youtube() -> Self {
-        Self {
-            movies: false,
-            series: true,
-            anime: false,
-            subtitles: false,
-            servers: false,
             embeds: true,
         }
     }
@@ -361,15 +303,19 @@ pub struct PlaybackOffer {
 ///
 /// # The contract
 ///
-/// * [`ProviderAdapter::entry`] names the provider: a stable lowercase slug
-///   id (it is stored in saved items and URLs, so it never changes), a display
-///   name and the [`Capabilities`] screens use to hide what it cannot serve.
+/// * [`ProviderAdapter::entry`] is the provider's part of
+///   `src/lib/provider-catalog.json` (see [`catalog::entry`]): a stable
+///   lowercase slug id (it is stored in saved items and URLs, so it never
+///   changes), a display name and the [`Capabilities`] screens use to hide what
+///   it cannot serve. Both sides of the app read that one file.
 /// * Every operation has a default that fails with "Provider does not
 ///   implement …" (or returns an empty/`None` value for optional
 ///   enrichment), so an adapter implements only what its site offers.
-/// * Errors are plain `String`s shown to people, never panics. Network
-///   requests go through `provider_reliability`, which records each
-///   provider's health, retries and opens its circuit after repeated failures.
+/// * Errors are plain `String`s, never panics. The commands reword a failed
+///   request for people ([`shared::for_people`]), so an adapter only says what
+///   happened. Network requests go through `provider_reliability`, which
+///   records each provider's health, retries and opens its circuit after
+///   repeated failures.
 /// * [`ProviderAdapter::search`] returns the site's own ranking; the `search`
 ///   command cleans the query, retries Arabic spellings and ranks the results.
 ///   The webview asks every provider at once (each with its own timeout) and
@@ -378,16 +324,12 @@ pub struct PlaybackOffer {
 ///
 /// # Adding a provider
 ///
-/// 1. A module under `providers/` with the adapter (most sites can build on
-///    [`site::Site`] for hosts, images and requests).
-/// 2. One line in [`OPTIONAL_PROVIDERS`], with its environment flag.
-/// 3. Its entry in `src/lib/provider-definitions.ts` (hosts and URL
-///    identity), with the same id, name and anime flag, in the same order. The
-///    `frontend_definitions_match_the_registry` test checks this.
-/// 4. Run the shared contract suite on it (`assert_provider_contract`).
-///
-/// Search, Settings, health and the provider menus pick it up from the
-/// registry with no further changes.
+/// docs/adding-a-provider.md has the steps, and `providers/made_up.rs` is a
+/// small complete example. In short: its part of `provider-catalog.json`, a
+/// module here with one line in [`OPTIONAL_PROVIDERS`], and the code that reads
+/// its addresses in `src/lib/provider-definitions.ts`. Tests on both sides fail
+/// when these disagree. Search, Settings, health, downloads and the provider
+/// menus need no changes.
 pub trait ProviderAdapter: Send + Sync {
     fn entry(&self) -> ProviderEntry;
 
@@ -563,8 +505,8 @@ struct OptionalProvider {
 }
 
 /// Every provider besides Anime3rb, in Settings order (the registry keeps it).
-/// Adding a provider is one module plus one line here (and its entry in
-/// src/lib/provider-definitions.ts); see [`ProviderAdapter`].
+/// It is also the order of provider-catalog.json. See [`ProviderAdapter`] for
+/// how to add one.
 const OPTIONAL_PROVIDERS: &[OptionalProvider] = &[
     OptionalProvider { id: "cno", flag: cno::ENABLE_FLAG, adapter: || Box::new(cno::CnoAdapter) },
     OptionalProvider { id: "topcinema", flag: topcinema::ENABLE_FLAG, adapter: || Box::new(topcinema::TopCinemaAdapter) },
@@ -635,6 +577,23 @@ mod contract_tests {
             Box::pin(async move { Ok(work) })
         }
     }
+
+    const EVERYTHING: Capabilities = Capabilities {
+        movies: true,
+        series: true,
+        anime: true,
+        subtitles: true,
+        servers: true,
+        embeds: true,
+    };
+    const MOVIES_ONLY: Capabilities = Capabilities {
+        movies: true,
+        series: false,
+        anime: false,
+        subtitles: false,
+        servers: false,
+        embeds: false,
+    };
 
     fn fake(
         id: &str,
@@ -800,22 +759,12 @@ mod contract_tests {
     async fn two_fake_providers_pass_the_shared_contract_suite() {
         let full = fake(
             "fake-full",
-            Capabilities {
-                movies: true,
-                series: true,
-                anime: true,
-                subtitles: true,
-                servers: true,
-                embeds: true,
-            },
+            EVERYTHING,
             Some(work(MediaKind::Anime)),
         );
         let movies_only = fake(
             "fake-movies",
-            Capabilities {
-                movies: true,
-                ..Capabilities::none()
-            },
+            MOVIES_ONLY,
             None,
         );
 
@@ -827,7 +776,7 @@ mod contract_tests {
     fn registry_routes_by_provider_id_and_rejects_unknown_ids() {
         let mut registry = ProviderRegistry::new();
         registry
-            .register(fake("fake-full", Capabilities::anime3rb(), None))
+            .register(fake("fake-full", EVERYTHING, None))
             .unwrap();
 
         assert_eq!(registry.get("fake-full").unwrap().entry().id, "fake-full");
@@ -841,10 +790,7 @@ mod contract_tests {
         registry
             .register(fake(
                 "fake-movies",
-                Capabilities {
-                    movies: true,
-                    ..Capabilities::none()
-                },
+                MOVIES_ONLY,
                 None,
             ))
             .unwrap();
@@ -856,76 +802,65 @@ mod contract_tests {
         assert!(registry.supports("missing", Capability::Anime).is_err());
     }
 
+    #[tokio::test]
+    async fn every_optional_provider_passes_the_shared_contract_suite() {
+        // Anime3rb is left out: it asks its site before it looks at the URL.
+        for provider in OPTIONAL_PROVIDERS {
+            let adapter = (provider.adapter)();
+            assert_eq!(adapter.entry().id, provider.id);
+            assert_provider_contract(adapter.as_ref()).await;
+        }
+    }
+
+    /// provider-catalog.json is what the webview knows of the providers. It
+    /// names the registry's, in its order, with the same names and abilities.
     #[test]
-    fn anime3rb_adapter_is_registered_with_expected_capabilities() {
-        let adapter = registry().get(ANIME3RB_PROVIDER_ID).unwrap();
-        let entry = adapter.entry();
-
-        assert_eq!(entry.id, ANIME3RB_PROVIDER_ID);
-        assert!(entry.capabilities.movies);
-        assert!(entry.capabilities.series);
-        assert!(entry.capabilities.anime);
-        assert!(entry.capabilities.servers);
-        assert!(entry.capabilities.embeds);
-        assert!(!entry.capabilities.subtitles);
-    }
-
-    #[test]
-    fn cno_capabilities_match_its_catalog() {
-        let capabilities = Capabilities::cno();
-        assert!(capabilities.movies);
-        assert!(capabilities.series);
-        assert!(!capabilities.anime);
-        assert!(capabilities.subtitles);
-        assert!(capabilities.servers);
-        assert!(capabilities.embeds);
+    fn the_registry_matches_the_shared_catalogue() {
+        let entries = build_registry(|_| true).entries();
+        assert_eq!(catalog::ids(), entries.iter().map(|entry| entry.id.as_str()).collect::<Vec<_>>());
+        for entry in entries {
+            assert_eq!(entry, catalog::entry(&entry.id));
+        }
     }
 
     #[tokio::test]
-    async fn cno_adapter_passes_the_shared_contract_suite() {
-        assert_provider_contract(&cno::CnoAdapter).await;
-    }
+    async fn a_made_up_provider_works_through_the_contract_alone() {
+        let harbor = || Box::new(made_up::HarborAdapter { shows_are_down: false });
+        assert_provider_contract(harbor().as_ref()).await;
+        let mut registry = ProviderRegistry::new();
+        registry.register(harbor()).unwrap();
+        assert_eq!(registry.image_provider("img.harbor.example"), Some("harbor"));
+        let adapter = registry.get("harbor").unwrap();
+        assert!(adapter.health_check().await.is_ok());
 
-    #[test]
-    fn topcinema_capabilities_match_its_catalog() {
-        let capabilities = Capabilities::topcinema();
-        assert!(capabilities.movies);
-        assert!(capabilities.series);
-        assert!(!capabilities.anime);
-        assert!(!capabilities.subtitles);
-        assert!(capabilities.servers);
-        assert!(capabilities.embeds);
-    }
+        let home = adapter.home().await.unwrap();
+        assert!(home.warnings.is_empty());
+        assert_eq!(home.rails.iter().map(|rail| rail.title.as_str()).collect::<Vec<_>>(), ["Movies", "Series"]);
+        for kind in adapter.browse_filters().await.unwrap().types {
+            assert_eq!(adapter.browse(1, None, Some(kind.value), None, None).await.unwrap().items.len(), 1);
+        }
 
-    #[tokio::test]
-    async fn topcinema_adapter_passes_the_shared_contract_suite() {
-        assert_provider_contract(&topcinema::TopCinemaAdapter).await;
-    }
+        let found = adapter.search("lanterns".to_owned()).await.unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "Paper Lanterns");
+        let show = adapter.anime(found[0].url.clone()).await.unwrap();
+        assert_eq!(show.work.id, "harbor:show:paper-lanterns");
+        assert_eq!(show.episodes.iter().map(|episode| (episode.season_number, episode.number)).collect::<Vec<_>>(), [(Some(2), 1), (Some(2), 2)]);
+        let items = adapter.playback_items(show.work).await.unwrap().unwrap();
+        assert_eq!(items[1].url, "https://harbor.example/watch/paper-lanterns-2/");
 
-    #[test]
-    fn wyn_capabilities_match_its_catalog() {
-        let capabilities = Capabilities::wyn();
-        assert!(capabilities.movies);
-        assert!(capabilities.series);
-        assert!(!capabilities.anime);
-        assert!(!capabilities.subtitles);
-        assert!(capabilities.servers);
-        assert!(capabilities.embeds);
-    }
-
-    #[tokio::test]
-    async fn wyn_adapter_passes_the_shared_contract_suite() {
-        assert_provider_contract(&wyn::WynAdapter).await;
+        let film = adapter.work("https://harbor.example/film/quiet-tide/".to_owned()).await.unwrap().unwrap();
+        assert_eq!(film.kind, MediaKind::Movie);
+        assert_eq!(adapter.playback_items(film).await.unwrap().unwrap().len(), 1);
+        assert!(adapter.work("https://elsewhere.example/film/quiet-tide/".to_owned()).await.is_err());
     }
 
     #[tokio::test]
-    async fn qesset_adapter_passes_the_shared_contract_suite() {
-        assert_provider_contract(&qesset::QessetAdapter).await;
-    }
-
-    #[tokio::test]
-    async fn youtube_adapter_passes_the_shared_contract_suite() {
-        assert_provider_contract(&youtube::YouTubeAdapter).await;
+    async fn a_made_up_provider_shows_what_is_left_when_part_of_it_is_down() {
+        let home = made_up::HarborAdapter { shows_are_down: true }.home().await.unwrap();
+        assert_eq!(home.rails.len(), 1);
+        assert_eq!(home.warnings.len(), 1);
+        assert!(shared::for_people("Harbor", home.warnings[0].clone()).contains("having trouble"));
     }
 
     #[test]
@@ -943,61 +878,14 @@ mod contract_tests {
 
     #[test]
     fn the_registry_keeps_registration_order() {
-        let ids: Vec<String> = build_registry(|_| true).entries().into_iter().map(|entry| entry.id).collect();
-        assert_eq!(ids, ["anime3rb", "cno", "topcinema", "akwam", "arabseed", "wyn", "qesset", "youtube"]);
-
         let mut registry = ProviderRegistry::new();
         for id in ["zeta", "alpha", "mid"] {
-            registry.register(fake(id, Capabilities::anime3rb(), None)).unwrap();
+            registry.register(fake(id, EVERYTHING, None)).unwrap();
         }
         let ids: Vec<String> = registry.entries().into_iter().map(|entry| entry.id).collect();
         assert_eq!(ids, ["zeta", "alpha", "mid"]);
-        assert!(registry.register(fake("alpha", Capabilities::anime3rb(), None)).is_err());
-        assert!(registry.register(fake("  ", Capabilities::anime3rb(), None)).is_err());
-    }
-
-    /// The webview keeps its own list of providers for URL recognition
-    /// (src/lib/provider-definitions.ts). It must name the same providers as
-    /// the registry, with the same names and anime flag, in the same order.
-    #[test]
-    fn frontend_definitions_match_the_registry() {
-        const DEFINITIONS: &str = include_str!("../../src/lib/provider-definitions.ts");
-        let definition = regex::Regex::new(
-            r#"(?m)^const (\w+): ProviderDefinition = \{\s*id: "([^"]+)",\s*name: "([^"]+)",\s*anime: (true|false),"#,
-        )
-        .unwrap();
-        let defined: Vec<(String, String, String, bool)> = definition
-            .captures_iter(DEFINITIONS)
-            .map(|found| (found[1].to_owned(), found[2].to_owned(), found[3].to_owned(), &found[4] == "true"))
-            .collect();
-        let order = regex::Regex::new(r"PROVIDER_DEFINITIONS: readonly ProviderDefinition\[\] = \[([^\]]*)\]")
-            .unwrap()
-            .captures(DEFINITIONS)
-            .expect("PROVIDER_DEFINITIONS is declared")[1]
-            .split(',')
-            .map(|name| name.trim().to_owned())
-            .filter(|name| !name.is_empty())
-            .collect::<Vec<_>>();
-
-        let listed: Vec<&(String, String, String, bool)> = order
-            .iter()
-            .map(|variable| {
-                defined
-                    .iter()
-                    .find(|(name, ..)| name == variable)
-                    .unwrap_or_else(|| panic!("no definition named {variable}"))
-            })
-            .collect();
-        let entries = build_registry(|_| true).entries();
-        assert_eq!(
-            listed.iter().map(|(_, id, ..)| id.as_str()).collect::<Vec<_>>(),
-            entries.iter().map(|entry| entry.id.as_str()).collect::<Vec<_>>(),
-            "provider-definitions.ts lists the registry's providers in its order"
-        );
-        for (entry, (_, id, name, anime)) in entries.iter().zip(listed) {
-            assert_eq!(&entry.name, name, "{id}: display names match");
-            assert_eq!(entry.capabilities.anime, *anime, "{id}: the anime flag matches its capabilities");
-        }
+        assert!(registry.register(fake("alpha", EVERYTHING, None)).is_err());
+        assert!(registry.register(fake("  ", EVERYTHING, None)).is_err());
     }
 
     struct SlowProbe {
@@ -1007,7 +895,7 @@ mod contract_tests {
 
     impl ProviderAdapter for SlowProbe {
         fn entry(&self) -> ProviderEntry {
-            ProviderEntry { id: self.id.to_owned(), name: self.id.to_owned(), capabilities: Capabilities::anime3rb() }
+            ProviderEntry { id: self.id.to_owned(), name: self.id.to_owned(), capabilities: EVERYTHING }
         }
 
         fn health_check(&self) -> AdapterFuture<'_, ()> {

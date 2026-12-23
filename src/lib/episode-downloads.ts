@@ -6,7 +6,8 @@ import { ACCOUNT_CHANGE_EVENT, getCurrentAccountId, keptProfileIds } from "./acc
 import type { Anime, Episode, EpisodeData } from "./api";
 import { mediaIdentityFromUrl, providerIdFromUrl, sameMediaIdentity } from "./media-identity";
 import { unframe } from "./music-api";
-import { currentProviderUrl } from "./provider-definitions";
+import { currentProviderUrl, knownProvider } from "./provider-definitions";
+import { DEFAULT_PROVIDER_ID } from "./provider-selection";
 import { keptStreamUrl } from "./cno-media-loader";
 import { IS_IOS } from "./platform";
 import { DOWNLOADS_MOVED_EVENT, episodeRecords as transaction } from "./profile-downloads";
@@ -127,10 +128,9 @@ function ready(): Promise<void> {
   return loading;
 }
 
-/** CNo is missing: it only has other sites' players, which give no file. */
-const DOWNLOAD_PROVIDERS = new Set(["anime3rb", "topcinema", "akwam", "arabseed", "wyn", "qesset"]);
+const downloadsOf = (url: string) => knownProvider(providerIdFromUrl(url))?.downloads ?? "none";
 
-export const canDownloadEpisode = (url: string) => !IS_IOS && DOWNLOAD_PROVIDERS.has(providerIdFromUrl(url) ?? "");
+export const canDownloadEpisode = (url: string) => !IS_IOS && downloadsOf(url) !== "none";
 
 export const episodeDownloadOptions = (url: string) =>
   invoke<EpisodeDownloadOption[]>("episode_download_options", { url, provider: providerIdFromUrl(url) });
@@ -155,7 +155,7 @@ export async function downloadedEpisode(address: string): Promise<EpisodeData | 
       src,
       target: { type: "direct", url: src },
       mime: isStream ? "application/vnd.apple.mpegurl" : "video/mp4",
-      providerId: providerIdFromUrl(url) ?? "anime3rb",
+      providerId: providerIdFromUrl(url) ?? DEFAULT_PROVIDER_ID,
       serverId: "downloads",
       serverName: "On this device",
     }],
@@ -238,7 +238,8 @@ async function fetchFile(job: EpisodeJob, link: string, progress: (received: num
   }
 }
 
-const isAnime3rb = (url: string) => providerIdFromUrl(url) === "anime3rb";
+/** The site has download links of its own (Anime3rb), so no server is looked for. */
+const hasOwnLinks = (url: string) => downloadsOf(url) === "links";
 
 async function keep(job: EpisodeJob, accountId: string) {
   const { file, anime, episode, res } = job;
@@ -246,7 +247,7 @@ async function keep(job: EpisodeJob, accountId: string) {
   const progress = (received: number, total?: number) => {
     if (mine()) patchJob(file, { status: "downloading", received, ...(total ? { total } : {}) });
   };
-  const { size, kind } = isAnime3rb(episode.url)
+  const { size, kind } = hasOwnLinks(episode.url)
     ? await fetchFromAnime3rb(job, progress, (total) => { if (mine()) patchJob(file, { total }); })
     : await fetchFromServers(job, progress);
   // The video matters; a missing cover doesn't fail it.
@@ -280,7 +281,7 @@ const work = oneAtATime(async () => {
   const job = state.jobs.find((entry) => entry.status === "waiting");
   if (!job || !account) return false;
   const accountId = account;
-  patchJob(job.file, { status: isAnime3rb(job.episode.url) ? "checking" : "finding", received: 0, total: null, error: undefined });
+  patchJob(job.file, { status: hasOwnLinks(job.episode.url) ? "checking" : "finding", received: 0, total: null, error: undefined });
   try {
     await keep(job, accountId);
   } catch (error) {
@@ -325,7 +326,7 @@ export function cancelEpisode(file: string) {
     return;
   }
   cancelled.add(file);
-  if (!isAnime3rb(job.episode.url)) void invoke("episode_save_cancel", { id: file }).catch(() => undefined);
+  if (!hasOwnLinks(job.episode.url)) void invoke("episode_save_cancel", { id: file }).catch(() => undefined);
   else if (window.Anime3rbAndroid?.cancelEpisodeDownload) window.Anime3rbAndroid.cancelEpisodeDownload(file);
   else void invoke("episode_download_cancel", { id: file }).catch(() => undefined);
 }

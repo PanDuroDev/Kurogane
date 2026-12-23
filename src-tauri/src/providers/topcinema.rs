@@ -31,11 +31,15 @@
 
 use crate::scrape::parsing::urls::plain_https;
 use crate::providers::{
-    AdapterFuture, Capabilities, MediaKind, MediaWork, PlaybackItem, PlaybackOffer,
+    AdapterFuture, MediaKind, MediaWork, PlaybackItem, PlaybackOffer,
     ProviderAdapter, ProviderEntry,
 };
+use crate::providers::shared::{
+    self, clean_text, decode, digits, episode_items, first_attr, first_text, home_of,
+    leading_number, movie_item, movies_and_series, offers_by_host, text_of,
+};
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
-use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Rail, Season};
+use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Season};
 use dom_query::{Document, Selection};
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
@@ -127,7 +131,7 @@ where
 /// Posters live under the site's own uploads folder. Saved items may still
 /// name a poster on an earlier host.
 pub(crate) fn is_image_host(host: &str) -> bool {
-    SITE.owns_image_host(host) || ALIAS_HOSTS.contains(&host)
+    SITE.owns_image_host(host) || is_alias_host(host)
 }
 
 /// Posters were not loading at all: the image command had no TopCinema route,
@@ -156,31 +160,14 @@ pub fn provider_enabled() -> bool {
 
 pub(crate) const ENABLE_FLAG: &str = "ANIME3RB_ENABLE_TOPCINEMA_PROVIDER";
 
-fn decode(value: &str) -> String {
-    urlencoding::decode(value)
-        .map(|decoded| decoded.into_owned())
-        .unwrap_or_else(|_| value.to_owned())
-}
-
-fn clean_text(value: &str) -> String {
-    value.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 /// The site moves often: topcinema.guru, then topcineema.com, on 2026-12-17
 /// topcineema.net and topcineema.co within hours, and web.topcineema.com by
 /// 2026-12-22. Every path stays the same, and favourites, history and
 /// downloads still hold the old links, so all of them become links to
-/// [`HOST`]. `topcinema` in src/lib/provider-definitions.ts has the same list.
-const ALIAS_HOSTS: [&str; 8] = [
-    "web.topcineema.com",
-    "www.topcineema.co",
-    "topcineema.net",
-    "www.topcineema.net",
-    "topcineema.com",
-    "www.topcineema.com",
-    "topcinema.guru",
-    "www.topcinema.guru",
-];
+/// [`HOST`]. The earlier addresses are `aliasHosts` in provider-catalog.json.
+fn is_alias_host(host: &str) -> bool {
+    crate::providers::catalog::is_alias_host(TOPCINEMA_PROVIDER_ID, host)
+}
 
 fn site_url(value: &str) -> Option<reqwest::Url> {
     let mut parsed = reqwest::Url::parse(value)
@@ -188,7 +175,7 @@ fn site_url(value: &str) -> Option<reqwest::Url> {
         .ok()?;
     if parsed
         .host_str()
-        .is_some_and(|host| is_own_host(host) || ALIAS_HOSTS.contains(&host))
+        .is_some_and(|host| is_own_host(host) || is_alias_host(host))
     {
         parsed.set_host(Some(HOST)).ok()?;
     }
@@ -277,31 +264,6 @@ fn watch_url(post: &reqwest::Url) -> reqwest::Url {
 
 fn absolute_site_url(value: &str) -> Option<String> {
     site_url(value).map(|url| url.to_string())
-}
-
-fn text_of(node: &Selection<'_>) -> String {
-    clean_text(&node.text().to_string())
-}
-
-/// The first non-empty text among `selectors`, tried in order. One combined
-/// selector would return the first match in document order, which on this
-/// theme is an empty schema.org `h1`.
-fn first_text(document: &Document, selectors: &[&str]) -> Option<String> {
-    selectors.iter().find_map(|selector| {
-        document
-            .select(selector)
-            .iter()
-            .map(|node| text_of(&node))
-            .find(|text| !text.is_empty())
-    })
-}
-
-fn first_attr(document: &Document, selector: &str, attribute: &str) -> Option<String> {
-    document.select(selector).iter().find_map(|node| {
-        node.attr(attribute)
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-    })
 }
 
 /// The lazy-loaded poster of a card. `src` holds the theme's placeholder
@@ -401,16 +363,6 @@ fn parse_work(url: &str, html: &str) -> Result<MediaWork, String> {
     })
 }
 
-/// The first run of digits in `value`, Arabic-Indic digits included.
-fn digits(value: &str) -> Option<u32> {
-    let number: String = value
-        .chars()
-        .skip_while(|character| ascii_digit(*character).is_none())
-        .map_while(ascii_digit)
-        .collect();
-    number.parse().ok()
-}
-
 fn parse_cards(html: &str, flow: &'static str) -> Result<Vec<Card>, String> {
     let document = Document::from(html);
     // Listing pages carry exactly one Posts--List; detail pages add a related
@@ -501,27 +453,6 @@ async fn get_page(path: &str) -> Result<String, String> {
     follow_move(|| async { SITE.get(&live_url(&url)?).await }).await
 }
 
-fn ascii_digit(character: char) -> Option<char> {
-    match character {
-        '0'..='9' => Some(character),
-        '٠'..='٩' => char::from_u32(character as u32 - 0x0660 + 0x30),
-        '۰'..='۹' => char::from_u32(character as u32 - 0x06f0 + 0x30),
-        _ => None,
-    }
-}
-
-/// The number written right after a marker word ("الحلقة 12", "الحلقة-7-…").
-/// Only the first run of digits counts, and only when it follows the marker
-/// directly: "الحلقة 7 الموسم 2" is 7 and "-7-مترجمة-1080p" is 7 (all digits
-/// used to be joined into 72 and 71080). For "12.5" this reads 12.
-fn leading_number(value: &str) -> Option<u32> {
-    let rest = value.trim_start_matches(|character: char| {
-        character.is_whitespace() || matches!(character, '-' | '_' | ':' | '.')
-    });
-    let number: String = rest.chars().map_while(ascii_digit).collect();
-    number.parse::<u32>().ok().filter(|number| *number > 0)
-}
-
 fn episode_number(label: &str, url: &str) -> Option<u32> {
     let decoded = decode(url);
     label
@@ -534,49 +465,9 @@ fn episode_number(label: &str, url: &str) -> Option<u32> {
         })
 }
 
-fn ordinal_unit(word: &str) -> Option<u32> {
-    let word = word.replace(['أ', 'إ', 'آ'], "ا");
-    Some(match word.as_str() {
-        "الاول" | "الحادي" => 1,
-        "الثاني" => 2,
-        "الثالث" => 3,
-        "الرابع" => 4,
-        "الخامس" => 5,
-        "السادس" => 6,
-        "السابع" => 7,
-        "الثامن" => 8,
-        "التاسع" => 9,
-        _ => return None,
-    })
-}
-
-/// Reads "الموسم-2", "الموسم الثاني", "الموسم-الثاني-عشر" (12) and so on.
-/// Matching whole words matters: "الثاني عشر" used to read as season 2.
-fn season_number(url: &str) -> u32 {
-    let decoded = decode(url);
-    let Some((_, rest)) = decoded.split_once("الموسم") else {
-        return 1;
-    };
-    let mut words = rest
-        .split(|character: char| character.is_whitespace() || matches!(character, '-' | '_' | '/'))
-        .filter(|word| !word.is_empty());
-    let Some(first) = words.next() else {
-        return 1;
-    };
-    if let Some(number) = leading_number(first) {
-        return number;
-    }
-    let normalized = first.replace(['أ', 'إ', 'آ'], "ا");
-    match normalized.as_str() {
-        "العاشر" => return 10,
-        "العشرون" | "العشرين" => return 20,
-        _ => {}
-    }
-    match (ordinal_unit(first), words.next()) {
-        (Some(unit), Some("عشر")) => 10 + unit,
-        (Some(unit), _) if normalized != "الحادي" => unit,
-        _ => 1,
-    }
+/// The season a title or slug names; one without a season is season 1.
+fn season_number(value: &str) -> u32 {
+    shared::season_number(value).unwrap_or(1)
 }
 
 /// One season card from `section.allseasonss`.
@@ -961,31 +852,6 @@ async fn resolve_servers(watch: &reqwest::Url, mut servers: Vec<ServerEntry>) ->
     servers
 }
 
-fn offers_from_sources(sources: Vec<Source>) -> Vec<PlaybackOffer> {
-    sources
-        .into_iter()
-        .map(|source| {
-            let server = reqwest::Url::parse(&source.src)
-                .ok()
-                .and_then(|url| url.host_str().map(str::to_owned));
-            let embed = matches!(source.target, PlaybackTarget::Embed { .. });
-            PlaybackOffer {
-                label: source.label,
-                resolution: None,
-                url: source.src,
-                mime: source.mime,
-                headers: source.headers,
-                referer: source.referer,
-                server,
-                embed,
-                subtitles: source.subtitles,
-                audio_tracks: source.audio_tracks,
-                transcript: source.transcript,
-            }
-        })
-        .collect()
-}
-
 /// What the episodes of one series share in a listing: the title before the
 /// episode marker, without its season.
 fn series_group(card: &Card) -> Option<String> {
@@ -1067,7 +933,7 @@ async fn series_of_episodes(cards: &[Card]) -> HashMap<String, Card> {
             series_card(&html, &card).map(|series| (group, series))
         })
         .collect();
-    let looked_up = crate::providers::arabseed::parallel(lookups).await;
+    let looked_up = shared::parallel(lookups).await;
     for (group, series) in looked_up.into_iter().flatten().flatten() {
         if let Ok(mut known) = known_series().lock() {
             if known.len() >= MAX_KNOWN_SERIES {
@@ -1181,30 +1047,16 @@ async fn fetch_home() -> Result<Home, String> {
         fetch_listing_page("movies", 1, None),
         fetch_listing_page("series", 1, None),
     );
-    let mut movies = movies?;
-    let mut series = series?;
-    movies.truncate(HOME_SHELF);
-    series.truncate(HOME_SHELF);
-    let mut rails = Vec::new();
-    if !movies.is_empty() {
-        rails.push(Rail {
-            title: "Movies".to_owned(),
-            items: movies,
-        });
-    }
-    if !series.is_empty() {
-        rails.push(Rail {
-            title: "Series".to_owned(),
-            items: series,
-        });
-    }
-    if rails.is_empty() {
-        return Err("TopCinema home returned no titles".to_owned());
-    }
-    Ok(Home {
-        rails,
-        warnings: Vec::new(),
-    })
+    let shelf = |cards: Result<Vec<Card>, String>| {
+        cards.map(|mut cards| {
+            cards.truncate(HOME_SHELF);
+            cards
+        })
+    };
+    home_of(
+        vec![("Movies", shelf(movies)), ("Series", shelf(series))],
+        || "TopCinema home returned no titles".to_owned(),
+    )
 }
 
 async fn fetch_browse(
@@ -1338,41 +1190,21 @@ async fn fetch_episode(url: &str) -> Result<EpisodeData, String> {
 
 async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, String> {
     if work.kind == MediaKind::Movie {
-        return Ok(vec![PlaybackItem {
-            id: format!("{}:movie", work.id),
-            work_id: work.id.clone(),
-            number: 1,
-            title: work.title.clone(),
-            url: work.url.clone(),
-        }]);
+        return Ok(vec![movie_item(work)]);
     }
 
     let detail = fetch_detail(&work.url).await?;
     if detail.episodes.is_empty() {
         return Err("TopCinema series returned no episodes".to_owned());
     }
-    Ok(detail
-        .episodes
-        .into_iter()
-        .map(|episode| PlaybackItem {
-            id: episode.id,
-            work_id: work.id.clone(),
-            number: episode.number,
-            title: episode.name,
-            url: episode.url,
-        })
-        .collect())
+    Ok(episode_items(&work.id, detail.episodes))
 }
 
 pub struct TopCinemaAdapter;
 
 impl ProviderAdapter for TopCinemaAdapter {
     fn entry(&self) -> ProviderEntry {
-        ProviderEntry {
-            id: TOPCINEMA_PROVIDER_ID.to_owned(),
-            name: "TopCinema".to_owned(),
-            capabilities: Capabilities::topcinema(),
-        }
+        crate::providers::catalog::entry(TOPCINEMA_PROVIDER_ID)
     }
 
     fn health_check(&self) -> AdapterFuture<'_, ()> {
@@ -1391,16 +1223,7 @@ impl ProviderAdapter for TopCinemaAdapter {
         Box::pin(async {
             Ok(crate::scrape::BrowseFilterOptions {
                 genres: Vec::new(),
-                types: vec![
-                    crate::scrape::BrowseFilterOption {
-                        value: "movies".to_owned(),
-                        label: "Movies".to_owned(),
-                    },
-                    crate::scrape::BrowseFilterOption {
-                        value: "series".to_owned(),
-                        label: "Series".to_owned(),
-                    },
-                ],
+                types: movies_and_series(),
             })
         })
     }
@@ -1471,7 +1294,7 @@ impl ProviderAdapter for TopCinemaAdapter {
     ) -> AdapterFuture<'_, Option<Vec<PlaybackOffer>>> {
         Box::pin(async move {
             let playback = fetch_episode(&item.url).await?;
-            Ok(Some(offers_from_sources(playback.sources)))
+            Ok(Some(offers_by_host(playback.sources)))
         })
     }
 }
@@ -1925,7 +1748,7 @@ mod tests {
             "https://down.vidtube.one/embed-1a4247ufqyva.html"
         );
 
-        let offers = offers_from_sources(sources);
+        let offers = offers_by_host(sources);
         assert_eq!(offers.len(), 8);
         assert!(offers.iter().all(|offer| offer.embed));
         assert!(offers.iter().all(|offer| offer.mime.is_none()));
@@ -2073,7 +1896,7 @@ mod tests {
     #[test]
     fn old_links_move_to_the_current_host() {
         let slug = "%d9%85%d8%b3%d9%84%d8%b3%d9%84-death-inc";
-        for host in ALIAS_HOSTS {
+        for host in crate::providers::catalog::alias_hosts(TOPCINEMA_PROVIDER_ID) {
             let series = work_url(&format!("https://{host}/series/{slug}/"))
                 .unwrap_or_else(|| panic!("{host} series link is rewritten"));
             assert_eq!(series.as_str(), format!("{BASE}/series/{slug}/"));

@@ -16,10 +16,11 @@ import {
   latestContinueWatchingProgress,
   progressEntriesForAnime,
 } from "../lib/continue-watching";
-import { animeUrlForEpisode as animeUrlFor, episodeNumber } from "../lib/episode-url";
+import { animeUrlForEpisode as animeUrlFor, episodeNamesTitle, episodeNumber } from "../lib/episode-url";
 import { HomeSkeleton, Rail } from "../components/anime/Catalog";
 import ProviderPicker from "../components/anime/ProviderPicker";
 import { providerSection, SECTION_NAMES, type ProviderSection } from "../lib/provider-definitions";
+import { DEFAULT_PROVIDER_ID } from "../lib/provider-selection";
 import { useSectionProvider } from "../lib/use-registered-providers";
 import { Button } from "../ui/Button";
 import { ErrorState } from "../ui/EmptyState";
@@ -181,7 +182,8 @@ function Shelves({ section, provider, open, resume, browseTo }: {
 
   // "Because you watched": more from the main genre of the latest title.
   const lastWatched = watching[0];
-  const lastWatchedAnimeUrl = lastWatched && (!lastWatched.providerId || lastWatched.providerId === "anime3rb")
+  // Only from the provider on this page: its genres are the ones the shelf is looked up by.
+  const lastWatchedAnimeUrl = lastWatched && episodeNamesTitle(lastWatched) && (lastWatched.providerId || DEFAULT_PROVIDER_ID) === provider
     ? animeUrlFor(lastWatched.url)
     : null;
   useEffect(() => {
@@ -193,7 +195,7 @@ function Shelves({ section, provider, open, resume, browseTo }: {
         const details = await fetchAnime(lastWatchedAnimeUrl);
         const genre = (details?.genres ?? []).map((label) => genreValueForLabel(filters, label)).find(Boolean);
         if (!genre) return;
-        const result = await browse(1, { genre, catalogType: null }, null, null, "anime3rb");
+        const result = await browse(1, { genre, catalogType: null }, null, null, provider);
         const items = shelfItems(result?.items ?? [], details.url || lastWatchedAnimeUrl);
         if (live && items.length) {
           setBecause({
@@ -207,7 +209,7 @@ function Shelves({ section, provider, open, resume, browseTo }: {
       }
     })();
     return () => { live = false; };
-  }, [lastWatchedAnimeUrl, filters, lastWatched?.name]);
+  }, [lastWatchedAnimeUrl, filters, lastWatched?.name, provider]);
 
   const libraryShelf = useCallback((list: "watchlist" | "favorites"): Card[] =>
     library.entries
@@ -257,7 +259,7 @@ function Shelves({ section, provider, open, resume, browseTo }: {
           items={watching}
           progress={seen}
           open={(item) => {
-            if (!item.providerId || item.providerId === "anime3rb") {
+            if (episodeNamesTitle(item)) {
               resume(animeUrlFor(item.url), episodeNumber(item.url));
               return;
             }
