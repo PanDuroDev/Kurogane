@@ -362,7 +362,7 @@ export default function SettingsScreen({
           <SwitchRow title="Skip and Next buttons" {...skipButtons} />
           <SwitchRow
             title="App player controls"
-            description="Used instead of a server's own controls, where it allows that."
+            description="Where the server allows."
             {...appControls}
           />
           <SwitchRow title="Cinematic light" description="A glow around the video." {...cinematicLight} />
