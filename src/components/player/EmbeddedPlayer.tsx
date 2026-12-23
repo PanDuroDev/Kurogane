@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { embedAddress, fullscreenState, readEmbedMessage, speaksItsOwnWords, volumeCommand } from "../../lib/embed-messages";
+import { embedAddress, fullscreenState, lookCommand, readEmbedMessage, speaksItsOwnWords, volumeCommand } from "../../lib/embed-messages";
 import {
   isAllowedEmbeddedPlayerTarget,
   type EmbeddedPlaybackTarget,
@@ -291,6 +291,10 @@ function PlayerJsEmbed({
 
       const said = readEmbedMessage(target.provider, event.data);
       if (said) {
+        if (said.type === "listening") {
+          tell(lookCommand(target.provider));
+          return;
+        }
         if (said.type === "fullscreen") {
           onFullscreenRef.current?.();
           return;

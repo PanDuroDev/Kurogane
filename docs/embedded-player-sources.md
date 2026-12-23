@@ -47,8 +47,8 @@ sandbox, so they run without one, and each reports progress in its own messages
 (`src/lib/embed-messages.ts`). CineSrc offers to be controlled from outside, so
 **App player controls** in Settings can replace its controls. VidFast obeys only
 websites it has verified, and ani.pm asks that nothing covers its player: both keep
-theirs. VidFast's is dressed like the app's through its public options, and its
-full screen button fills the screen with the app's player.
+theirs. VidFast's is dressed like the app's, icons too, through its public options and one
+stylesheet (`src/lib/vidfast-look.ts`), and its full screen button fills the screen with the app's player.
 
 Matching is exact. A subdomain, lookalike suffix, non-HTTPS URL, credentialed
 URL, non-default port or URL fragment is rejected. The Rust parser marks an

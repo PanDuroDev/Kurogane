@@ -468,6 +468,12 @@ describe("players with words of their own", () => {
     expect(sent.args[0]).toBeLessThan(0.8);
   });
 
+  it("dresses VidFast as soon as it listens", () => {
+    const { say, postMessage, origin } = open("vidfast", "https://vidfast.vc/movie/7");
+    say({ type: "PLAYER_EVENT", data: { event: "ready", stage: "bridge" } });
+    expect(postMessage).toHaveBeenCalledWith({ command: "setStyle", css: expect.stringContaining(".vf-button") }, origin);
+  });
+
   it("fills the screen with the app's player from VidFast's button, and tells it so", () => {
     const onFullscreen = vi.fn();
     const { say, postMessage, origin, update } = open("vidfast", "https://vidfast.vc/movie/7", { onFullscreen });

@@ -12,7 +12,7 @@ describe("embedded players that do not speak Player.js", () => {
     expect(readEmbedMessage("cinesrc", { type: "cinesrc:timeupdate", ...place })).toEqual(time);
     expect(readEmbedMessage("cinesrc", { type: "cinesrc:error", error: "x" })).toBeNull();
     expect(readEmbedMessage("vidfast", { type: "PLAYER_EVENT", data: { event: "timeupdate", ...place } })).toEqual(time);
-    expect(readEmbedMessage("vidfast", { type: "PLAYER_EVENT", data: { event: "ready", stage: "bridge" } })).toBeNull();
+    expect(readEmbedMessage("vidfast", { type: "PLAYER_EVENT", data: { event: "ready", stage: "bridge" } })).toEqual({ type: "listening" });
     expect(readEmbedMessage("vidfast", { type: "PLAYER_EVENT", data: { event: "error", fatal: true } })).toEqual({ type: "error" });
     expect(readEmbedMessage("ani", { ns: "anipm.player", v: 1, event: "timeupdate", data: place })).toEqual(time);
     expect(readEmbedMessage("ani", { ns: "anipm.player", v: 1, event: "ended", data: {} })).toEqual({ type: "ended" });

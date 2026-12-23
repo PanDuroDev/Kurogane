@@ -1,5 +1,6 @@
 import type { EmbeddedPlaybackTarget } from "./embedded-player";
 import { isRecord } from "./values.ts";
+import { VIDFAST_OPTIONS, vidfastStyle } from "./vidfast-look.ts";
 
 /*
  * What CNo's embedded players say of themselves. None of them speaks Player.js,
@@ -12,6 +13,8 @@ export type EmbedMessage =
   | { type: "next" | "elsewhere" }
   /** Its full screen button, when that is left to the app. */
   | { type: "fullscreen" }
+  /** It listens now, before there is anything to play. */
+  | { type: "listening" }
   /** 0 to 100, as Player.js has it. */
   | { type: "volume"; level: number }
   | { type: "time"; position: number; duration: number };
@@ -33,7 +36,7 @@ const READERS: Record<string, (message: Record<string, unknown>) => EmbedMessage
     if (message.type === "vidfast:fullscreen-click") return { type: "fullscreen" };
     if (message.type !== "PLAYER_EVENT" || !isRecord(message.data)) return null;
     const { event, stage, fatal } = message.data;
-    if (event === "ready") return stage === "media" ? { type: "ready" } : null;
+    if (event === "ready") return { type: stage === "media" ? "ready" : "listening" };
     if (event === "error") return fatal === true ? { type: "error" } : null;
     return common(event, message.data);
   },
@@ -78,24 +81,10 @@ export function fullscreenState(provider: string, fullscreen: boolean): Record<s
   return provider === "vidfast" ? { type: "vidfast:fullscreen-state", fullscreen } : null;
 }
 
-/**
- * VidFast takes commands only from websites it has verified, but anyone may
- * dress it (https://docs.vidfast.vc/parameters). So it looks like the app's
- * player, and its Cast button leaves the corner where the app's settings are.
- */
-const VIDFAST_LOOK: Record<string, string> = {
-  theme: "ffffff",
-  font: "system-ui",
-  chromecastPosition: "top-left",
-  fullscreenBehavior: "external",
-  vars: JSON.stringify({
-    "menu-background": "rgba(30,30,32,.92)",
-    "menu-radius": "12px",
-    "button-radius": "50%",
-    "progress-height": "4px",
-  }),
-  css: ".vf-button svg{transform:scale(.72)}.vf-progress .MuiSlider-thumb{width:12px;height:12px}",
-};
+/** What a player that lets the app dress it is to wear. */
+export function lookCommand(provider: string): Record<string, unknown> | null {
+  return provider === "vidfast" ? vidfastStyle() : null;
+}
 
 /** The address to open, which is where these players take the place to start from. */
 export function embedAddress(target: EmbeddedPlaybackTarget, startAt: number): string {
@@ -114,7 +103,7 @@ export function embedAddress(target: EmbeddedPlaybackTarget, startAt: number): s
     // Both are on unless told otherwise.
     url.searchParams.set("autoNext", "false");
     url.searchParams.set("nextButton", "false");
-    for (const [name, value] of Object.entries(VIDFAST_LOOK)) url.searchParams.set(name, value);
+    for (const [name, value] of Object.entries(VIDFAST_OPTIONS)) url.searchParams.set(name, value);
     if (from) url.searchParams.set("startAt", from);
   } else if (from) {
     url.searchParams.set("start", from);
