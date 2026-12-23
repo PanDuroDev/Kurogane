@@ -39,7 +39,7 @@ vi.mock("../../lib/use-player-media-lifecycle", () => ({
   usePlayerMediaLifecycle: () => ({
     data: { sources: media.sources, poster: "", thumbs: "", thumbnail_page: "" },
     current: media.sources[media.source],
-    inAppYouTube: false,
+    inAppPlayer: false,
     error: "",
     playbackMessage: "",
     failedSources: [],

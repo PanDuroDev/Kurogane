@@ -225,7 +225,7 @@ downloaded only in the free qualities a provider offers, and servers that encryp
 | Provider | Content | Playback |
 | --- | --- | --- |
 | Anime3rb | Anime | App player |
-| CNo | Movies and series | Embedded players |
+| CNo | Movies and series | App player where the server allows it, otherwise its embedded player |
 | TopCinema | Movies and series | App player where the server allows it, otherwise its embedded player |
 | Akwam | Movies and series | App player |
 | ArabSeed | Movies and series | App player |
