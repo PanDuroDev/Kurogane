@@ -49,11 +49,9 @@ back to direct playback. The frontend repeats the check before rendering an
 iframe, and Tauri production and development frame-src policies contain only
 the same origins.
 
-Add a player only after its exact host has been reviewed. Put it in `embeds`, run
-`npm run providers:csp` for both Tauri CSP policies, and add it to
-`EMBEDDED_PLAYER_HOSTS` in the webview and to `scripts/test-csp.mjs`. A test fails
-while they differ. [adding-a-provider.md](adding-a-provider.md) has the whole
-procedure.
+Add a player only after its exact host has been reviewed. Put it in `embeds` and run
+`npm run providers:csp` for both Tauri CSP policies. A test fails while they differ.
+[adding-a-provider.md](adding-a-provider.md) has the whole procedure.
 
 ## Iframe restrictions
 

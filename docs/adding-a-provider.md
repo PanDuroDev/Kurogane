@@ -37,9 +37,8 @@ If it uses players that are not in `embeds` yet, review each exact host (see
 npm run providers:csp
 ```
 
-It writes both security policies in `src-tauri/tauri.conf.json`. For now, a new
-player also goes in `src/lib/embedded-player.ts`, and new player and media hosts
-in `scripts/test-csp.mjs`; tests fail until they match.
+It writes both security policies in `src-tauri/tauri.conf.json`. Tests fail
+until they match.
 
 ## 2. Read the site in Rust
 

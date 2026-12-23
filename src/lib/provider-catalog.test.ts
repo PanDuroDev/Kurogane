@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import tauriConfig from "../../src-tauri/tauri.conf.json";
 import catalog from "./provider-catalog.json";
-import { EMBEDDED_PLAYER_HOSTS } from "./embedded-player";
 import { MEDIA_HOST_ALLOWLIST } from "./media-hosts";
 import { withProviderHosts, type CspPolicy, type ProviderCatalog } from "./provider-csp";
 import {
@@ -71,12 +70,6 @@ describe("the provider catalogue", () => {
     for (const group of Object.values(catalog.embeds as ProviderCatalog["embeds"])) {
       for (const provider of group.providers ?? []) expect(ids).toContain(provider);
     }
-  });
-
-  it("names the players the webview lets into a frame", () => {
-    const groups = Object.fromEntries(Object.entries(catalog.embeds).map(([group, { hosts }]) => [group, [...hosts].sort()]));
-    const allowed = Object.fromEntries(Object.entries(EMBEDDED_PLAYER_HOSTS).map(([group, hosts]) => [group, [...hosts].sort()]));
-    expect(allowed).toEqual(groups);
   });
 
   it.each(["csp", "devCsp"] as const)("matches the security policy (%s); run `npm run providers:csp` if not", (name) => {

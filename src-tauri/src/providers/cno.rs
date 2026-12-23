@@ -15,11 +15,12 @@
 //! VidMario is the app's own addition, last in the list: it takes the same TMDB
 //! numbers as CNo's pages.
 
-use crate::providers::arabseed::parallel;
-use super::shared::{tmdb_player, TmdbVideo, VIDMARIO};
+use crate::providers::shared::{
+    episode_items, movie_item, movies_and_series, parallel, tmdb_player, TmdbVideo, VIDMARIO,
+};
 use crate::scrape::parsing::urls::plain_https;
 use crate::providers::{
-    AdapterFuture, Capabilities, MediaKind, MediaWork, PlaybackItem, PlaybackOffer, ProviderAdapter,
+    AdapterFuture, MediaKind, MediaWork, PlaybackItem, PlaybackOffer, ProviderAdapter,
     ProviderEntry, SubtitleTrack,
 };
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
@@ -558,10 +559,7 @@ async fn fetch_browse_filters() -> Result<crate::scrape::BrowseFilterOptions, St
     }
     Ok(crate::scrape::BrowseFilterOptions {
         genres,
-        types: vec![
-            crate::scrape::BrowseFilterOption { value: "movies".to_owned(), label: "Movies".to_owned() },
-            crate::scrape::BrowseFilterOption { value: "series".to_owned(), label: "Series".to_owned() },
-        ],
+        types: movies_and_series(),
     })
 }
 
@@ -592,13 +590,7 @@ fn parse_movie(value: &Value) -> Result<Anime, String> {
     let detail: MovieDetail =
         serde_json::from_value(value.clone()).map_err(|error| format!("Invalid CNo movie payload: {error}"))?;
     let work = media_work(&detail.title).ok_or_else(|| "CNo movie has an unsupported type".to_owned())?;
-    let playback_item = PlaybackItem {
-        id: format!("{}:movie", work.id),
-        work_id: work.id.clone(),
-        number: 1,
-        title: work.title.clone(),
-        url: work.url.clone(),
-    };
+    let playback_item = movie_item(&work);
     Ok(Anime {
         name: work.title.clone(),
         work,
@@ -1051,29 +1043,10 @@ async fn fetch_episode(url: &str) -> Result<EpisodeData, String> {
 async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, String> {
     let reference = parse_work_ref(&work.url).ok_or_else(|| "Unsupported CNo work URL".to_owned())?;
     match reference {
-        WorkRef::Movie(_) => Ok(vec![PlaybackItem {
-            id: format!("{}:movie", work.id),
-            work_id: work.id.clone(),
-            number: 1,
-            title: work.title.clone(),
-            url: work.url.clone(),
-        }]),
+        WorkRef::Movie(_) => Ok(vec![movie_item(work)]),
         WorkRef::Series(series) => {
             let detail = get_json(&format!("/api/tv/{series}")).await?;
-            let response: TvDetail = serde_json::from_value(detail)
-                .map_err(|error| format!("Invalid CNo tv payload: {error}"))?;
-            Ok(shown_episodes(&response.season_list, response.last_episode.as_ref())
-                .into_iter()
-                .flat_map(|(season, numbers)| {
-                    numbers.map(move |number| PlaybackItem {
-                        id: format!("{}:season:{}:episode:{}", work.id, season.number, number),
-                        work_id: work.id.clone(),
-                        number,
-                        title: format!("Episode {number}"),
-                        url: episode_url(series, season.number, number),
-                    })
-                })
-                .collect())
+            Ok(episode_items(&work.id, parse_tv(&detail, &HashMap::new())?.episodes))
         }
         WorkRef::Episode { .. } => Err("CNo episode URLs are not work details".to_owned()),
     }
@@ -1160,11 +1133,7 @@ pub struct CnoAdapter;
 
 impl ProviderAdapter for CnoAdapter {
     fn entry(&self) -> ProviderEntry {
-        ProviderEntry {
-            id: CNO_PROVIDER_ID.to_owned(),
-            name: "CNo".to_owned(),
-            capabilities: Capabilities::cno(),
-        }
+        crate::providers::catalog::entry(CNO_PROVIDER_ID)
     }
 
     fn health_check(&self) -> AdapterFuture<'_, ()> {
