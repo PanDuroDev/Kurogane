@@ -20,14 +20,15 @@
 //!
 //! The provider is on by default; `ANIME3RB_ENABLE_QESSET_PROVIDER=0` hides it.
 
+use crate::providers::shared::{clean_text, episode_items, home_of, movie_item};
 use crate::providers::site::Site;
 use crate::providers::{
-    AdapterFuture, Capabilities, MediaKind, MediaWork, PlaybackItem, PlaybackOffer, ProviderAdapter,
+    AdapterFuture, MediaKind, MediaWork, PlaybackItem, PlaybackOffer, ProviderAdapter,
     ProviderEntry,
 };
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
 use crate::scrape::parsing::urls::plain_https;
-use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Rail, Season};
+use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Season};
 use base64::Engine;
 use dom_query::{Document, Selection};
 use std::collections::{BTreeMap, HashSet};
@@ -36,9 +37,6 @@ use tauri::AppHandle;
 pub const QESSET_PROVIDER_ID: &str = "qesset";
 const HOST: &str = "qesset.net";
 const BASE: &str = "https://qesset.net";
-/// The site's earlier address, which its own pages still name in places.
-/// Mirrored by `aliasHosts` in src/lib/provider-definitions.ts.
-const ALIAS_HOSTS: &[&str] = &["qeseh.net"];
 /// The page that holds the servers' iframes, which they expect as Referer.
 const PLAYER_REFERER: &str = "https://qesen.net/";
 pub(crate) const ENABLE_FLAG: &str = "ANIME3RB_ENABLE_QESSET_PROVIDER";
@@ -59,10 +57,6 @@ const TYPES: [(&str, &str, &str); 4] = [
     ("complete", "Finished series", "category/alarshif"),
     ("movies", "Movies", "category/yeni-filmler"),
 ];
-
-fn clean_text(value: &str) -> String {
-    value.split_whitespace().collect::<Vec<_>>().join(" ")
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum PageKind {
@@ -114,7 +108,8 @@ fn site_url(value: &str) -> Option<reqwest::Url> {
     if !plain_https(&url) {
         return None;
     }
-    if ALIAS_HOSTS.contains(&url.host_str()?) {
+    // The site's own pages still name its earlier address in places.
+    if crate::providers::catalog::is_alias_host(QESSET_PROVIDER_ID, url.host_str()?) {
         url.set_host(Some(HOST)).ok()?;
     }
     SITE.owns(&url).then_some(url)
@@ -385,15 +380,10 @@ async fn fetch_home() -> Result<Home, String> {
         fetch_listing("find", 1),
         fetch_listing("category/yeni-filmler", 1),
     );
-    let rails: Vec<Rail> = [("Latest episodes", latest?), ("Series", series?), ("Movies", movies.unwrap_or_default())]
-        .into_iter()
-        .filter(|(_, items)| !items.is_empty())
-        .map(|(title, items)| Rail { title: title.to_owned(), items })
-        .collect();
-    if rails.is_empty() {
-        return Err(SITE.layout_changed("home", "article cards"));
-    }
-    Ok(Home { rails, warnings: Vec::new() })
+    home_of(
+        vec![("Latest episodes", latest), ("Series", series), ("Movies", movies)],
+        || SITE.layout_changed("home", "article cards"),
+    )
 }
 
 async fn fetch_browse(page: u32, catalog_type: Option<String>) -> Result<crate::scrape::BrowseResult, String> {
@@ -452,16 +442,6 @@ async fn work_page(url: &str) -> Result<(Page, String), String> {
     let series = series_of(&html).ok_or_else(|| SITE.layout_changed("episode", "a link to its series"))?;
     let html = fetch(&series).await?;
     Ok((series, html))
-}
-
-fn movie_item(work: &MediaWork) -> PlaybackItem {
-    PlaybackItem {
-        id: format!("{}:movie", work.id),
-        work_id: work.id.clone(),
-        number: 1,
-        title: work.title.clone(),
-        url: work.url.clone(),
-    }
 }
 
 fn anime_of(page: &Page, html: &str) -> Result<Anime, String> {
@@ -535,17 +515,7 @@ pub struct QessetAdapter;
 
 impl ProviderAdapter for QessetAdapter {
     fn entry(&self) -> ProviderEntry {
-        ProviderEntry {
-            id: QESSET_PROVIDER_ID.to_owned(),
-            name: "Qissat Eshq".to_owned(),
-            capabilities: Capabilities {
-                movies: true,
-                series: true,
-                servers: true,
-                embeds: true,
-                ..Capabilities::none()
-            },
-        }
+        crate::providers::catalog::entry(QESSET_PROVIDER_ID)
     }
 
     fn health_check(&self) -> AdapterFuture<'_, ()> {
@@ -626,17 +596,7 @@ impl ProviderAdapter for QessetAdapter {
             }
             let (page, html) = work_page(&work.url).await?;
             let (_, episodes) = parse_series(&page, &html)?;
-            let items = episodes
-                .into_iter()
-                .map(|episode| PlaybackItem {
-                    id: episode.id,
-                    work_id: work.id.clone(),
-                    number: episode.number,
-                    title: episode.name,
-                    url: episode.url,
-                })
-                .collect();
-            Ok(Some(items))
+            Ok(Some(episode_items(&work.id, episodes)))
         })
     }
 

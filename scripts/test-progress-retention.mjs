@@ -9,7 +9,12 @@ const providersOutput = ts.transpileModule(providersSource, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 const providersModuleUrl = `data:text/javascript;base64,${Buffer.from(providersOutput).toString("base64")}`;
-const definitionsSource = await readFile(new URL("../src/lib/provider-definitions.ts", import.meta.url), "utf8");
+// A data: module can't import a file beside it, so the catalogue goes in as text.
+const catalogText = await readFile(new URL("../src/lib/provider-catalog.json", import.meta.url), "utf8");
+const catalogImport = 'import catalog from "./provider-catalog.json" with { type: "json" };';
+const definitionsText = await readFile(new URL("../src/lib/provider-definitions.ts", import.meta.url), "utf8");
+assert.ok(definitionsText.includes(catalogImport), "provider-definitions.ts imports the catalogue");
+const definitionsSource = definitionsText.replace(catalogImport, () => `const catalog = ${catalogText};`);
 const definitionsOutput = ts.transpileModule(definitionsSource, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;

@@ -17,7 +17,7 @@ describe("provider definitions", () => {
   it("have unique ids and never share a host", () => {
     const ids = PROVIDER_DEFINITIONS.map((definition) => definition.id);
     expect(new Set(ids).size).toBe(ids.length);
-    const hosts = PROVIDER_DEFINITIONS.flatMap((definition) => [...definition.hosts, ...(definition.aliasHosts ?? [])]);
+    const hosts = PROVIDER_DEFINITIONS.flatMap((definition) => [...definition.hosts, ...definition.aliasHosts]);
     expect(new Set(hosts).size).toBe(hosts.length);
   });
 
@@ -135,7 +135,7 @@ describe("provider definitions", () => {
 
 describe("links to a site that moved", () => {
   it("name the same work and get the current host", () => {
-    for (const { id, hosts, aliasHosts = [] } of PROVIDER_DEFINITIONS) {
+    for (const { id, hosts, aliasHosts } of PROVIDER_DEFINITIONS) {
       const sample = SAMPLE_TITLE_URLS[id];
       for (const alias of aliasHosts) {
         const old = sample.replace(hosts[0], alias);

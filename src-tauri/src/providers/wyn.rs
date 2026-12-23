@@ -20,13 +20,17 @@
 //! returned as an error instead of an empty result.
 
 use crate::scrape::parsing::urls::plain_https;
+use crate::providers::shared::{
+    self, ascii_digit, clean_text, episode_items, first_attr, first_text, home_of, movie_item,
+    offers_by_host,
+};
 use crate::providers::site::Site;
 use crate::providers::{
-    AdapterFuture, Capabilities, MediaKind, MediaWork, PlaybackItem, PlaybackOffer, ProviderAdapter,
+    AdapterFuture, MediaKind, MediaWork, PlaybackItem, PlaybackOffer, ProviderAdapter,
     ProviderEntry,
 };
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
-use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Rail, Season};
+use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Season};
 use dom_query::{Document, Selection};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Mutex, OnceLock};
@@ -65,20 +69,7 @@ fn layout_changed(flow: &'static str, expected: &'static str) -> String {
     SITE.layout_changed(flow, expected)
 }
 
-fn clean_text(value: &str) -> String {
-    value.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn ascii_digit(character: char) -> Option<char> {
-    match character {
-        '0'..='9' => Some(character),
-        '\u{0660}'..='\u{0669}' => char::from_u32(character as u32 - 0x0660 + 0x30),
-        '\u{06f0}'..='\u{06f9}' => char::from_u32(character as u32 - 0x06f0 + 0x30),
-        _ => None,
-    }
-}
-
-/// The first run of digits in `value`, Arabic-Indic digits included.
+/// Every digit in `value` as one number, Arabic-Indic digits included.
 fn digits(value: &str) -> Option<u32> {
     let number: String = value.chars().filter_map(ascii_digit).collect();
     number.parse().ok()
@@ -114,24 +105,6 @@ fn site_url(value: &str) -> Option<reqwest::Url> {
 
 fn absolute_site_url(value: &str) -> Option<String> {
     site_url(value).map(|url| url.to_string())
-}
-
-fn first_text(document: &Document, selectors: &[&str]) -> Option<String> {
-    selectors.iter().find_map(|selector| {
-        document
-            .select(selector)
-            .iter()
-            .map(|node| clean_text(&node.text().to_string()))
-            .find(|text| !text.is_empty())
-    })
-}
-
-fn first_attr(document: &Document, selector: &str, attribute: &str) -> Option<String> {
-    document.select(selector).iter().find_map(|node| {
-        node.attr(attribute)
-            .map(|value| value.trim().to_string())
-            .filter(|value| !value.is_empty())
-    })
 }
 
 /// Series identity: `?name=<slug>` and `?id=<n>` address the same page but
@@ -613,31 +586,6 @@ fn sources_from_servers(document: &Document) -> Result<Vec<Source>, String> {
     Ok(sources)
 }
 
-fn offers_from_sources(sources: Vec<Source>) -> Vec<PlaybackOffer> {
-    sources
-        .into_iter()
-        .map(|source| {
-            let server = reqwest::Url::parse(&source.src)
-                .ok()
-                .and_then(|url| url.host_str().map(str::to_owned));
-            let embed = matches!(source.target, PlaybackTarget::Embed { .. });
-            PlaybackOffer {
-                label: source.label,
-                resolution: None,
-                url: source.src,
-                mime: source.mime,
-                headers: source.headers,
-                referer: source.referer,
-                server,
-                embed,
-                subtitles: source.subtitles,
-                audio_tracks: source.audio_tracks,
-                transcript: source.transcript,
-            }
-        })
-        .collect()
-}
-
 fn site_page(file: &str, params: &[(&str, String)]) -> Result<reqwest::Url, String> {
     let mut url = reqwest::Url::parse(&format!("{BASE}/{file}"))
         .map_err(|error| format!("Unsupported Ahwak TV request URL: {error}"))?;
@@ -720,7 +668,7 @@ async fn series_of_episodes(cards: &[Card]) -> HashMap<String, Card> {
             series_card(&html, &card).map(|series| (group, series))
         })
         .collect();
-    let looked_up = crate::providers::arabseed::parallel(lookups).await;
+    let looked_up = shared::parallel(lookups).await;
     for (group, series) in looked_up.into_iter().flatten().flatten() {
         if let Ok(mut known) = known_series().lock() {
             if known.len() >= MAX_KNOWN_SERIES {
@@ -863,8 +811,8 @@ async fn fetch_filters() -> Result<crate::scrape::BrowseFilterOptions, String> {
 async fn fetch_home() -> Result<Home, String> {
     let home_url = site_url(BASE).ok_or_else(|| "Unsupported Ahwak TV request URL".to_owned())?;
     let series_url = site_page("moslslat.php", &[])?;
-    let (home_html, series_html) = tokio::try_join!(SITE.get(&home_url), SITE.get(&series_url))?;
-    let (featured, latest) = {
+    let (home_html, series_html) = tokio::join!(SITE.get(&home_url), SITE.get(&series_url));
+    let front = home_html.map(|home_html| {
         let document = Document::from(home_html.as_str());
         let featured = document
             .select("ul#pm-carousel_featuredlist")
@@ -879,8 +827,12 @@ async fn fetch_home() -> Result<Home, String> {
             .map(|container| cards_in(&container))
             .unwrap_or_default();
         (featured, latest)
+    });
+    let (featured, latest, front_error) = match front {
+        Ok((featured, latest)) => (featured, latest, None),
+        Err(error) => (Vec::new(), Vec::new(), Some(error)),
     };
-    let series = listing_cards(&series_html, "series")?;
+    let series = series_html.and_then(|html| listing_cards(&html, "series"));
     let featured = dedupe(featured);
     let latest = dedupe(latest);
     let mut episode_cards = featured.clone();
@@ -888,25 +840,14 @@ async fn fetch_home() -> Result<Home, String> {
     let series_by_episode = series_of_episodes(&episode_cards).await;
     let featured = group_episodes(featured, &series_by_episode);
     let latest = group_episodes(latest, &series_by_episode);
-    let rails: Vec<Rail> = [
-        ("Featured", featured),
-        ("Latest episodes", latest),
-        ("Series", series),
-    ]
-    .into_iter()
-    .filter(|(_, items)| !items.is_empty())
-    .map(|(title, items)| Rail {
-        title: title.to_owned(),
-        items,
-    })
-    .collect();
-    if rails.is_empty() {
-        return Err(layout_changed("home", "a featured or latest rail"));
-    }
-    Ok(Home {
-        rails,
-        warnings: Vec::new(),
-    })
+    home_of(
+        vec![
+            ("Featured", Ok(featured)),
+            ("Latest episodes", front_error.map_or(Ok(latest), Err)),
+            ("Series", series),
+        ],
+        || layout_changed("home", "a featured or latest rail"),
+    )
 }
 
 async fn fetch_anime(url: &str) -> Result<Anime, String> {
@@ -924,13 +865,7 @@ async fn fetch_anime(url: &str) -> Result<Anime, String> {
                 return series_anime(&key, &series_html);
             }
             let work = parse_video(&vid, &html)?;
-            let playback_item = PlaybackItem {
-                id: format!("{}:movie", work.id),
-                work_id: work.id.clone(),
-                number: 1,
-                title: work.title.clone(),
-                url: work.url.clone(),
-            };
+            let playback_item = movie_item(&work);
             Ok(Anime {
                 name: work.title.clone(),
                 work,
@@ -998,13 +933,7 @@ async fn fetch_work(url: &str) -> Result<MediaWork, String> {
 
 async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, String> {
     if work.kind != MediaKind::Series {
-        return Ok(vec![PlaybackItem {
-            id: format!("{}:movie", work.id),
-            work_id: work.id.clone(),
-            number: 1,
-            title: work.title.clone(),
-            url: work.url.clone(),
-        }]);
+        return Ok(vec![movie_item(work)]);
     }
     let Some((Page::Serie(key), url)) = page(&work.url) else {
         return Err("Unsupported Ahwak TV work URL".to_owned());
@@ -1014,27 +943,14 @@ async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, Str
     if episodes.is_empty() {
         return Err("Ahwak TV series has no episodes yet".to_owned());
     }
-    Ok(episodes
-        .into_iter()
-        .map(|episode| PlaybackItem {
-            id: episode.id,
-            work_id: work.id.clone(),
-            number: episode.number,
-            title: episode.name,
-            url: episode.url,
-        })
-        .collect())
+    Ok(episode_items(&work.id, episodes))
 }
 
 pub struct WynAdapter;
 
 impl ProviderAdapter for WynAdapter {
     fn entry(&self) -> ProviderEntry {
-        ProviderEntry {
-            id: WYN_PROVIDER_ID.to_owned(),
-            name: "Ahwak TV".to_owned(),
-            capabilities: Capabilities::wyn(),
-        }
+        crate::providers::catalog::entry(WYN_PROVIDER_ID)
     }
 
     fn health_check(&self) -> AdapterFuture<'_, ()> {
@@ -1122,7 +1038,7 @@ impl ProviderAdapter for WynAdapter {
     ) -> AdapterFuture<'_, Option<Vec<PlaybackOffer>>> {
         Box::pin(async move {
             let playback = fetch_episode(&item.url).await?;
-            Ok(Some(offers_from_sources(playback.sources)))
+            Ok(Some(offers_by_host(playback.sources)))
         })
     }
 }

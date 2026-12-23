@@ -134,6 +134,7 @@ pub(crate) fn valid_video_source_url(value: &str) -> bool {
 pub(crate) const FILEHOST_EMBEDS: &str = "filehost";
 
 /// Resolve an embedded player only for providers explicitly approved by the app.
+/// They are the `embeds` of provider-catalog.json that name no single provider.
 /// Host matching is exact: subdomains and lookalike suffixes are not trusted.
 pub(crate) fn embedded_player_provider(value: &str) -> Option<&'static str> {
     let url = reqwest::Url::parse(value).ok()?;
@@ -141,65 +142,7 @@ pub(crate) fn embedded_player_provider(value: &str) -> Option<&'static str> {
         return None;
     }
 
-    match url.host_str()? {
-        "topcinema.media"
-        | "web.topcinema.cam"
-        | "web10.topcinema.cam"
-        | "anafast.org"
-        | "bysejikuar.com"
-        | "dsvplay.com"
-        | "hgcloud.to"
-        | "luluvdo.com"
-        | "mixdrop.top"
-        | "mp4plus.org"
-        | "mp5.okhd.site"
-        | "play.abyssplayer.com"
-        | "rty1.film77.xyz"
-        | "streamhls.to"
-        | "upzur.com"
-        | "vidara.to"
-        | "vidmoly.net"
-        | "vidoba.org"
-        | "vidspeed.org"
-        | "vidspeeds.org"
-        | "voe.sx"
-        // topcineema.com servers (December 2026), from Ajaxat/Single/Server.php.
-        | "byseqekaho.com"
-        | "d0o0d.com"
-        | "down.vidtube.one"
-        | "firestream.to"
-        | "goodstream.one"
-        | "lulustream.com"
-        | "mixdrop.ps"
-        | "ok.ru"
-        | "okstream.online"
-        | "streamhide.online"
-        | "streamtape.cc"
-        | "updown.cam"
-        | "uptostream.com"
-        | "uqload.co"
-        | "uqload.cx"
-        | "uqload.io"
-        | "uqload.is"
-        | "uqload.net"
-        // ArabSeed servers (December 2026), behind m.myseed.pics/vid/.
-        | "vidmoly.org"
-        | "bysezejataos.com"
-        | "playmogo.com"
-        // Ahwak TV servers (December 2026), from see.php server tabs.
-        | "1vid.xyz"
-        | "bysesukior.com"
-        | "send.now"
-        | "uqload.vc"
-        // Qissat Eshq servers (December 2026).
-        | "arabhd.onl"
-        | "arabveturk.com"
-        | "extreamnow.org"
-        | "iplayerhls.com" => Some(FILEHOST_EMBEDS),
-        // YouTube's own player, for the official series of the YouTube provider.
-        "www.youtube-nocookie.com" => Some("youtube"),
-        _ => None,
-    }
+    crate::providers::catalog::embed_group(url.host_str()?)
 }
 
 /// Sites also link reviewed players as `www.<host>`, the same player under a
