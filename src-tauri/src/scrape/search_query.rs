@@ -60,7 +60,7 @@ pub(super) fn arabic_spelling_variant(query: &str) -> Option<String> {
 /// in "العمالقه" → "العمالقة"; a word-initial ا that carries hamza, as in
 /// "اكاديمية" → "أكاديمية"). Folding alone cannot reach a catalogue that
 /// stores only the formal spelling.
-pub(super) fn arabic_spelling_variants(query: &str) -> Vec<String> {
+pub(crate) fn arabic_spelling_variants(query: &str) -> Vec<String> {
     let mut variants = Vec::new();
     let mut push = |candidate: String| {
         if candidate != query && !variants.contains(&candidate) {

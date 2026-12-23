@@ -4,6 +4,7 @@
 
 - **Providers that fail say why:** the site doesn't answer, shows a browser check, or has moved. A dropped connection or a server error gets one more try.
 - **Anime and Movies & TV** still show the shelves that loaded when one of a provider's sections fails.
+- **Ahwak TV works again.** The site moved to a new address; the app now follows it when it moves, and your saved titles and history stay as they were. A removed title says so, and search finds a title typed with ه for ة among other words.
 - **For developers:** what each provider is and can do is now in one file, and [a guide](docs/adding-a-provider.md) has the steps for adding one.
 
 ## 2.0.0 — 2026-12-22
