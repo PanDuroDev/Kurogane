@@ -50,8 +50,8 @@
       "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": false, "servers": true, "embeds": false },
       "catalogTypes": ["movies", "series"],
       "downloads": "servers",
-      "hosts": ["akwam.ss", "www.akwam.ss", "old.akwam.ss"],
-      "aliasHosts": [],
+      "hosts": ["akwam.ss"],
+      "aliasHosts": ["www.akwam.ss", "old.akwam.ss"],
       "mediaHosts": []
     },
     {
