@@ -73,7 +73,7 @@
       "catalogTypes": ["latest", "top", "series"],
       "downloads": "servers",
       "hosts": ["wyn.ahwaktv.net"],
-      "aliasHosts": [],
+      "aliasHosts": ["tye.ahwaktv.net", "yam.ahwaktv.net", "ahwaktv.net", "www.ahwaktv.net"],
       "mediaHosts": []
     },
     {

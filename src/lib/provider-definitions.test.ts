@@ -96,6 +96,10 @@ describe("provider definitions", () => {
     expect(
       providerIdentityFromUrl(new URL("https://wyn.ahwaktv.net/view-serie.php?id=4889"))?.mediaId,
     ).toBe("wyn:series:id-4889");
+    // The site's own pages now link to its newer address.
+    expect(currentProviderUrl("https://tye.ahwaktv.net/view-serie.php?id=4889")).toBe(
+      "https://wyn.ahwaktv.net/view-serie.php?id=4889",
+    );
     expect(providerIdentityFromUrl(new URL("https://wyn.ahwaktv.net/watch.php?vid=3E1d157ef&page=2"))).toBeNull();
     expect(providerIdentityFromUrl(new URL("https://wyn.ahwaktv.net/view-serie.php?name=../../etc"))).toBeNull();
     // Arabic names, as `arabic_series_names_are_accepted_and_encoded` in wyn.rs.

@@ -1,4 +1,8 @@
-//! Ahwak TV (wyn.ahwaktv.net) provider adapter.
+//! Ahwak TV (ahwaktv.net) provider adapter.
+//!
+//! The site changes its subdomain: `wyn`, `yam`, then `tye` by 2026-12-23.
+//! Paths and ids stay the same, so links the app hands out and saves keep one
+//! host ([`HOST`]) and requests go to the address of today ([`LiveHost`]).
 //!
 //! Ahwak is a server-rendered Arabic site on the Echo/Medoo "ahwak" theme.
 //! The site map, as of December 2026:
@@ -30,25 +34,167 @@ use crate::providers::{
     ProviderEntry,
 };
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
+use crate::scrape::search_query::{arabic_spelling_variants, title_has_words};
 use crate::scrape::{Anime, Card, Episode, EpisodeData, Home, Season};
 use dom_query::{Document, Selection};
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::sync::{Mutex, OnceLock};
-use std::time::Duration;
+use std::future::Future;
+use std::sync::{LazyLock, Mutex, OnceLock, RwLock};
+use std::time::{Duration, Instant};
 use tauri::AppHandle;
 
 pub const WYN_PROVIDER_ID: &str = "wyn";
+/// The host of every link the app hands out and saves, whatever the address is today.
+const HOST: &str = "wyn.ahwaktv.net";
 const BASE: &str = "https://wyn.ahwaktv.net";
+/// The site's address when this version was written (2026-12-23).
+const FIRST_LIVE_HOST: &str = "tye.ahwaktv.net";
+/// Leads to the current address, also once an earlier one is switched off.
+const FRONT_DOOR: &str = "ahwaktv.net";
 pub(crate) const ENABLE_FLAG: &str = "ANIME3RB_ENABLE_WYN_PROVIDER";
 
 pub(crate) const SITE: Site = Site {
     id: WYN_PROVIDER_ID,
     name: "Ahwak TV",
-    hosts: &["wyn.ahwaktv.net"],
-    image_hosts: &["wyn.ahwaktv.net"],
+    hosts: &[HOST],
+    image_hosts: &[HOST],
     max_page_bytes: 4 * 1024 * 1024,
-    moves_to: None,
+    moves_to: Some(is_own_host),
 };
+
+/// `ahwaktv.net` and its direct subdomains. The same name under another ending
+/// may belong to anyone, so it is not followed.
+fn is_own_host(host: &str) -> bool {
+    matches!(
+        host.split('.').collect::<Vec<_>>().as_slice(),
+        ["ahwaktv", "net"] | [_, "ahwaktv", "net"]
+    )
+}
+
+/// How long the last look for a new address is believed, so a page full of
+/// failing requests looks only once.
+const LOOK_AGAIN_AFTER: Duration = Duration::from_secs(30);
+const LOOK_TIMEOUT: Duration = Duration::from_secs(8);
+const PAGE_GONE: &str = "Ahwak TV no longer has this page. Try another provider.";
+
+/// Where the site answers now.
+struct LiveHost {
+    host: RwLock<String>,
+    /// When the address was last looked for in vain, and whether it answered.
+    looked: tokio::sync::Mutex<Option<(Instant, bool)>>,
+}
+
+impl LiveHost {
+    fn new(host: &str) -> Self {
+        Self { host: RwLock::new(host.to_owned()), looked: tokio::sync::Mutex::new(None) }
+    }
+
+    fn get(&self) -> String {
+        self.host
+            .read()
+            .map(|host| host.clone())
+            .unwrap_or_else(|_| FIRST_LIVE_HOST.to_owned())
+    }
+
+    fn set(&self, host: String) {
+        if let Ok(mut live) = self.host.write() {
+            *live = host;
+        }
+    }
+
+    /// Runs `request` at the current address, and once more at the new one when
+    /// the site has moved. `whereabouts` says where a host leads, if it is the
+    /// site's. A redirect while the address still answers means that only this
+    /// page is gone: the site sends removed titles to its front page.
+    async fn ask<T, R, RF, W, WF>(&self, request: R, whereabouts: W) -> Result<T, String>
+    where
+        R: Fn(String) -> RF,
+        RF: Future<Output = Result<T, String>>,
+        W: Fn(String) -> WF,
+        WF: Future<Output = Option<String>>,
+    {
+        let asked = self.get();
+        let error = match request(asked.clone()).await {
+            Err(error) if was_redirected(&error) || was_unreachable(&error) => error,
+            answer => return answer,
+        };
+        let redirected = was_redirected(&error);
+        {
+            // One look at a time; the others then find its answer.
+            let mut looked = self.looked.lock().await;
+            if self.get() == asked {
+                let recent = looked.filter(|(at, _)| at.elapsed() < LOOK_AGAIN_AFTER);
+                let answers = match recent {
+                    Some((_, answers)) => answers,
+                    None => {
+                        let mut found = None;
+                        if redirected {
+                            found = whereabouts(asked.clone()).await;
+                        }
+                        if found.is_none() {
+                            found = whereabouts(FRONT_DOOR.to_owned()).await;
+                        }
+                        match found {
+                            Some(host) if host != asked => {
+                                self.set(host);
+                                *looked = None;
+                                false
+                            }
+                            found => {
+                                *looked = Some((Instant::now(), found.is_some()));
+                                found.is_some()
+                            }
+                        }
+                    }
+                };
+                if self.get() == asked {
+                    return Err(if redirected && answers { PAGE_GONE.to_owned() } else { error });
+                }
+            }
+        }
+        request(self.get())
+            .await
+            .map_err(|error| if was_redirected(&error) { PAGE_GONE.to_owned() } else { error })
+    }
+}
+
+static LIVE: LazyLock<LiveHost> = LazyLock::new(|| LiveHost::new(FIRST_LIVE_HOST));
+
+/// How [`Site`] words a redirect, which it never follows.
+fn was_redirected(error: &str) -> bool {
+    error.contains("HTTP 3")
+}
+
+/// How reqwest words a request that got no answer.
+fn was_unreachable(error: &str) -> bool {
+    error.contains("error sending request")
+}
+
+/// The same page at `host`.
+fn at_host(url: &reqwest::Url, host: &str) -> Result<reqwest::Url, String> {
+    let mut url = url.clone();
+    url.set_host(Some(host)).map_err(|error| error.to_string())?;
+    Ok(url)
+}
+
+async fn whereabouts(host: String) -> Option<String> {
+    let front = reqwest::Url::parse(&format!("https://{host}/")).ok()?;
+    tokio::time::timeout(LOOK_TIMEOUT, SITE.moved_host(&front)).await.ok()?
+}
+
+async fn get(url: &reqwest::Url) -> Result<String, String> {
+    LIVE.ask(|host| async move { SITE.get(&at_host(url, &host)?).await }, whereabouts).await
+}
+
+async fn get_with_referer(url: &reqwest::Url, referer: &reqwest::Url) -> Result<String, String> {
+    LIVE.ask(
+        |host| async move {
+            SITE.get_with_referer(&at_host(url, &host)?, &at_host(referer, &host)?).await
+        },
+        whereabouts,
+    )
+    .await
+}
 
 /// The browse types besides categories.
 const TYPES: [(&str, &str); 3] = [
@@ -86,25 +232,15 @@ fn episode_number(title: &str) -> Option<u32> {
     number.parse().ok().filter(|number| *number > 0)
 }
 
+/// A link on the site, written with [`HOST`] whichever of its addresses it
+/// names: pages mix the current address with earlier ones.
 fn site_url(value: &str) -> Option<reqwest::Url> {
-    let relative = if value.starts_with('/') {
-        format!("{BASE}{value}")
-    } else {
-        format!("{BASE}/{value}")
-    };
-    let parsed = reqwest::Url::parse(value)
-        .or_else(|_| reqwest::Url::parse(&relative))
-        .ok()?;
-    if !plain_https(&parsed)
-        || !matches!(parsed.host_str(), Some("wyn.ahwaktv.net"))
-    {
+    let mut parsed = reqwest::Url::parse(BASE).ok()?.join(value).ok()?;
+    if !plain_https(&parsed) || !parsed.host_str().is_some_and(is_own_host) {
         return None;
     }
+    parsed.set_host(Some(HOST)).ok()?;
     Some(parsed)
-}
-
-fn absolute_site_url(value: &str) -> Option<String> {
-    site_url(value).map(|url| url.to_string())
 }
 
 /// Series identity: `?name=<slug>` and `?id=<n>` address the same page but
@@ -257,7 +393,9 @@ fn card_image(item: &Selection<'_>) -> String {
 
 /// A picture of the title itself; the theme's "no thumbnail" file is none.
 fn picture(value: &str) -> Option<String> {
-    absolute_site_url(value).filter(|url| !url.contains("/templates/"))
+    site_url(value)
+        .filter(|url| url.path().starts_with("/uploads/"))
+        .map(|url| url.to_string())
 }
 
 fn card_from_item(item: &Selection<'_>) -> Option<Card> {
@@ -291,6 +429,15 @@ fn cards_in(container: &Selection<'_>) -> Vec<Card> {
         .collect()
 }
 
+/// Every title card of a page, for when the list around them was renamed.
+fn loose_cards(document: &Document) -> Vec<Card> {
+    document
+        .select(".thumbnail")
+        .iter()
+        .filter_map(|item| card_from_item(&item))
+        .collect()
+}
+
 /// Cards from the first listing container the page uses. The theme keeps the
 /// id on browse pages and omits it on the home page's shelves.
 fn listing_cards(html: &str, flow: &'static str) -> Result<Vec<Card>, String> {
@@ -300,7 +447,11 @@ fn listing_cards(html: &str, flow: &'static str) -> Result<Vec<Card>, String> {
         .iter()
         .collect();
     if containers.is_empty() {
-        return Err(layout_changed(flow, "a pm-grid video list"));
+        let cards = dedupe(loose_cards(&document));
+        if cards.is_empty() {
+            return Err(layout_changed(flow, "a pm-grid video list"));
+        }
+        return Ok(cards);
     }
     Ok(dedupe(
         containers
@@ -316,7 +467,7 @@ fn parse_video(vid: &str, html: &str) -> Result<MediaWork, String> {
         .ok_or_else(|| layout_changed("watch", "a video title in h1"))?;
     let image = first_attr(&document, "link[itemprop='thumbnailUrl']", "href")
         .or_else(|| first_attr(&document, "meta[property='og:image']", "content"))
-        .and_then(|value| absolute_site_url(&value))
+        .and_then(|value| picture(&value))
         .unwrap_or_default();
     let description = first_attr(&document, "meta[itemprop='description']", "content")
         .or_else(|| first_attr(&document, "meta[name='description']", "content"))
@@ -498,7 +649,7 @@ fn parse_series(
 /// server has no tabs, only the player itself.
 fn server_links(document: &Document) -> Vec<(String, String)> {
     let mut links: Vec<(String, String)> = Vec::new();
-    for item in document.select("li[data-embed-url]").iter() {
+    for item in document.select("[data-embed-url]").iter() {
         let Some(value) = item.attr("data-embed-url") else {
             continue;
         };
@@ -511,7 +662,10 @@ fn server_links(document: &Document) -> Vec<(String, String)> {
                     .find(|label| !label.is_empty())
             })
             .unwrap_or_default();
-        links.push((label, value.trim().to_owned()));
+        let value = value.trim().to_owned();
+        if !links.iter().any(|(_, known)| *known == value) {
+            links.push((label, value));
+        }
     }
     if links.is_empty() {
         if let Some(value) = first_attr(document, "#Playerholder iframe[src], .embedded-video iframe[src]", "src") {
@@ -567,7 +721,7 @@ fn sources_from_servers(document: &Document) -> Result<Vec<Source>, String> {
             },
             mime: None,
             headers: BTreeMap::new(),
-            referer: Some(format!("{BASE}/")),
+            referer: Some(format!("https://{}/", LIVE.get())),
             subtitles: Vec::new(),
             audio_tracks: Vec::new(),
             transcript: None,
@@ -579,7 +733,7 @@ fn sources_from_servers(document: &Document) -> Result<Vec<Source>, String> {
             return Err(layout_changed("playback", "a see.php server tab"));
         }
         return Err(format!(
-            "Ahwak TV playback exposed no allowlisted HTTPS embed servers; skipped: {}.",
+            "Ahwak TV only has servers the app can't play for this title ({}). Try another provider.",
             skipped.join(", ")
         ));
     }
@@ -640,7 +794,8 @@ fn known_series() -> &'static Mutex<HashMap<String, Card>> {
 
 const MAX_KNOWN_SERIES: usize = 512;
 const MAX_SERIES_LOOKUPS: usize = 12;
-const SERIES_LOOKUP_TIMEOUT: Duration = Duration::from_secs(5);
+/// For all the lookups of one answer together: they only tidy it up.
+const SERIES_LOOKUP_TIMEOUT: Duration = Duration::from_secs(6);
 
 /// The site's search lists single episodes, fifty a page, so one series fills
 /// the results. Each group's first episode says which series it belongs to.
@@ -660,11 +815,12 @@ async fn series_of_episodes(cards: &[Card]) -> HashMap<String, Card> {
             None => {}
         }
     }
+    let deadline = tokio::time::Instant::now() + SERIES_LOOKUP_TIMEOUT;
     let lookups = wanted
         .into_iter()
         .map(|(group, card)| async move {
             let (_, url) = page(&card.url)?;
-            let html = tokio::time::timeout(SERIES_LOOKUP_TIMEOUT, SITE.get(&url)).await.ok()?.ok()?;
+            let html = tokio::time::timeout_at(deadline, get(&url)).await.ok()?.ok()?;
             series_card(&html, &card).map(|series| (group, series))
         })
         .collect();
@@ -681,6 +837,30 @@ async fn series_of_episodes(cards: &[Card]) -> HashMap<String, Card> {
     found
 }
 
+async fn search_pages(query: &str) -> Result<Vec<Card>, String> {
+    let first = site_page("search.php", &[("keywords", query.to_owned())])?;
+    let second = site_page("search.php", &[("keywords", query.to_owned()), ("page", "2".to_owned())])?;
+    let (first, second) = tokio::join!(get(&first), get(&second));
+    let mut cards = listing_cards(&first?, "search")?;
+    // The second page is a bonus: a title with many episodes fills the first.
+    cards.extend(second.ok().and_then(|html| listing_cards(&html, "search").ok()).unwrap_or_default());
+    Ok(dedupe(cards))
+}
+
+fn names_query(query: &str, cards: &[Card]) -> bool {
+    cards.iter().any(|card| title_has_words(query, &card.name))
+}
+
+/// The spellings worth asking for as well. The site matches any one word and
+/// tells ه from ة, so "مسلسل مدرسه النخبه" brings fifty other series and not
+/// that one. An answer without any card is asked again by the search command.
+fn other_spellings(query: &str, cards: &[Card]) -> Vec<String> {
+    if cards.is_empty() || names_query(query, cards) {
+        return Vec::new();
+    }
+    arabic_spelling_variants(query)
+}
+
 async fn fetch_search(query: &str) -> Result<Vec<Card>, String> {
     let query = query.trim();
     if query.is_empty() {
@@ -689,13 +869,16 @@ async fn fetch_search(query: &str) -> Result<Vec<Card>, String> {
     if query.chars().count() > 200 {
         return Err("Ahwak TV search query is too long".to_owned());
     }
-    let first = site_page("search.php", &[("keywords", query.to_owned())])?;
-    let second = site_page("search.php", &[("keywords", query.to_owned()), ("page", "2".to_owned())])?;
-    let (first, second) = tokio::join!(SITE.get(&first), SITE.get(&second));
-    let mut cards = listing_cards(&first?, "search")?;
-    // The second page is a bonus: a title with many episodes fills the first.
-    cards.extend(second.ok().and_then(|html| listing_cards(&html, "search").ok()).unwrap_or_default());
-    let cards = dedupe(cards);
+    let mut cards = search_pages(query).await?;
+    for spelling in other_spellings(query, &cards) {
+        if let Ok(mut found) = search_pages(&spelling).await
+            && names_query(query, &found)
+        {
+            found.append(&mut cards);
+            cards = dedupe(found);
+            break;
+        }
+    }
     let series = series_of_episodes(&cards).await;
     Ok(group_episodes(cards, &series))
 }
@@ -747,7 +930,7 @@ async fn fetch_browse(
         params.push(("page", page.to_string()));
     }
     let url = site_page(file, &params)?;
-    let html = SITE.get(&url).await?;
+    let html = get(&url).await?;
     let items = listing_cards(&html, "browse")?;
     Ok(crate::scrape::BrowseResult {
         items,
@@ -759,7 +942,7 @@ async fn fetch_browse(
 
 async fn fetch_filters() -> Result<crate::scrape::BrowseFilterOptions, String> {
     let url = site_url(BASE).ok_or_else(|| "Unsupported Ahwak TV request URL".to_owned())?;
-    let html = SITE.get(&url).await?;
+    let html = get(&url).await?;
     let document = Document::from(html.as_str());
     let mut genres = Vec::new();
     for anchor in document.select("#myNavmenu a[href]").iter() {
@@ -811,7 +994,7 @@ async fn fetch_filters() -> Result<crate::scrape::BrowseFilterOptions, String> {
 async fn fetch_home() -> Result<Home, String> {
     let home_url = site_url(BASE).ok_or_else(|| "Unsupported Ahwak TV request URL".to_owned())?;
     let series_url = site_page("moslslat.php", &[])?;
-    let (home_html, series_html) = tokio::join!(SITE.get(&home_url), SITE.get(&series_url));
+    let (home_html, series_html) = tokio::join!(get(&home_url), get(&series_url));
     let front = home_html.map(|home_html| {
         let document = Document::from(home_html.as_str());
         let featured = document
@@ -825,7 +1008,7 @@ async fn fetch_home() -> Result<Home, String> {
             .iter()
             .next()
             .map(|container| cards_in(&container))
-            .unwrap_or_default();
+            .unwrap_or_else(|| loose_cards(&document));
         (featured, latest)
     });
     let (featured, latest, front_error) = match front {
@@ -852,7 +1035,7 @@ async fn fetch_home() -> Result<Home, String> {
 
 async fn fetch_anime(url: &str) -> Result<Anime, String> {
     let (page, canonical) = page(url).ok_or_else(|| "Unsupported Ahwak TV work URL".to_owned())?;
-    let html = SITE.get(&canonical).await?;
+    let html = get(&canonical).await?;
     match page {
         Page::Serie(key) => series_anime(&key, &html),
         Page::Watch(vid) => {
@@ -861,7 +1044,7 @@ async fn fetch_anime(url: &str) -> Result<Anime, String> {
                 series_of(&document)
             };
             if let Some((key, url)) = series {
-                let series_html = SITE.get(&url).await?;
+                let series_html = get(&url).await?;
                 return series_anime(&key, &series_html);
             }
             let work = parse_video(&vid, &html)?;
@@ -894,21 +1077,22 @@ async fn fetch_episode(url: &str) -> Result<EpisodeData, String> {
     let Some((Page::Watch(vid), watch)) = page(url) else {
         return Err("Unsupported Ahwak TV playback URL".to_owned());
     };
-    let html = SITE.get(&watch).await?;
+    let html = get(&watch).await?;
     let poster = {
         let document = Document::from(html.as_str());
         first_attr(&document, "link[itemprop='thumbnailUrl']", "href")
             .or_else(|| first_attr(&document, "meta[property='og:image']", "content"))
             .or_else(|| first_attr(&document, ".pm-series-brief .pm-poster-img img", "src"))
-            .and_then(|value| absolute_site_url(&value))
+            .and_then(|value| picture(&value))
             .unwrap_or_default()
     };
     let see = see_url(&vid).ok_or_else(|| "Unsupported Ahwak TV playback URL".to_owned())?;
-    let see_html = SITE.get_with_referer(&see, &watch).await?;
+    let see_html = get_with_referer(&see, &watch).await?;
     let sources = {
         let see_document = Document::from(see_html.as_str());
         sources_from_servers(&see_document)?
     };
+    let watch = at_host(&watch, &LIVE.get())?;
     let sources = crate::providers::embeds::prefer_own_player(sources, watch.as_str()).await;
     if sources.is_empty() {
         return Err("Ahwak TV no longer has a working video for this title. Try another provider.".to_owned());
@@ -924,7 +1108,7 @@ async fn fetch_episode(url: &str) -> Result<EpisodeData, String> {
 
 async fn fetch_work(url: &str) -> Result<MediaWork, String> {
     let (page, canonical) = page(url).ok_or_else(|| "Unsupported Ahwak TV work URL".to_owned())?;
-    let html = SITE.get(&canonical).await?;
+    let html = get(&canonical).await?;
     match page {
         Page::Serie(key) => parse_series(&key, &html).map(|(work, _, _)| work),
         Page::Watch(vid) => parse_video(&vid, &html),
@@ -938,7 +1122,7 @@ async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, Str
     let Some((Page::Serie(key), url)) = page(&work.url) else {
         return Err("Unsupported Ahwak TV work URL".to_owned());
     };
-    let html = SITE.get(&url).await?;
+    let html = get(&url).await?;
     let (_, episodes, _) = parse_series(&key, &html)?;
     if episodes.is_empty() {
         return Err("Ahwak TV series has no episodes yet".to_owned());
@@ -1006,12 +1190,11 @@ impl ProviderAdapter for WynAdapter {
 
     fn image(&self, url: String) -> AdapterFuture<'_, super::ImageData> {
         Box::pin(async move {
-            let parsed = reqwest::Url::parse(&url)
-                .map_err(|_| "Unsupported Ahwak TV image URL".to_owned())?;
-            if !parsed.path().starts_with("/uploads/") {
-                return Err("Unsupported Ahwak TV image URL".to_owned());
-            }
-            SITE.image(&url).await
+            let url = picture(&url)
+                .and_then(|url| reqwest::Url::parse(&url).ok())
+                .ok_or_else(|| "Unsupported Ahwak TV image URL".to_owned())?;
+            let url = &url;
+            LIVE.ask(|host| async move { SITE.image(at_host(url, &host)?.as_str()).await }, whereabouts).await
         })
     }
 
@@ -1066,6 +1249,137 @@ mod tests {
             crate::providers::clean_provider_title(&movie.title),
             "الكلاب السبعة (7 Dogs) 2026"
         );
+    }
+
+    /// What the site does in a test: the hosts that redirect, and those that
+    /// answer. Other hosts cannot be reached.
+    async fn ask(live: &LiveHost, moved: &[&str], up: &[&str], looks: &std::cell::Cell<u32>) -> Result<String, String> {
+        live.ask(
+            |host| async move {
+                if up.contains(&host.as_str()) {
+                    Ok(host)
+                } else if moved.contains(&host.as_str()) {
+                    Err("Ahwak TV request failed with HTTP 301 Moved Permanently".to_owned())
+                } else {
+                    Err(format!("Ahwak TV request failed: error sending request for url (https://{host}/)"))
+                }
+            },
+            |host| async move {
+                looks.set(looks.get() + 1);
+                let answers = up.contains(&host.as_str()) || moved.contains(&host.as_str());
+                up.first().filter(|_| answers).map(|host| (*host).to_owned())
+            },
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn requests_follow_the_site_to_its_new_address() {
+        // The old address redirects.
+        let (live, looks) = (LiveHost::new("wyn.ahwaktv.net"), std::cell::Cell::new(0));
+        let moved = ["wyn.ahwaktv.net", FRONT_DOOR];
+        assert_eq!(ask(&live, &moved, &["tye.ahwaktv.net"], &looks).await.as_deref(), Ok("tye.ahwaktv.net"));
+        assert_eq!(live.get(), "tye.ahwaktv.net");
+        // The next request goes there at once.
+        assert!(ask(&live, &moved, &["tye.ahwaktv.net"], &looks).await.is_ok());
+        assert_eq!(looks.get(), 1);
+
+        // The old address is switched off; the front door knows the new one.
+        let (live, looks) = (LiveHost::new("tye.ahwaktv.net"), std::cell::Cell::new(0));
+        assert_eq!(ask(&live, &[FRONT_DOOR], &["new.ahwaktv.net"], &looks).await.as_deref(), Ok("new.ahwaktv.net"));
+    }
+
+    #[tokio::test]
+    async fn a_site_that_is_down_is_looked_for_once() {
+        let (live, looks) = (LiveHost::new("tye.ahwaktv.net"), std::cell::Cell::new(0));
+        for _ in 0..3 {
+            let error = ask(&live, &[], &[], &looks).await.unwrap_err();
+            assert!(error.contains("error sending request"), "{error}");
+        }
+        assert_eq!(looks.get(), 1);
+        assert_eq!(live.get(), "tye.ahwaktv.net");
+    }
+
+    #[tokio::test]
+    async fn a_removed_page_is_not_a_moved_site() {
+        let gone = |_: String| async { Err::<(), _>("Ahwak TV request failed with HTTP 302 Found".to_owned()) };
+        // The address still answers.
+        let live = LiveHost::new("tye.ahwaktv.net");
+        let error = live.ask(gone, |host| async move { Some(host) }).await.unwrap_err();
+        assert_eq!(error, PAGE_GONE);
+        assert_eq!(shared::for_people("Ahwak TV", error), PAGE_GONE);
+        // A removed page behind an old address.
+        let live = LiveHost::new("wyn.ahwaktv.net");
+        let error = live.ask(gone, |_| async { Some("tye.ahwaktv.net".to_owned()) }).await.unwrap_err();
+        assert_eq!(error, PAGE_GONE);
+        assert_eq!(live.get(), "tye.ahwaktv.net");
+        // A site that leads somewhere unknown did move.
+        let live = LiveHost::new("tye.ahwaktv.net");
+        let error = live.ask(gone, |_| async { None }).await.unwrap_err();
+        assert!(shared::for_people("Ahwak TV", error).contains("moved to another address"));
+    }
+
+    #[test]
+    fn links_on_any_of_its_addresses_become_one() {
+        for value in [
+            "https://wyn.ahwaktv.net/watch.php?vid=3E1d157ef",
+            "https://tye.ahwaktv.net/watch.php?vid=3E1d157ef",
+            "https://ahwaktv.net/watch.php?vid=3E1d157ef",
+            "//tye.ahwaktv.net/watch.php?vid=3E1d157ef",
+            "/watch.php?vid=3E1d157ef",
+            "watch.php?vid=3E1d157ef",
+        ] {
+            let (found, url) = page(value).unwrap_or_else(|| panic!("{value}"));
+            assert_eq!(found, Page::Watch("3E1d157ef".to_owned()));
+            assert_eq!(url.as_str(), "https://wyn.ahwaktv.net/watch.php?vid=3E1d157ef");
+        }
+        for host in ["ahwaktv.com", "tye.ahwaktv.net.evil.test", "evil-ahwaktv.net", "a.b.ahwaktv.net"] {
+            assert!(!is_own_host(host), "{host}");
+            assert!(page(&format!("https://{host}/watch.php?vid=3E1d157ef")).is_none(), "{host}");
+        }
+        assert!(SITE.owns_image_host("tye.ahwaktv.net"));
+        assert_eq!(
+            picture("https://tye.ahwaktv.net/uploads/thumbs/a-1.jpg").as_deref(),
+            Some("https://wyn.ahwaktv.net/uploads/thumbs/a-1.jpg")
+        );
+    }
+
+    #[test]
+    fn pages_at_the_new_address_give_the_same_cards() {
+        let cards = |html: &str| -> Vec<(String, String, String)> {
+            listing_cards(html, "listing")
+                .expect("listing cards")
+                .into_iter()
+                .map(|card| (card.name, card.url, card.image))
+                .collect()
+        };
+        let moved = LISTING.replace("wyn.ahwaktv.net", "tye.ahwaktv.net");
+        assert_eq!(cards(&moved), cards(LISTING));
+        // The list around the cards got other names.
+        let renamed = LISTING.replace("pm-ul-browse-videos", "video-list").replace("id=\"pm-grid\"", "id=\"grid\"");
+        assert_eq!(cards(&renamed), cards(LISTING));
+        assert!(listing_cards("<html><body><p>Hello</p></body></html>", "listing").is_err());
+    }
+
+    #[test]
+    fn an_answer_without_the_title_is_asked_in_the_other_spelling() {
+        let card = |name: &str| Card { name: name.to_owned(), url: String::new(), image: String::new(), episode: None };
+        let others = [card("مسلسل نهر بعيد الحلقة 2")];
+        let query = "مسلسل مدرسه المرفأ";
+        assert!(other_spellings(query, &others).contains(&"مسلسل مدرسة المرفأ".to_owned()));
+        assert!(other_spellings(query, &[card("مسلسل مدرسة المرفأ الحلقة 1")]).is_empty());
+        assert!(other_spellings("harbor school", &others).is_empty());
+        // The search command asks again by itself.
+        assert!(other_spellings(query, &[]).is_empty());
+    }
+
+    #[test]
+    fn a_title_with_only_unknown_servers_says_so() {
+        let document = Document::from(
+            r#"<div data-embed-url="https://not-allowed.example/e/1"><a>Harbor</a></div>"#,
+        );
+        let error = sources_from_servers(&document).unwrap_err();
+        assert!(error.contains("(Harbor)") && error.contains("Try another provider"), "{error}");
     }
 
     #[test]
@@ -1271,7 +1585,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "requires live wyn.ahwaktv.net; run manually or from the live smoke workflow"]
+    #[ignore = "requires live ahwaktv.net; run manually or from the live smoke workflow"]
     async fn live_pages_still_match_the_parsers() {
         let home = fetch_home().await.expect("live home parses");
         assert!(home.rails.iter().any(|rail| rail.title == "Latest episodes"));
@@ -1303,6 +1617,9 @@ mod tests {
 
         let search = fetch_search("ناروتو").await.expect("live search parses");
         assert!(!search.is_empty());
+        // Typed with ه for ة.
+        let search = fetch_search("مسلسل مدرسه النخبه").await.expect("live search parses");
+        assert!(names_query("مدرسة النخبة", &search));
         // A series named in Arabic, found through its episodes.
         let search = fetch_search("زهرة الثالوث").await.expect("live search parses");
         let card = search.iter().find(|card| card.url.contains("view-serie.php")).expect("a series card");
