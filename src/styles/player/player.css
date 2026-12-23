@@ -387,9 +387,9 @@ html[data-anime3rb-cinema="true"] .watch-details {
   white-space: nowrap;
 }
 
-/* YouTube's player under the app's controls: presses are the app's, except on an
-   advertisement, which has buttons of its own. */
-.player .player-youtube {
+/* Another site's player under the app's controls: presses are the app's, except on
+   an advertisement, which has buttons of its own. */
+.player .player-framed {
   position: relative;
   z-index: 1;
   width: 100%;
@@ -398,10 +398,11 @@ html[data-anime3rb-cinema="true"] .watch-details {
   border-radius: inherit;
   background: var(--black);
   touch-action: none;
+  container-type: inline-size;
 }
 
-.player .player-youtube iframe,
-.player .player-youtube img {
+.player .player-framed iframe,
+.player .player-framed img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -411,13 +412,29 @@ html[data-anime3rb-cinema="true"] .watch-details {
   pointer-events: none;
 }
 
-.player .player-youtube.is-ad iframe { pointer-events: auto; }
-.player:has(.player-youtube.is-ad) .controls .row { pointer-events: auto; }
+/* The app's subtitles over it, above the controls while they show. */
+.player .player-lines {
+  position: absolute;
+  inset-inline: 6%;
+  bottom: 5%;
+  margin: 0;
+  color: var(--white);
+  font-size: clamp(14px, 2.6cqw, 34px);
+  line-height: 1.35;
+  text-align: center;
+  text-shadow: 0 0 4px var(--black), 0 1px 3px var(--black);
+  white-space: pre-line;
+  pointer-events: none;
+}
+.player:not(.hide) .player-lines { transform: translateY(-64px); }
 
-.player:has(.player-youtube.is-ad) .center,
-.player:has(.player-youtube.is-ad) .controls .pills,
-.player:has(.player-youtube.is-ad) .controls .clock,
-.player:has(.player-youtube.is-ad) .controls .scrub {
+.player .player-framed.is-ad iframe { pointer-events: auto; }
+.player:has(.player-framed.is-ad) .controls .row { pointer-events: auto; }
+
+.player:has(.player-framed.is-ad) .center,
+.player:has(.player-framed.is-ad) .controls .pills,
+.player:has(.player-framed.is-ad) .controls .clock,
+.player:has(.player-framed.is-ad) .controls .scrub {
   display: none;
 }
 
@@ -834,6 +851,9 @@ html[data-anime3rb-cinema="true"] .watch-details {
 }
 .player:is(.theater, .is-native-fullscreen) .player-tools { top: 14px; right: max(16px, env(safe-area-inset-right, 0px)); }
 .player:fullscreen .player-tools { top: 14px; right: max(16px, env(safe-area-inset-right, 0px)); }
+/* CineSrc has buttons of its own in that corner, and none in the other. */
+.player.is-embedded[data-embed="cinesrc"] .controls .player-tools { right: auto; left: max(12px, env(safe-area-inset-left, 0px)); }
+.player.is-embedded[data-embed="cinesrc"] .controls .panel { right: auto; left: 0; }
 .player-tools .btn svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
 
 /* Full screen: what is playing, shown with the controls. */
@@ -1211,10 +1231,10 @@ html[data-anime3rb-cinema="true"] .watch-details {
 .player:-webkit-full-screen .player-embed,
 .player.is-native-fullscreen .player-embed,
 .player.theater .player-embed,
-.player:fullscreen .player-youtube,
-.player:-webkit-full-screen .player-youtube,
-.player.is-native-fullscreen .player-youtube,
-.player.theater .player-youtube {
+.player:fullscreen .player-framed,
+.player:-webkit-full-screen .player-framed,
+.player.is-native-fullscreen .player-framed,
+.player.theater .player-framed {
   border-radius: 0;
 }
 

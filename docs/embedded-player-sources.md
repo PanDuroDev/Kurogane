@@ -42,6 +42,14 @@ list is `embeds` in `src/lib/provider-catalog.json`, which Rust reads.
 The YouTube provider plays `www.youtube-nocookie.com` (provider `youtube`), YouTube's
 own player, which music uses too.
 
+CNo hands out `cinesrc.st`, `vidfast.vc` and, for anime, `ani.pm`. They refuse a
+sandbox, so they run without one, and each reports progress in its own messages
+(`src/lib/embed-messages.ts`). CineSrc offers to be controlled from outside, so
+**App player controls** in Settings can replace its controls. VidFast obeys only
+websites it has verified, and ani.pm asks that nothing covers its player: both keep
+theirs. VidFast's is dressed like the app's, icons too, through its public options and one
+stylesheet (`src/lib/vidfast-look.ts`), and its full screen button fills the screen with the app's player.
+
 Matching is exact. A subdomain, lookalike suffix, non-HTTPS URL, credentialed
 URL, non-default port or URL fragment is rejected. The Rust parser marks an
 explicitly tagged embed from any other host as unsupported, so it cannot fall
@@ -51,8 +59,8 @@ the same origins.
 
 Add a player only after its exact host has been reviewed. Put it in `embeds`, run
 `npm run providers:csp` for both Tauri CSP policies, and add it to
-`EMBEDDED_PLAYER_HOSTS` in the webview and to `scripts/test-csp.mjs`. A test fails
-while they differ. [adding-a-provider.md](adding-a-provider.md) has the whole
+`scripts/test-csp.mjs`. A test fails while they differ. The webview reads `embeds`
+itself. [adding-a-provider.md](adding-a-provider.md) has the whole
 procedure.
 
 ## Iframe restrictions

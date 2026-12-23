@@ -4,6 +4,15 @@
 
 - **Providers that fail say why:** the site doesn't answer, shows a browser check, or has moved. A dropped connection or a server error gets one more try.
 - **Anime and Movies & TV** still show the shelves that loaded when one of a provider's sections fails.
+- **App player controls** (was App controls for YouTube episodes) also work on CNo's CineSrc server. With it on, that server opens before CNo's other players.
+- **CNo:**
+  - Its players remember where you stopped and go on to the next episode. Anime has its own player as well.
+  - CineSrc no longer shows "Nothing playing?" over a video that plays, and the settings button no longer covers its Cast button.
+  - VidFast looks like the app's player, with the same icons, menus and round play button, and its full screen button keeps the app's settings in reach.
+  - Search finds a title typed with its type, season or year, such as "Dune 2021", and shows the year of titles that share a name.
+  - Later seasons of One Piece and other long anime open, and episodes that are not out yet are no longer listed.
+  - Episode names, related titles and sorting in Browse.
+- **Search** puts the title you typed first.
 - **For developers:** what each provider is and can do is now in one file, and [a guide](docs/adding-a-provider.md) has the steps for adding one.
 
 ## 2.0.0 — 2026-12-22

@@ -1,74 +1,15 @@
 import type { PlaybackTarget, Source } from "./api";
+import catalog from "./provider-catalog.json" with { type: "json" };
 
-export const EMBEDDED_PLAYER_HOSTS = {
-  // Shared file hosts used by TopCinema and ArabSeed servers. They run in an
-  // opaque sandbox. Keep in sync with `embedded_player_provider` in Rust.
-  filehost: [
-    "topcinema.media",
-    "web.topcinema.cam",
-    "web10.topcinema.cam",
-    "anafast.org",
-    "bysejikuar.com",
-    "dsvplay.com",
-    "hgcloud.to",
-    "luluvdo.com",
-    "mixdrop.top",
-    "mp4plus.org",
-    "mp5.okhd.site",
-    "play.abyssplayer.com",
-    "rty1.film77.xyz",
-    "streamhls.to",
-    "upzur.com",
-    "vidara.to",
-    "vidmoly.net",
-    "vidoba.org",
-    "vidspeed.org",
-    "vidspeeds.org",
-    "voe.sx",
-    // topcineema.com servers (December 2026).
-    "byseqekaho.com",
-    "d0o0d.com",
-    "down.vidtube.one",
-    "firestream.to",
-    "goodstream.one",
-    "lulustream.com",
-    "mixdrop.ps",
-    "ok.ru",
-    "okstream.online",
-    "streamhide.online",
-    "streamtape.cc",
-    "updown.cam",
-    "uptostream.com",
-    "uqload.co",
-    "uqload.cx",
-    "uqload.io",
-    "uqload.is",
-    "uqload.net",
-    // ArabSeed servers (December 2026).
-    "vidmoly.org",
-    "bysezejataos.com",
-    "playmogo.com",
-    // Ahwak TV servers (December 2026).
-    "1vid.xyz",
-    "bysesukior.com",
-    "send.now",
-    "uqload.vc",
-    // Qissat Eshq servers (December 2026).
-    "arabhd.onl",
-    "arabveturk.com",
-    "extreamnow.org",
-    "iplayerhls.com",
-  ],
-  cinesrc: ["cinesrc.st"],
-  vidfast: ["vidfast.vc"],
-  // Official series, in YouTube's own player (components/player/YouTubeEmbed.tsx).
-  youtube: ["www.youtube-nocookie.com"],
-} as const;
+/** The players a frame may open, by group: `embeds` in the catalogue, which Rust and the CSP follow too. */
+export const EMBEDDED_PLAYER_HOSTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  Object.entries(catalog.embeds).map(([group, { hosts }]) => [group, hosts]),
+);
 
 export type EmbeddedPlaybackTarget = Extract<PlaybackTarget, { type: "embed" }>;
 
 export function isAllowedEmbeddedPlayerTarget(target: EmbeddedPlaybackTarget): boolean {
-  const hosts = EMBEDDED_PLAYER_HOSTS[target.provider as keyof typeof EMBEDDED_PLAYER_HOSTS];
+  const hosts = EMBEDDED_PLAYER_HOSTS[target.provider];
   if (!hosts || typeof target.url !== "string") return false;
 
   try {
@@ -76,7 +17,7 @@ export function isAllowedEmbeddedPlayerTarget(target: EmbeddedPlaybackTarget): b
     const hostname = url.hostname.toLowerCase();
     return (
       url.protocol === "https:" &&
-      (hosts as readonly string[]).includes(hostname) &&
+      hosts.includes(hostname) &&
       !url.username &&
       !url.password &&
       !url.port &&

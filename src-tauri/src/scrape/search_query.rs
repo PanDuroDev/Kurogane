@@ -134,6 +134,52 @@ fn words(text: &str) -> Vec<&str> {
     text.split(' ').filter(|word| !word.is_empty()).collect()
 }
 
+/// The words of a query without what sites keep beside a title: its type
+/// ("فيلم"), its season or episode and, at the end, its year, which comes back
+/// apart. `None` when nothing of the kind is there, or nothing else is.
+pub(crate) fn title_only(query: &str) -> Option<(String, Option<u32>)> {
+    const TYPES: &[&str] = &["فيلم", "مسلسل", "انمي", "movie", "film", "series", "anime", "مترجم", "مترجمه", "مدبلج", "مدبلجه"];
+    const PARTS: &[&str] = &["season", "episode", "الموسم", "موسم", "الحلقه", "حلقه"];
+    let text = clean(query);
+    let all: Vec<&str> = text.split(' ').filter(|word| !word.is_empty()).collect();
+    let folded: Vec<String> = all.iter().map(|word| match_text(word)).collect();
+    let is_number = |word: &str| !word.is_empty() && word.chars().all(|digit| digit.is_ascii_digit());
+    let mut kept = Vec::new();
+    let mut index = 0;
+    while index < all.len() {
+        let word = folded[index].as_str();
+        let next = folded.get(index + 1).map(String::as_str);
+        let ordinal = next.is_some_and(|next| {
+            // "الثاني", "الثانيه"; never a word of the title, which would follow the season's number.
+            ["الاول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر", "الاخير"]
+                .iter()
+                .any(|ordinal| next == *ordinal || next.strip_suffix('ه') == Some(*ordinal))
+        });
+        if PARTS.contains(&word) && (ordinal || next.is_some_and(is_number)) {
+            index += 2;
+            continue;
+        }
+        let short = word.strip_prefix('s').is_some_and(|rest| {
+            let mut parts = rest.splitn(2, 'e');
+            parts.next().is_some_and(is_number) && parts.next().is_none_or(is_number)
+        });
+        if !short && !TYPES.contains(&word) {
+            kept.push(index);
+        }
+        index += 1;
+    }
+    let year = kept
+        .last()
+        .filter(|_| kept.len() > 1)
+        .and_then(|last| folded[*last].parse::<u32>().ok())
+        .filter(|year| (1900..=2100).contains(year));
+    if year.is_some() {
+        kept.pop();
+    }
+    (!kept.is_empty() && kept.len() < all.len())
+        .then(|| (kept.iter().map(|index| all[*index]).collect::<Vec<_>>().join(" "), year))
+}
+
 /// How well a title answers a query: the whole query as a phrase, then how
 /// many of its words the title contains.
 fn relevance(query: &str, name: &str) -> (bool, usize) {
@@ -151,7 +197,8 @@ fn relevance(query: &str, name: &str) -> (bool, usize) {
 /// Orders a provider's results so the titles that contain what was typed come
 /// first, and among equals works (series, films) before single episodes. Some
 /// sites (Akwam) match any one word of a multi-word query and list those hits
-/// first, so "one piece" opened with "One Last Order". The sort is stable:
+/// first, so "one piece" opened with "One Last Order". A title that is just what
+/// was typed leads: "avatar" opened with "The King's Avatar". The sort is stable:
 /// equally relevant results keep the site's order. When no result names the
 /// whole query the site's order stands: Anime3rb finds "attack on titan" under
 /// its romaji title, which no word comparison can see.
@@ -159,10 +206,20 @@ pub(super) fn rank_results(query: &str, cards: &mut [super::Card]) {
     if !cards.iter().any(|card| relevance(query, &card.name).0) {
         return;
     }
+    let typed = match_text(query);
     cards.sort_by_cached_key(|card| {
         let (phrase, matched) = relevance(query, &card.name);
-        (std::cmp::Reverse(phrase), std::cmp::Reverse(matched), card.episode.is_some())
+        let exact = match_text(without_year(&card.name)) == typed;
+        (std::cmp::Reverse(exact), std::cmp::Reverse(phrase), std::cmp::Reverse(matched), card.episode.is_some())
     });
+}
+
+/// "Avatar (2009)" → "Avatar".
+fn without_year(name: &str) -> &str {
+    name.strip_suffix(')')
+        .and_then(|name| name.rsplit_once(" ("))
+        .filter(|(_, year)| year.len() == 4 && year.chars().all(|digit| digit.is_ascii_digit()))
+        .map_or(name, |(title, _)| title)
 }
 
 /// Whether a result found for an English title (the fallback for an Arabic
@@ -335,6 +392,31 @@ mod tests {
         let mut cards = vec![card("Other", None), card("هجوم العمالقة", None)];
         rank_results("هجوم العمالقه", &mut cards);
         assert_eq!(names(&cards), ["هجوم العمالقة", "Other"]);
+    }
+
+    #[test]
+    fn ranking_puts_the_title_that_was_typed_first() {
+        let mut cards = vec![card("The King's Avatar", None), card("Avatar: Fire and Ash", None), card("Avatar (2009)", None)];
+        rank_results("avatar", &mut cards);
+        assert_eq!(names(&cards), ["Avatar (2009)", "The King's Avatar", "Avatar: Fire and Ash"]);
+    }
+
+    #[test]
+    fn a_title_is_found_among_its_type_season_and_year() {
+        let title = title_only;
+        let some = |title: &str, year| Some((title.to_owned(), year));
+        assert_eq!(title("فيلم العراب"), some("العراب", None));
+        assert_eq!(title("صراع العروش الموسم 2"), some("صراع العروش", None));
+        assert_eq!(title("صراع العروش الموسم الثانية الحلقة 3"), some("صراع العروش", None));
+        assert_eq!(title("breaking bad season 2"), some("breaking bad", None));
+        assert_eq!(title("Breaking Bad S02E05"), some("Breaking Bad", None));
+        assert_eq!(title("Dune 2021"), some("Dune", Some(2021)));
+        // Nothing beside a title, or nothing but it.
+        assert_eq!(title("Dune"), None);
+        assert_eq!(title("1917"), None);
+        assert_eq!(title("season"), None);
+        assert_eq!(title("movie"), None);
+        assert_eq!(title("Ocean's 11"), None);
     }
 
     #[test]

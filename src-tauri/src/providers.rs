@@ -168,20 +168,6 @@ pub struct Capabilities {
 }
 
 impl Capabilities {
-    /// CNo covers movies and series, serves provider subtitle tracks and
-    /// exposes both HLS servers and third-party embeds. It is not an anime
-    /// catalog.
-    pub const fn cno() -> Self {
-        Self {
-            movies: true,
-            series: true,
-            anime: false,
-            subtitles: true,
-            servers: true,
-            embeds: true,
-        }
-    }
-
     pub const fn supports(self, capability: Capability) -> bool {
         match capability {
             Capability::Movies => self.movies,
