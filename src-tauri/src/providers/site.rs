@@ -70,6 +70,17 @@ fn status_failure(name: &str, status: reqwest::StatusCode) -> RequestFailure {
     }
 }
 
+/// Headers a browser sends when it opens a page. Ahwak TV answers `403` to
+/// its watch and server pages without them.
+fn navigation(request: reqwest::RequestBuilder, site: &'static str) -> reqwest::RequestBuilder {
+    request
+        .header("sec-fetch-dest", "document")
+        .header("sec-fetch-mode", "navigate")
+        .header("sec-fetch-site", site)
+        .header("sec-fetch-user", "?1")
+        .header("upgrade-insecure-requests", "1")
+}
+
 impl Site {
     /// Whether a page URL belongs to this site.
     pub fn owns(&self, url: &reqwest::Url) -> bool {
@@ -190,19 +201,41 @@ impl Site {
 
     /// GETs one of the site's pages.
     pub async fn get(&self, url: &reqwest::Url) -> Result<String, String> {
-        self.page(GET_ATTEMPTS, &[url], |client| client.get(url.clone()).header("accept", PAGE_TYPES)).await
+        self.page(GET_ATTEMPTS, &[url], |client| {
+            navigation(client.get(url.clone()).header("accept", PAGE_TYPES), "none")
+        })
+        .await
     }
 
     /// GETs a page that only answers when it is opened from another page of
     /// the site (Ahwak's player page hides its servers otherwise).
     pub async fn get_with_referer(&self, url: &reqwest::Url, referer: &reqwest::Url) -> Result<String, String> {
         self.page(GET_ATTEMPTS, &[url, referer], |client| {
-            client
-                .get(url.clone())
-                .header("accept", PAGE_TYPES)
-                .header("referer", referer.as_str())
+            navigation(
+                client
+                    .get(url.clone())
+                    .header("accept", PAGE_TYPES)
+                    .header("referer", referer.as_str()),
+                "same-origin",
+            )
         })
         .await
+    }
+
+    /// Where a page sends the browser next, when it redirects. The shared
+    /// client never follows redirects, so a provider that renames an address
+    /// can ask for the target itself.
+    pub async fn redirect_target(&self, url: &reqwest::Url) -> Option<reqwest::Url> {
+        self.checked(url).ok()?;
+        let response = navigation(client().ok()?.get(url.clone()).header("accept", PAGE_TYPES), "none")
+            .send()
+            .await
+            .ok()?;
+        if !response.status().is_redirection() {
+            return None;
+        }
+        let location = response.headers().get("location")?.to_str().ok()?;
+        url.join(location).ok()
     }
 
     /// POSTs a form the way the site's own XHR does (same-site Referer and

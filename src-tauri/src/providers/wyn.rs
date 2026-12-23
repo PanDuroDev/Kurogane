@@ -18,6 +18,10 @@
 //!   `li[data-embed-url]` tabs only when the request carries the watch page as
 //!   Referer. Every server is a third-party iframe; the site exposes no direct
 //!   stream URL.
+//! - `watch.php` and `see.php` answer `403` unless the request carries browser
+//!   navigation headers (`Sec-Fetch-Dest` and friends), as [`Site`] sends.
+//! - some videos move to another id with a `301`; [`get_video`] follows that
+//!   redirect and uses the new id for playback.
 //!
 //! The provider is on by default; `ANIME3RB_ENABLE_WYN_PROVIDER=0` hides it.
 //! A missing listing or server container is treated as a layout change and
@@ -194,6 +198,43 @@ async fn get_with_referer(url: &reqwest::Url, referer: &reqwest::Url) -> Result<
         whereabouts,
     )
     .await
+}
+
+/// The video a redirect from `vid`'s page leads to: the site gives some videos
+/// a new id and sends the old one there.
+fn renamed_to(vid: &str, location: &str) -> Option<String> {
+    match page(location)?.0 {
+        Page::Watch(new) if new != vid => Some(new),
+        _ => None,
+    }
+}
+
+async fn new_video_id(vid: &str) -> Option<String> {
+    let url = at_host(&watch_url(vid)?, &LIVE.get()).ok()?;
+    let location = SITE.redirect_target(&url).await?;
+    renamed_to(vid, location.as_str())
+}
+
+/// A video's page, and the id the site knows the video by now.
+async fn get_video(vid: &str) -> Result<(String, String), String> {
+    let watch = |vid: &str| watch_url(vid).ok_or_else(|| "Unsupported Ahwak TV request URL".to_owned());
+    let mut vid = vid.to_owned();
+    let mut answer = get(&watch(&vid)?).await;
+    if answer.as_ref().is_err_and(|error| error == PAGE_GONE)
+        && let Some(new) = new_video_id(&vid).await
+    {
+        answer = get(&watch(&new)?).await;
+        vid = new;
+    }
+    answer.map(|html| (vid, html))
+}
+
+/// The page of a work, whichever kind it is.
+async fn get_work_page(page: &Page, url: &reqwest::Url) -> Result<String, String> {
+    match page {
+        Page::Serie(_) => get(url).await,
+        Page::Watch(vid) => get_video(vid).await.map(|(_, html)| html),
+    }
 }
 
 /// The browse types besides categories.
@@ -819,8 +860,8 @@ async fn series_of_episodes(cards: &[Card]) -> HashMap<String, Card> {
     let lookups = wanted
         .into_iter()
         .map(|(group, card)| async move {
-            let (_, url) = page(&card.url)?;
-            let html = tokio::time::timeout_at(deadline, get(&url)).await.ok()?.ok()?;
+            let Page::Watch(vid) = page(&card.url)?.0 else { return None };
+            let (_, html) = tokio::time::timeout_at(deadline, get_video(&vid)).await.ok()?.ok()?;
             series_card(&html, &card).map(|series| (group, series))
         })
         .collect();
@@ -1035,7 +1076,7 @@ async fn fetch_home() -> Result<Home, String> {
 
 async fn fetch_anime(url: &str) -> Result<Anime, String> {
     let (page, canonical) = page(url).ok_or_else(|| "Unsupported Ahwak TV work URL".to_owned())?;
-    let html = get(&canonical).await?;
+    let html = get_work_page(&page, &canonical).await?;
     match page {
         Page::Serie(key) => series_anime(&key, &html),
         Page::Watch(vid) => {
@@ -1074,10 +1115,11 @@ fn series_anime(key: &SerieKey, html: &str) -> Result<Anime, String> {
 }
 
 async fn fetch_episode(url: &str) -> Result<EpisodeData, String> {
-    let Some((Page::Watch(vid), watch)) = page(url) else {
+    let Some((Page::Watch(vid), _)) = page(url) else {
         return Err("Unsupported Ahwak TV playback URL".to_owned());
     };
-    let html = get(&watch).await?;
+    let (vid, html) = get_video(&vid).await?;
+    let watch = watch_url(&vid).ok_or_else(|| "Unsupported Ahwak TV playback URL".to_owned())?;
     let poster = {
         let document = Document::from(html.as_str());
         first_attr(&document, "link[itemprop='thumbnailUrl']", "href")
@@ -1108,7 +1150,7 @@ async fn fetch_episode(url: &str) -> Result<EpisodeData, String> {
 
 async fn fetch_work(url: &str) -> Result<MediaWork, String> {
     let (page, canonical) = page(url).ok_or_else(|| "Unsupported Ahwak TV work URL".to_owned())?;
-    let html = get(&canonical).await?;
+    let html = get_work_page(&page, &canonical).await?;
     match page {
         Page::Serie(key) => parse_series(&key, &html).map(|(work, _, _)| work),
         Page::Watch(vid) => parse_video(&vid, &html),
@@ -1317,6 +1359,19 @@ mod tests {
         let live = LiveHost::new("tye.ahwaktv.net");
         let error = live.ask(gone, |_| async { None }).await.unwrap_err();
         assert!(shared::for_people("Ahwak TV", error).contains("moved to another address"));
+    }
+
+    #[test]
+    fn a_video_with_a_new_id_is_followed() {
+        let to = |location: &str| renamed_to("5Ced624ae", location);
+        assert_eq!(to("https://tye.ahwaktv.net/watch.php?vid=E63299b16").as_deref(), Some("E63299b16"));
+        for location in [
+            "https://tye.ahwaktv.net/watch.php?vid=5Ced624ae",
+            "https://tye.ahwaktv.net/index.php",
+            "https://example.com/watch.php?vid=E63299b16",
+        ] {
+            assert_eq!(to(location), None, "{location}");
+        }
     }
 
     #[test]
