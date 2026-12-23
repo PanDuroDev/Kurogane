@@ -77,6 +77,12 @@ const embeddedPlayerOrigins = [
   "https://arabveturk.com",
   "https://extreamnow.org",
   "https://iplayerhls.com",
+  // Shahiid Anime servers (December 2026).
+  "https://sendvid.com",
+  "https://videa.hu",
+  "https://dood.to",
+  "https://dood.wf",
+  "https://streamtape.com",
   "https://vidfast.vc",
   "https://ani.pm",
   "https://cinesrc.st"

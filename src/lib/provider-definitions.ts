@@ -299,8 +299,38 @@ const youtube: ProviderAddresses = {
 };
 
 /** By provider id. A test fails when the catalogue names a provider that isn't here, or the reverse. */
+/** Page kinds of Shahiid Anime by their id, with the site's paths for them. */
+const SHAHIID_PATHS: Readonly<Record<string, string>> = {
+  series: "series",
+  "dubbed-series": "seriesDubbed",
+  season: "seasons",
+  "dubbed-season": "seasonsDubbed",
+  episode: "episodes",
+  "dubbed-episode": "episodesDubbed",
+  movie: "anime",
+};
+const SHAHIID_SLUG = /^[a-z0-9_%-]{1,1024}$/;
+
+const shahiid: ProviderAddresses = {
+  // Mirrors `page` in src-tauri/src/providers/shahiid.rs. A title is a season;
+  // Rust finds it when an episode or a series is opened.
+  identityFromUrl(url) {
+    const [path, slug = "", ...rest] = url.pathname.replace(/^\/+|\/+$/g, "").split("/");
+    const kind = Object.keys(SHAHIID_PATHS).find((name) => SHAHIID_PATHS[name] === path);
+    const name = slug.toLowerCase();
+    if (!kind || rest.length || url.search || !SHAHIID_SLUG.test(name)) return null;
+    return { mediaId: `shahiid:${kind}:${name}` };
+  },
+  urlFromMediaId(mediaId) {
+    const match = mediaId.match(/^shahiid:([a-z-]+):([^:/]+)$/);
+    const path = match && Object.keys(SHAHIID_PATHS).includes(match[1]) ? SHAHIID_PATHS[match[1]] : null;
+    return match && path && SHAHIID_SLUG.test(match[2]) ? `https://shahiid-anime.net/${path}/${match[2]}/` : null;
+  },
+  isEpisode: (mediaId) => /^shahiid:(?:dubbed-)?(?:episode|series):/.test(mediaId),
+};
+
 export const PROVIDER_ADDRESSES: Readonly<Record<string, ProviderAddresses>> = {
-  anime3rb, cno, topcinema, akwam, arabseed, wyn, qesset, youtube,
+  anime3rb, shahiid, cno, topcinema, akwam, arabseed, wyn, qesset, youtube,
 };
 
 /** A provider's facts and its addresses, together. */

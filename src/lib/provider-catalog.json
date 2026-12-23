@@ -13,6 +13,17 @@
       "mediaHosts": ["anime3rb.com", "*.anime3rb.com", "vid3rb.com", "*.vid3rb.com"]
     },
     {
+      "id": "shahiid",
+      "name": "Shahiid Anime",
+      "category": "Anime",
+      "capabilities": { "movies": true, "series": true, "anime": true, "subtitles": false, "servers": true, "embeds": true },
+      "catalogTypes": ["latest", "series", "movies", "dubbed"],
+      "downloads": "servers",
+      "hosts": ["shahiid-anime.net"],
+      "aliasHosts": [],
+      "mediaHosts": []
+    },
+    {
       "id": "cno",
       "name": "CNo",
       "category": "Movies and series",
@@ -152,7 +163,12 @@
         "arabhd.onl",
         "arabveturk.com",
         "extreamnow.org",
-        "iplayerhls.com"
+        "iplayerhls.com",
+        "sendvid.com",
+        "videa.hu",
+        "dood.to",
+        "dood.wf",
+        "streamtape.com"
       ]
     },
     "cinesrc": {
@@ -162,6 +178,10 @@
     "vidfast": {
       "provider": "cno",
       "hosts": ["vidfast.vc"]
+    },
+    "ani": {
+      "provider": "cno",
+      "hosts": ["ani.pm"]
     },
     "youtube": {
       "hosts": ["www.youtube-nocookie.com"]

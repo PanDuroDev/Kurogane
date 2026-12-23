@@ -29,7 +29,7 @@ export class CineSrcMedia extends EventTarget {
   readonly textTracks = Object.assign(new EventTarget(), { length: 0 });
   readonly buffered: TimeRanges = { length: 0, start: () => 0, end: () => 0 };
 
-  private readonly frame: () => Window | null | undefined;
+  protected readonly frame: () => Window | null | undefined;
   private ready = false;
   private started = false;
   private position = 0;
@@ -169,7 +169,11 @@ export class CineSrcMedia extends EventTarget {
   private emit(type: string): void { this.dispatchEvent(new Event(type)); }
 
   private command(command: string, ...args: unknown[]): void {
-    if (this.ready) this.frame()?.postMessage({ type: "cinesrc:command", command, args }, CINESRC_ORIGIN);
+    if (this.ready) this.send(command, args);
+  }
+
+  protected send(command: string, args: unknown[]): void {
+    this.frame()?.postMessage({ type: "cinesrc:command", command, args }, CINESRC_ORIGIN);
   }
 
   /** Says the episode is there, as a <video> does once it has read the file's head. */

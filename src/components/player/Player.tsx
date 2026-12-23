@@ -60,7 +60,7 @@ import {
   writeDesktopHaloPreference,
 } from "../../lib/ambient";
 import { readAutoNextPreference } from "../../lib/auto-next";
-import { readAppControlsPreference, takesAppControls } from "../../lib/app-controls";
+import { keepsOwnControls, readAppControlsPreference, takesAppControls } from "../../lib/app-controls";
 import { armEpisodeAutoplay } from "../../lib/episode-autoplay";
 import {
   autoSkipRangeKey,
@@ -1950,11 +1950,12 @@ export default function Player({
             setMenu(true);
           } : undefined}
         />
-      ) : inAppPlayer && current?.target?.type === "embed" && current.target.provider === "cinesrc" ? (
+      ) : inAppPlayer && current?.target?.type === "embed" && current.target.provider !== "youtube" ? (
         <CineSrcVideo
           key={`${url}:${source}:${sourceRetryKey}`}
           ref={video}
           url={current.src}
+          playerJs={current.target.provider === "filehost"}
           title={isMediaOnly ? animeName : `${animeName}, episode ${episode.number}`}
           poster={data?.poster}
           hasSubtitles={Boolean(current.subtitles?.length)}
@@ -1962,7 +1963,10 @@ export default function Player({
           onToggle={() => {
             if (!latestLocked.current && pointerType.current !== "touch") toggle();
           }}
-          onTrouble={() => setOwnControls(current.src)}
+          onTrouble={() => {
+            keepsOwnControls(current.src);
+            setOwnControls(current.src);
+          }}
         />
       ) : inAppPlayer && current?.target?.type === "embed" ? (
         <YouTubeVideo

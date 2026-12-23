@@ -60,7 +60,7 @@ describe("the provider catalogue", () => {
   it("keeps the ids saved items use", () => {
     // Adding one here is fine; changing or dropping one loses people's saved titles.
     expect(PROVIDER_DEFINITIONS.map(({ id }) => id))
-      .toEqual(expect.arrayContaining(["anime3rb", "cno", "topcinema", "akwam", "arabseed", "wyn", "qesset", "youtube"]));
+      .toEqual(expect.arrayContaining(["anime3rb", "shahiid", "cno", "topcinema", "akwam", "arabseed", "wyn", "qesset", "youtube"]));
   });
 
   it("gives each player to one group, and only to providers it has", () => {

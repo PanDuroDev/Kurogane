@@ -4,7 +4,8 @@
 //! Most file hosts (vidtube, okstream, updown, uqload, streamhide, ...) serve
 //! a JW Player page whose setup script is packed with Dean Edwards' packer;
 //! unpacking it is plain string substitution and yields the `sources` list.
-//! Streamtape writes its link into `#robotlink`. Hosts that answer with a
+//! Streamtape writes its link into `#robotlink`, ok.ru into its player's options,
+//! and Sendvid into a plain `<video>`. Hosts that answer with a
 //! browser check, or that only ship a single-page app, are left as embeds.
 //!
 //! Embed pages refuse the webview's own Referer (vidtube shows an empty page,
@@ -224,6 +225,42 @@ pub(crate) fn extract_stream(html: &str) -> Option<reqwest::Url> {
         .cloned()
 }
 
+/// ok.ru describes its video in the player's options, as JSON in an attribute.
+/// Only its playlist is used, which holds every quality.
+fn okru_stream(html: &str) -> Option<reqwest::Url> {
+    let document = dom_query::Document::from(html);
+    let found = document.select("[data-options]").iter().find_map(|node| {
+        let options: serde_json::Value = serde_json::from_str(&node.attr("data-options")?).ok()?;
+        let metadata = options.get("flashvars")?.get("metadata")?;
+        // Some pages have the JSON itself there, others its text.
+        let parsed: Option<serde_json::Value> = metadata.as_str().and_then(|text| serde_json::from_str(text).ok());
+        let metadata = parsed.as_ref().unwrap_or(metadata);
+        ["ondemandHls", "hlsManifestUrl"]
+            .into_iter()
+            .find_map(|name| safe_url(metadata.get(name)?.as_str()?).filter(is_hls))
+    });
+    found
+}
+
+/// Sendvid's page is a plain `<video>` with its file.
+fn sendvid_stream(html: &str) -> Option<reqwest::Url> {
+    let document = dom_query::Document::from(html);
+    let found = document
+        .select("video source[src], source#video_source[src]")
+        .iter()
+        .find_map(|node| safe_url(&node.attr("src")?).filter(is_video_file));
+    found
+}
+
+/// The stream a host's page gives, wherever that host writes it.
+fn page_stream(host: &str, html: &str) -> Option<reqwest::Url> {
+    match host {
+        "ok.ru" => okru_stream(html),
+        "sendvid.com" => sendvid_stream(html),
+        _ => extract_stream(html),
+    }
+}
+
 fn origin_referer(url: &reqwest::Url) -> String {
     format!("{}://{}/", url.scheme(), url.host_str().unwrap_or_default())
 }
@@ -395,7 +432,7 @@ async fn resolve(embed: &reqwest::Url, page_referer: &str) -> Option<Embed> {
     if video_removed(landed.host_str().unwrap_or_default(), &html) {
         return Some(Embed::Dead);
     }
-    let stream = extract_stream(&html)?;
+    let stream = page_stream(landed.host_str().unwrap_or_default(), &html)?;
     verify(stream, &landed).await.map(Embed::Stream)
 }
 
@@ -910,6 +947,36 @@ mod tests {
         );
         assert!(vidara_stream(br#"{"streaming_url":"http://s11.example/a.m3u8"}"#).is_none());
         assert!(vidara_stream(b"not json").is_none());
+    }
+
+    #[test]
+    fn okru_gives_its_playlist() {
+        let page = |options: serde_json::Value| {
+            format!("<div data-options=\"{}\"></div>", options.to_string().replace('&', "&amp;").replace('"', "&quot;"))
+        };
+        let metadata = serde_json::json!({
+            "videos": [{ "name": "full", "url": "https://vd1.example/?sig=a" }],
+            "ondemandHls": "https://vd1.example/ondemand/hls4_1.m3u8?a=1&b=2",
+        });
+        let wanted = Some("https://vd1.example/ondemand/hls4_1.m3u8?a=1&b=2".to_owned());
+        let as_text = page(serde_json::json!({ "flashvars": { "metadata": metadata.to_string() } }));
+        assert_eq!(page_stream("ok.ru", &as_text).map(|url| url.to_string()), wanted);
+        let as_json = page(serde_json::json!({ "flashvars": { "metadata": metadata } }));
+        assert_eq!(page_stream("ok.ru", &as_json).map(|url| url.to_string()), wanted);
+        assert!(page_stream("ok.ru", &page(serde_json::json!({ "flashvars": {} }))).is_none());
+        assert!(page_stream("ok.ru", "<div class=\"vp_video_stub_txt\"></div>").is_none());
+    }
+
+    #[test]
+    fn sendvid_gives_its_file() {
+        let page = r#"<video><source src="https://videos.example/a.mp4?from=1&amp;hash=b" type="video/mp4" id="video_source"/></video>"#;
+        assert_eq!(
+            page_stream("sendvid.com", page).map(|url| url.to_string()),
+            Some("https://videos.example/a.mp4?from=1&hash=b".to_owned())
+        );
+        assert!(page_stream("sendvid.com", "<p>gone</p>").is_none());
+        // Another host's page may have such a tag for an advertisement.
+        assert!(page_stream("elsewhere.example", page).is_none());
     }
 
     #[test]

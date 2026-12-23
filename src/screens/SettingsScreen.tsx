@@ -361,8 +361,8 @@ export default function SettingsScreen({
           <SwitchRow title="Auto-skip openings and endings" {...autoSkip} />
           <SwitchRow title="Skip and Next buttons" {...skipButtons} />
           <SwitchRow
-            title="App controls for YouTube and CNo"
-            description="Servers that don't allow it keep their own player."
+            title="App controls for other players"
+            description="For YouTube, CNo and other servers. Those that don't allow it keep their own player."
             {...appControls}
           />
           <SwitchRow title="Cinematic light" description="A glow around the video." {...cinematicLight} />

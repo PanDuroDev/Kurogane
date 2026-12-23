@@ -58,6 +58,12 @@ export const EMBEDDED_PLAYER_HOSTS = {
     "arabveturk.com",
     "extreamnow.org",
     "iplayerhls.com",
+    // Shahiid Anime servers (December 2026).
+    "sendvid.com",
+    "videa.hu",
+    "dood.to",
+    "dood.wf",
+    "streamtape.com",
   ],
   cinesrc: ["cinesrc.st"],
   vidfast: ["vidfast.vc"],

@@ -4,6 +4,7 @@ import { currentProviderUrl, PROVIDER_DEFINITIONS, providerDefinition, providerI
 /** One canonical title URL per provider; every provider must have one. */
 const SAMPLE_TITLE_URLS: Record<string, string> = {
   anime3rb: "https://anime3rb.com/titles/one-piece",
+  shahiid: "https://shahiid-anime.net/seasons/fool-night/",
   cno: "https://cno.to/movie/550",
   topcinema: "https://topcineema.co/series/fringe/",
   akwam: "https://akwam.ss/movie/11331/batman-knightfall-part-1-knightfall",
@@ -156,5 +157,20 @@ describe("links to a site that moved", () => {
       "http://topcineema.com/a/", "https://topcineema.com.evil.test/a/", "https://evil-topcineema.com/a/",
       "https://topcineema.com:8443/a/", "https://user@topcineema.com/a/",
     ]) expect(currentProviderUrl(value)).toBe(value);
+  });
+
+  it("reads every kind of Shahiid Anime page", () => {
+    const shahiid = providerDefinition("shahiid")!;
+    const id = (url: string) => providerIdentityFromUrl(new URL(url))?.mediaId ?? null;
+    expect(id("https://shahiid-anime.net/seasonsDubbed/paper-harbor/")).toBe("shahiid:dubbed-season:paper-harbor");
+    // The same Arabic slug, escaped in either case.
+    expect(id("https://shahiid-anime.net/episodes/%D9%85-1/")).toBe("shahiid:episode:%d9%85-1");
+    expect(shahiid.urlFromMediaId("shahiid:movie:quiet-tide")).toBe("https://shahiid-anime.net/anime/quiet-tide/");
+    expect(shahiid.urlFromMediaId("shahiid:constructor:quiet-tide")).toBeNull();
+    for (const path of ["anime/", "anime/page/2/", "seasons/?serie=1", "studio/someone/"]) {
+      expect(id(`https://shahiid-anime.net/${path}`)).toBeNull();
+    }
+    expect(shahiid.isEpisode!("shahiid:dubbed-series:paper-harbor", "")).toBe(true);
+    expect(shahiid.isEpisode!("shahiid:season:paper-harbor", "")).toBe(false);
   });
 });
