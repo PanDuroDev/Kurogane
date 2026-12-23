@@ -985,8 +985,8 @@ async fn fetch_episode_sources(reference: WorkRef) -> Result<(Vec<Source>, Strin
     match reference {
         WorkRef::Movie(id) => {
             // Both at once: the film waits for its subtitles either way.
-            let (value, subtitles) =
-                tokio::join!(get_json(&format!("/api/movie/{id}")), fetch_subtitles("movie", id, None, None));
+            let path = format!("/api/movie/{id}");
+            let (value, subtitles) = tokio::join!(get_json(&path), fetch_subtitles("movie", id, None, None));
             let value = value?;
             let detail: MovieDetail = serde_json::from_value(value.clone())
                 .map_err(|error| format!("Invalid CNo movie payload: {error}"))?;
