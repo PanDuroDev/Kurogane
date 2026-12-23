@@ -78,6 +78,7 @@ const embeddedPlayerOrigins = [
   "https://extreamnow.org",
   "https://iplayerhls.com",
   "https://vidfast.vc",
+  "https://ani.pm",
   "https://cinesrc.st"
 ];
 assertExactSources(production, "frame-src", embeddedPlayerOrigins);
