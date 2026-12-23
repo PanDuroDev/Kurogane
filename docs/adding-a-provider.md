@@ -30,8 +30,8 @@ where Settings should list it. Rust and the webview both read this file.
 
 If it uses players that are not in `embeds` yet, review each exact host (see
 [embedded-player-sources.md](embedded-player-sources.md)) and add it to
-`filehost`. Players that only this provider's own code hands out get a group with
-`"provider": "<id>"`. After changing `embeds` or `mediaHosts`, run:
+`filehost`. Players that only some providers' own code hands out get a group with
+`"providers": ["<id>"]`. After changing `embeds` or `mediaHosts`, run:
 
 ```
 npm run providers:csp

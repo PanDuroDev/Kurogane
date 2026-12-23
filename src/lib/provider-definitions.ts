@@ -254,6 +254,26 @@ const wyn: ProviderAddresses = {
   isEpisode: (mediaId) => mediaId.startsWith("wyn:video:"),
 };
 
+// Mirrors `parse_page` in src-tauri/src/providers/pressplayz.rs. The site's
+// addresses end in a short code of its own, so the whole name is the id.
+const PRESSPLAYZ_SLUG = /^[a-z0-9%'._~-]{1,512}$/i;
+
+const pressplayz: ProviderAddresses = {
+  identityFromUrl(url) {
+    const [, kind, slug] = url.pathname.match(/^\/watch\/(movie|tv)-([^/]+)\/?$/) ?? [];
+    if (!kind || !PRESSPLAYZ_SLUG.test(slug)) return null;
+    const mediaId = `pressplayz:${kind}:${slug}`;
+    if (!url.search) return { mediaId };
+    const place = url.search.match(/^\?season=([1-9][0-9]{0,5})&episode=([1-9][0-9]{0,5})$/);
+    if (kind !== "tv" || !place) return null;
+    return { mediaId, playbackItemId: `${mediaId}:season:${place[1]}:episode:${place[2]}` };
+  },
+  urlFromMediaId(mediaId) {
+    const match = mediaId.match(/^pressplayz:(movie|tv):([^:/]+)$/);
+    return match && PRESSPLAYZ_SLUG.test(match[2]) ? `https://pressplayz.top/watch/${match[1]}-${match[2]}` : null;
+  },
+};
+
 // The slugs `slug` accepts in src-tauri/src/providers/qesset.rs.
 const QESSET_SLUG = /^[a-z0-9_%-]{1,512}$/;
 const QESSET_PATHS: Readonly<Record<string, string>> = { series: "yeni-show", episode: "clarus", movie: "movies" };
@@ -300,7 +320,7 @@ const youtube: ProviderAddresses = {
 
 /** By provider id. A test fails when the catalogue names a provider that isn't here, or the reverse. */
 export const PROVIDER_ADDRESSES: Readonly<Record<string, ProviderAddresses>> = {
-  anime3rb, cno, topcinema, akwam, arabseed, wyn, qesset, youtube,
+  anime3rb, cno, topcinema, akwam, arabseed, wyn, pressplayz, qesset, youtube,
 };
 
 /** A provider's facts and its addresses, together. */

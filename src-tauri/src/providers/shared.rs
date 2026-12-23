@@ -7,6 +7,7 @@ use super::{MediaWork, PlaybackItem, PlaybackOffer};
 use crate::scrape::parsing::sources::{PlaybackTarget, Source};
 use crate::scrape::{BrowseFilterOption, Card, Episode, Home, Rail};
 use dom_query::{Document, Selection};
+use std::collections::BTreeMap;
 use std::future::Future;
 
 // --- Text -------------------------------------------------------------------
@@ -239,6 +240,57 @@ pub(crate) fn offers_by_host(sources: Vec<Source>) -> Vec<PlaybackOffer> {
         .collect()
 }
 
+// --- Players that take a TMDB number -----------------------------------------
+
+/// What to play, in TMDB's numbers. Several embedded players need no more.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TmdbVideo {
+    Movie(u64),
+    Episode { series: u64, season: u32, episode: u32 },
+}
+
+/// Such a player. `group` is its name in `embeds` of provider-catalog.json.
+pub(crate) struct TmdbPlayer {
+    pub group: &'static str,
+    pub name: &'static str,
+    /// The address before `/movie/<id>` or `/tv/<id>/<season>/<episode>`.
+    pub base: &'static str,
+    pub query: &'static str,
+}
+
+/// Its site offers the player to any page that embeds it, and says how to
+/// follow and seek it (`src/lib/embed-messages.ts`). It does not start in a
+/// sandboxed frame (tried on 2026-12-23).
+pub(crate) const VIDMARIO: TmdbPlayer =
+    TmdbPlayer { group: "vidmario", name: "VidMario", base: "https://player.vidmario.net/embed", query: "autoplay=true" };
+pub(crate) const VIDFAST: TmdbPlayer =
+    TmdbPlayer { group: "vidfast", name: "VidFast", base: "https://vidfast.vc", query: "autoPlay=true" };
+
+pub(crate) fn tmdb_player(provider_id: &str, player: &TmdbPlayer, video: TmdbVideo) -> Source {
+    let path = match video {
+        TmdbVideo::Movie(id) => format!("movie/{id}"),
+        TmdbVideo::Episode { series, season, episode } => format!("tv/{series}/{season}/{episode}"),
+    };
+    let url = format!("{}/{path}?{}", player.base, player.query);
+    Source {
+        label: player.name.to_owned(),
+        res: None,
+        premium: false,
+        src: url.clone(),
+        provider_id: provider_id.to_owned(),
+        server_id: player.group.to_owned(),
+        server_name: player.name.to_owned(),
+        target: PlaybackTarget::Embed { url, provider: player.group.to_owned() },
+        mime: None,
+        headers: BTreeMap::new(),
+        referer: None,
+        subtitles: Vec::new(),
+        audio_tracks: Vec::new(),
+        transcript: None,
+        proxied: false,
+    }
+}
+
 // --- Errors -----------------------------------------------------------------
 
 /// The status code in "… HTTP 503 Service Unavailable".
@@ -305,6 +357,16 @@ mod tests {
         ] {
             assert_eq!(season_number(value), season, "{value}");
         }
+    }
+
+    #[test]
+    fn tmdb_players_get_the_address_they_document() {
+        let film = tmdb_player("harbor", &VIDMARIO, TmdbVideo::Movie(155));
+        assert_eq!(film.src, "https://player.vidmario.net/embed/movie/155?autoplay=true");
+        assert_eq!(film.target, PlaybackTarget::Embed { url: film.src.clone(), provider: "vidmario".to_owned() });
+        let episode = tmdb_player("harbor", &VIDFAST, TmdbVideo::Episode { series: 1396, season: 1, episode: 2 });
+        assert_eq!(episode.src, "https://vidfast.vc/tv/1396/1/2?autoPlay=true");
+        assert_eq!(episode.provider_id, "harbor");
     }
 
     #[test]

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { embedAddress, readEmbedMessage, speaksItsOwnWords } from "../../lib/embed-messages";
+import { embedAddress, readEmbedMessage, speaksItsOwnWords, startOrder } from "../../lib/embed-messages";
 import {
   isAllowedEmbeddedPlayerTarget,
   type EmbeddedPlaybackTarget,
@@ -218,7 +218,7 @@ function PlayerJsEmbed({
     loadTimer.current = window.setTimeout(handleFrameFailure, LOAD_LIMIT_MS);
     // Shared file hosts (TopCinema, ArabSeed servers) post Player.js messages
     // from an opaque sandbox.
-    // Vidfast, CineSrc and ani.pm refuse sandboxed frames / controls, so they run
+    // Vidfast, CineSrc, ani.pm and VidMario refuse sandboxed frames / controls, so they run
     // unsandboxed in their own origin. The Rust navigation guard stops them
     // from navigating the app window itself.
     const expectedOrigin = sandboxed ? "null" : new URL(target.url).origin;
@@ -228,7 +228,10 @@ function PlayerJsEmbed({
       clearLoadTimer();
       clearSilentTimer();
       setSilent(false);
-      if (resume.current) resume.current.since ??= Date.now();
+      if (!resume.current) return;
+      resume.current.since ??= Date.now();
+      const order = startOrder(target.provider, resume.current.at);
+      if (order) frame.current?.contentWindow?.postMessage(order, expectedOrigin);
     };
 
     const onTime = (position: unknown, duration: unknown) => {

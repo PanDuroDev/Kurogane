@@ -19,6 +19,7 @@ pub(crate) mod shared;
 pub(crate) mod site;
 pub(crate) mod topcinema;
 pub(crate) mod wyn;
+pub(crate) mod pressplayz;
 pub(crate) mod qesset;
 pub(crate) mod youtube;
 
@@ -513,6 +514,7 @@ const OPTIONAL_PROVIDERS: &[OptionalProvider] = &[
     OptionalProvider { id: "akwam", flag: akwam::ENABLE_FLAG, adapter: || Box::new(akwam::AkwamAdapter) },
     OptionalProvider { id: "arabseed", flag: arabseed::ENABLE_FLAG, adapter: || Box::new(arabseed::ArabSeedAdapter) },
     OptionalProvider { id: "wyn", flag: wyn::ENABLE_FLAG, adapter: || Box::new(wyn::WynAdapter) },
+    OptionalProvider { id: "pressplayz", flag: pressplayz::ENABLE_FLAG, adapter: || Box::new(pressplayz::PressPlayZAdapter) },
     OptionalProvider { id: "qesset", flag: qesset::ENABLE_FLAG, adapter: || Box::new(qesset::QessetAdapter) },
     OptionalProvider { id: "youtube", flag: youtube::ENABLE_FLAG, adapter: || Box::new(youtube::YouTubeAdapter) },
 ];

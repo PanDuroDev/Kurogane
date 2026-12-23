@@ -60,7 +60,7 @@ describe("the provider catalogue", () => {
   it("keeps the ids saved items use", () => {
     // Adding one here is fine; changing or dropping one loses people's saved titles.
     expect(PROVIDER_DEFINITIONS.map(({ id }) => id))
-      .toEqual(expect.arrayContaining(["anime3rb", "cno", "topcinema", "akwam", "arabseed", "wyn", "qesset", "youtube"]));
+      .toEqual(expect.arrayContaining(["anime3rb", "cno", "topcinema", "akwam", "arabseed", "wyn", "pressplayz", "qesset", "youtube"]));
   });
 
   it("gives each player to one group, and only to providers it has", () => {
@@ -69,7 +69,7 @@ describe("the provider catalogue", () => {
     expect(hosts.filter((host) => !HOST.test(host))).toEqual([]);
     const ids = new Set(catalog.providers.map(({ id }) => id));
     for (const group of Object.values(catalog.embeds as ProviderCatalog["embeds"])) {
-      if (group.provider) expect(ids).toContain(group.provider);
+      for (const provider of group.providers ?? []) expect(ids).toContain(provider);
     }
   });
 
@@ -132,7 +132,7 @@ describe("a made-up provider", () => {
   it("gets its players and streams into the policy, and out again", () => {
     const withHarbor: ProviderCatalog = {
       providers: [...catalog.providers, HARBOR_FACTS],
-      embeds: { ...catalog.embeds, harbor: { provider: "harbor", hosts: ["player.harbor.example"] } },
+      embeds: { ...catalog.embeds, harbor: { providers: ["harbor"], hosts: ["player.harbor.example"] } },
     };
     const policy: CspPolicy = tauriConfig.app.security.csp;
     const added = withProviderHosts(withHarbor, policy);

@@ -12,8 +12,11 @@
 //! and `v.lumenbox.top` are on the frontend media allowlist, and playback from
 //! any other host fails closed. The embed players (cinesrc.st, vidfast.vc, and
 //! ani.pm for anime) play through the embedded-player allowlist.
+//! VidMario is the app's own addition, last in the list: it takes the same TMDB
+//! numbers as CNo's pages.
 
 use crate::providers::arabseed::parallel;
+use super::shared::{tmdb_player, TmdbVideo, VIDMARIO};
 use crate::scrape::parsing::urls::plain_https;
 use crate::providers::{
     AdapterFuture, Capabilities, MediaKind, MediaWork, PlaybackItem, PlaybackOffer, ProviderAdapter,
@@ -176,22 +179,22 @@ struct MovieDetail {
 }
 
 #[derive(Debug, Deserialize)]
-struct SeasonEntry {
-    number: u32,
+pub(super) struct SeasonEntry {
+    pub number: u32,
     #[serde(default)]
-    name: String,
+    pub name: String,
     #[serde(default)]
-    episodes: u32,
+    pub episodes: u32,
 }
 
 /// An episode's place in its series. `title` is only sent in a season's own answer.
 #[derive(Debug, Clone, Deserialize)]
-struct EpisodeEntry {
+pub(super) struct EpisodeEntry {
     #[serde(default)]
-    season: u32,
-    episode: u32,
+    pub season: u32,
+    pub episode: u32,
     #[serde(default)]
-    title: String,
+    pub title: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -612,14 +615,17 @@ fn parse_movie(value: &Value) -> Result<Anime, String> {
 /// 62), and knows no "season 2, episode 1" there. It only gives how many a
 /// season has, and that way of counting shows in the latest episode, whose
 /// number is past the count of its own season and of those before it.
-fn shown_episodes(detail: &TvDetail) -> Vec<(&SeasonEntry, std::ops::RangeInclusive<u32>)> {
+pub(super) fn shown_episodes<'a>(
+    season_list: &'a [SeasonEntry],
+    last_episode: Option<&EpisodeEntry>,
+) -> Vec<(&'a SeasonEntry, std::ops::RangeInclusive<u32>)> {
     // Season 0 is TMDB "Specials"; the app's season route only accepts
     // positive numbers, so keep specials out instead of exposing a link
     // that cannot be opened.
     let mut seasons: Vec<&SeasonEntry> =
-        detail.season_list.iter().filter(|season| season.number > 0 && season.episodes > 0).collect();
+        season_list.iter().filter(|season| season.number > 0 && season.episodes > 0).collect();
     seasons.sort_by_key(|season| season.number);
-    let last = detail.last_episode.as_ref().filter(|last| last.season > 0);
+    let last = last_episode.filter(|last| last.season > 0);
     let counted_through = last.is_some_and(|last| {
         let own = seasons.iter().find(|season| season.number == last.season).map_or(0, |season| season.episodes);
         let earlier: u32 = seasons.iter().filter(|season| season.number < last.season).map(|season| season.episodes).sum();
@@ -663,7 +669,7 @@ fn parse_tv(value: &Value, names: &HashMap<(u32, u32), String>) -> Result<Anime,
 
     let mut seasons = Vec::new();
     let mut episodes = Vec::new();
-    for (entry, numbers) in shown_episodes(&detail) {
+    for (entry, numbers) in shown_episodes(&detail.season_list, detail.last_episode.as_ref()) {
         let season_id = format!("{}:season:{}", work.id, entry.number);
         let title = if entry.name.trim().is_empty() {
             format!("Season {}", entry.number)
@@ -939,7 +945,8 @@ async fn fetch_episode_names(series: u64, value: &Value) -> HashMap<(u32, u32), 
     let Ok(detail) = serde_json::from_value::<TvDetail>(value.clone()) else {
         return HashMap::new();
     };
-    let seasons: Vec<u32> = shown_episodes(&detail).into_iter().map(|(season, _)| season.number).collect();
+    let seasons: Vec<u32> =
+        shown_episodes(&detail.season_list, detail.last_episode.as_ref()).into_iter().map(|(season, _)| season.number).collect();
     if seasons.len() > NAMED_SEASONS_MAX {
         return HashMap::new();
     }
@@ -994,6 +1001,7 @@ async fn fetch_episode_sources(reference: WorkRef) -> Result<(Vec<Source>, Strin
             if sources.is_empty() {
                 return Err("CNo returned no playable sources for this movie".to_owned());
             }
+            sources.push(tmdb_player(CNO_PROVIDER_ID, &VIDMARIO, TmdbVideo::Movie(id)));
             if !subtitles.is_empty() {
                 for source in &mut sources {
                     source.subtitles = subtitles.clone();
@@ -1015,6 +1023,7 @@ async fn fetch_episode_sources(reference: WorkRef) -> Result<(Vec<Source>, Strin
             if sources.is_empty() {
                 return Err("CNo returned no playable sources for this episode".to_owned());
             }
+            sources.push(tmdb_player(CNO_PROVIDER_ID, &VIDMARIO, TmdbVideo::Episode { series, season, episode }));
             if !subtitles.is_empty() {
                 for source in &mut sources {
                     source.subtitles = subtitles.clone();
@@ -1053,7 +1062,7 @@ async fn build_playback_items(work: &MediaWork) -> Result<Vec<PlaybackItem>, Str
             let detail = get_json(&format!("/api/tv/{series}")).await?;
             let response: TvDetail = serde_json::from_value(detail)
                 .map_err(|error| format!("Invalid CNo tv payload: {error}"))?;
-            Ok(shown_episodes(&response)
+            Ok(shown_episodes(&response.season_list, response.last_episode.as_ref())
                 .into_iter()
                 .flat_map(|(season, numbers)| {
                     numbers.map(move |number| PlaybackItem {

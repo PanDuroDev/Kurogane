@@ -230,10 +230,11 @@ downloaded only in the free qualities a provider offers, and servers that encryp
 | Akwam | Movies and series | App player |
 | ArabSeed | Movies and series | App player |
 | Ahwak TV | Series, movies and anime | App player where the server allows it, otherwise its embedded player |
+| PressPlayZ | Movies and series: search, and the 20 most popular of each | Its embedded players |
 | Qissat Eshq | Turkish series and movies in their own sound, with Arabic subtitles | App player where the server allows it, otherwise its embedded player |
 | YouTube | Turkish, Syrian, Lebanese and Egyptian series from their official channels | YouTube's own player, or the app's controls over it (a switch in Settings) |
 
-Setting `ANIME3RB_ENABLE_<CNO|TOPCINEMA|AKWAM|ARABSEED|WYN|QESSET|YOUTUBE>_PROVIDER=0` hides one (`WYN` is Ahwak TV, `QESSET` is Qissat Eshq).
+Setting `ANIME3RB_ENABLE_<CNO|TOPCINEMA|AKWAM|ARABSEED|WYN|PRESSPLAYZ|QESSET|YOUTUBE>_PROVIDER=0` hides one (`WYN` is Ahwak TV, `QESSET` is Qissat Eshq).
 
 Adding a provider takes one entry in `src/lib/provider-catalog.json`, one Rust module and the code
 that reads its links. [`docs/adding-a-provider.md`](docs/adding-a-provider.md) has the steps.

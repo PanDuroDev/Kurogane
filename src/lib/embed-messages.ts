@@ -2,7 +2,7 @@ import type { EmbeddedPlaybackTarget } from "./embedded-player";
 import { isRecord } from "./values.ts";
 
 /*
- * What CNo's embedded players say of themselves. None of them speaks Player.js,
+ * What CNo's and PressPlayZ's embedded players say of themselves. None of them speaks Player.js,
  * and each has its own words for the same few things.
  */
 
@@ -23,6 +23,12 @@ const READERS: Record<string, (message: Record<string, unknown>) => EmbedMessage
     if (event === "ready") return stage === "media" ? { type: "ready" } : null;
     if (event === "error") return fatal === true ? { type: "error" } : null;
     return common(event, message.data);
+  },
+  vidmario: (message) => {
+    // Before the video is there it says "play" with no length; an order to
+    // start further on would be lost then.
+    if (message.type !== "PLAYER_EVENT" || !isRecord(message.data) || !(Number(message.data.duration) > 0)) return null;
+    return common(message.data.event, message.data);
   },
   ani: (message) => {
     if (message.ns !== "anipm.player") return null;
@@ -52,7 +58,7 @@ export function readEmbedMessage(provider: string, data: unknown): EmbedMessage 
   return speaksItsOwnWords(provider) && isRecord(data) ? READERS[provider]!(data) : null;
 }
 
-/** The address to open, which is where these players take the place to start from. */
+/** The address to open, which is where most of these players take the place to start from. */
 export function embedAddress(target: EmbeddedPlaybackTarget, startAt: number): string {
   if (!speaksItsOwnWords(target.provider)) return target.url;
   const url = new URL(target.url);
@@ -68,8 +74,16 @@ export function embedAddress(target: EmbeddedPlaybackTarget, startAt: number): s
     url.searchParams.delete("autoNext");
     url.searchParams.delete("nextButton");
     if (from) url.searchParams.set("startAt", from);
+  } else if (target.provider === "vidmario") {
+    url.searchParams.set("autonext", "false");
+    url.searchParams.set("showNextEpisode", "false");
   } else if (from) {
     url.searchParams.set("start", from);
   }
   return url.toString();
+}
+
+/** What to send a player that takes the place to start from as an order, not in its address. */
+export function startOrder(provider: string, startAt: number): Record<string, unknown> | null {
+  return provider === "vidmario" ? { type: "SET_TIME", time: Math.floor(startAt) } : null;
 }

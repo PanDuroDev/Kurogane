@@ -79,6 +79,7 @@ const embeddedPlayerOrigins = [
   "https://iplayerhls.com",
   "https://vidfast.vc",
   "https://ani.pm",
+  "https://player.vidmario.net",
   "https://cinesrc.st"
 ];
 assertExactSources(production, "frame-src", embeddedPlayerOrigins);
