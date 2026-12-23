@@ -7,6 +7,8 @@
 - **App player controls** (was App controls for YouTube episodes) also work on CNo's CineSrc server. With it on, that server opens before CNo's other players.
 - **CNo:**
   - Its players remember where you stopped and go on to the next episode. Anime has its own player as well.
+  - CineSrc no longer shows "Nothing playing?" over a video that plays, and the settings button no longer covers its Cast button.
+  - VidFast looks like the app's player, and its full screen button keeps the app's settings in reach.
   - Search finds a title typed with its type, season or year, such as "Dune 2021", and shows the year of titles that share a name.
   - Later seasons of One Piece and other long anime open, and episodes that are not out yet are no longer listed.
   - Episode names, related titles and sorting in Browse.
