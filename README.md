@@ -15,13 +15,13 @@
   <a href="LICENSE.md">License</a>
 </p>
 
-An unofficial client for [anime3rb.com](https://anime3rb.com) and five more providers, built with
+An unofficial client for [anime3rb.com](https://anime3rb.com) and seven more providers, built with
 **Tauri 2, React 19 and TypeScript** and a Rust backend. The interface is in English and styled
 after macOS and iOS.
 
 The app was called Anime3rb up to version 0.9.1. See [Moving from Anime3rb](#moving-from-anime3rb).
 
-- **Watch** from six providers, with search across all of them at once.
+- **Watch** from eight providers, with search across all of them at once.
 - **Download** episodes, movies and songs, and play them without a connection.
 - **Listen** to full songs, radio and anime themes, with synced lyrics.
 - **Keep it yours**: local profiles, history and lists stay on your device, with no account to create online. Syncing through your own Google Drive is optional.
@@ -71,39 +71,44 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 
 ## Features
 
-### Home
+### Anime and Movies & TV
+- Two first pages: **Anime**, and **Movies & TV** for films and series, Turkish and Arabic ones included. Each
+  remembers the provider you chose.
 - **Spotlight**: a featured title that changes daily, with wide artwork, year, status, score,
   synopsis, **Watch now** and **Add to Watchlist**.
-- **Continue watching**: one card per anime, resuming the latest episode you watched.
-- **Shelves**: Latest episodes, Recently added, Top rated, New releases, Movies and genre collections
-  (Action, Romance, Comedy, Fantasy, Adventure, Sci-Fi).
+- **Continue watching**: one card per title, resuming the latest episode you watched.
+- **Shelves**, as far as the provider has them: Latest episodes, Recently added, Top rated, New releases,
+  Movies and genre collections such as Action, Romance and Comedy.
 - **Personal shelves**: Your Watchlist, Your Favorites and *Because you watched…*, which suggests
   more from the genre of the last title you watched.
-- Genre and Movies shelves have **See all**, which opens Browse with that filter.
-- Opens with what it showed last time, then swaps in the provider's new answer.
+- Shelves made from the catalogue have **See all**, which opens Browse with that filter or order.
+- They open with what they showed last time, then swap in the provider's new answer. If one of its sections fails,
+  the others still show.
 
-### Browse, Search and Schedule
+### Browse and Search
 - **Browse** the chosen provider's catalogue by genre or type, sorted where the provider allows it.
-- **Search** suggests titles with posters as you type, and looks in every provider at once. The same
+- **Search** suggests titles with posters as you type, and highlights the letters that match. The same
   title from several providers is one result, with a button for each. Settings can leave a provider out.
+- From Browse it looks in every provider at once. From Anime or Movies & TV it stays in that section, and the
+  results can be switched between All, Anime and Movies & TV.
 - Arabic searches ignore diacritics and match different hamza and ta-marbuta spellings.
 - **Browse** keeps its sort direction and the chosen season when you go back or reload.
-- **Schedule** lists upcoming episodes for the anime in your Watchlist, with each title's next episode
-  shown without opening it.
 - **Pull to refresh**: pull any page with content down from its top to load it again, with a finger, the mouse,
   or a wheel or trackpad. Music keeps playing.
 
-### Anime page
+### Title page
 - A Spotlight-style header with the cover, genres, synopsis, Play, Watchlist and Favorites.
 - Year, season, studio, status and score from Kitsu.
 - An episode grid with search, 12 episodes a page, episode stills, the time left, watched markers and filler labels.
 - Right-click an episode (long-press on phones) to play it, mark it as watched or unwatched, or download it where
   the provider allows it.
-- The title's openings and endings, and related anime.
+- Films and single-episode titles have one section instead, with play, the time left, watched and download.
+- An anime's openings and endings, and related titles.
 
 ### Player
 - HLS and MP4 playback, with several servers and qualities per episode, including Auto quality.
 - Subtitle and audio track selection, and a transcript panel when the source provides one.
+- On computers, playback, volume and the time are in one row at the left, with settings and full screen at the right.
 - Playback speed from 0.5× to 2×, theater mode (desktop), fullscreen and picture-in-picture.
 - **Skip openings, endings, recaps and previews**, optionally automatic, plus a **Next** button once
   the story is over. Both buttons can be turned off.
@@ -131,7 +136,7 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 ### Downloads
 - Download an episode or movie from the watch page, or from the menu of a Home card that opens the
   video, in the qualities its provider offers. Anime3rb, TopCinema, Akwam, ArabSeed, Ahwak TV and Qissat
-  Eshq have downloads; CNo and YouTube don't, because they only offer embedded players.
+  Eshq have downloads; CNo and YouTube don't.
 - Songs can be kept with their cover and lyrics where the source allows it. YouTube songs can't.
 - The **Downloads** page lists both, and plays them without a connection. It asks before removing an episode.
 - Anime3rb may ask you to pass its check in a window first. On Android, keep the app open while an
@@ -152,7 +157,8 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
   screen shows the song and the line being sung.
   - On Windows, while another app or a game is in front on its screen, it rises until only a thin strip
     shows. Pointing at the strip brings it down, and it rises again shortly after you leave.
-  - It joins the top of the screen with curved corners as it moves.
+  - It melts into the top of the screen as it moves. On Windows 11, what is behind it is blurred.
+  - A button shows the full lyrics in its right half. A click on a line goes to that part of the song.
 
 ### Keyboard (Android)
 - The app has its own keyboard, drawn after the iPhone's, with numbers, symbols, emoji and a clipboard.
@@ -193,7 +199,12 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
   - What is kept and how to delete it: [privacy policy](https://pandurodev.github.io/kurogane-web/privacy.html).
 - Progress, lists and settings are on disk at once, so a power cut doesn't lose them. On Android they are
   kept out of the Google account's backup.
-- **Watch history**, **Watchlist** and **Favorites** screens.
+- **Library**: Watch history, Watchlist, Favorites, Downloads and Schedule. On phones they share one page, which shows
+  how much each list holds and what is **Airing next**.
+- **Schedule** lists upcoming episodes for the anime in your Watchlist, with each title's next episode
+  shown without opening it.
+- **Select** removes the items you pick from Watch history, Watchlist, Favorites, Liked and Recently played, and
+  **Clear all** empties the list. The app asks first.
 - **Backup**: export the active profile's history, Watchlist, Favorites, liked songs, pinned
   keyboard texts and settings to a JSON file, and import it again by merging or replacing, on computers
   and phones.
@@ -209,11 +220,11 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 - A frameless window with macOS-style traffic-light buttons, draggable from the top bar and sidebar.
 - In a window too narrow for the sidebar, a button after the window buttons opens it as a side menu from
   the left, attached to the window's edge, with the window buttons still visible above it.
-- On phones, the bottom bar hides as you scroll down and comes back as you scroll up.
+- On phones, the bottom bar sinks into the bottom edge as you scroll down and comes back as you scroll up.
 - **Back on Android** closes a menu, Now Playing or full screen before it leaves the page.
 - Right-click a card (long-press on phones) for Favorites, Watchlist and, where it opens a video, Download.
 - A `kurogane://` deep link scheme on desktop and Android.
-- A custom Windows installer and uninstaller UI.
+- Setup and uninstall windows on Windows in the app's own design.
 
 ## Data sources
 
@@ -225,7 +236,7 @@ downloaded only in the free qualities a provider offers, and servers that encryp
 | Provider | Content | Playback |
 | --- | --- | --- |
 | Anime3rb | Anime | App player |
-| CNo | Movies and series | Embedded players |
+| CNo | Movies and series | App player where the server allows it, otherwise its embedded player |
 | TopCinema | Movies and series | App player where the server allows it, otherwise its embedded player |
 | Akwam | Movies and series | App player |
 | ArabSeed | Movies and series | App player |
@@ -277,7 +288,8 @@ that reads its links. [`docs/adding-a-provider.md`](docs/adding-a-provider.md) h
   maps them to English before display. The other providers keep their own Arabic titles, descriptions,
   genres and episode names, without the extra words their sites add.
 - **Failing providers:** a provider that keeps failing is rested for a while, so it doesn't slow every
-  page. If one season of a series fails to load, the others still show.
+  page. A dropped connection or a server error gets one more try, and the message says what went wrong. If one
+  season of a series fails to load, the others still show.
 
 **Attribution and licences**
 - Nogitsu's public API is free for non-commercial use with attribution. Episode artwork belongs to
