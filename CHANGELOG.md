@@ -1,5 +1,100 @@
 # Changelog
 
+## Unreleased
+
+- **Providers that fail say why:** the site doesn't answer, shows a browser check, or has moved. A dropped connection or a server error gets one more try.
+- **Anime and Movies & TV** still show the shelves that loaded when one of a provider's sections fails.
+- **For developers:** what each provider is and can do is now in one file, and [a guide](docs/adding-a-provider.md) has the steps for adding one.
+
+## 2.0.0 — 2026-12-22
+
+- **A new symbol for Kurogane:** a disc cut into four pieces, with a K in the gaps between them. It is the app's icon everywhere, and it moves in the opening splash and when you pull to refresh.
+- **Search in Browse** asks every provider you have switched on, and you can narrow the results to Anime or Movies & TV.
+- **Video player on computers:**
+  - Play, the 10-second jumps, next episode, volume and the time are together at the left, with settings and full screen at the right.
+  - The progress line has the whole width of the video, and the settings menu opens upward.
+  - Phones keep their buttons where they were.
+- **Faster:** the opening splash shows sooner, and the app does much less work while a song plays, while you type in search and while you resize the window.
+- **Memory on Windows:** the music island's window closes two minutes after it hides, and the app asks for less memory while it is minimized and silent.
+- **New setup and uninstall windows on Windows,** in the app's own design. The symbol fills as setup goes on, and empties as the app is removed.
+
+## 1.9.0 — 2026-12-22
+
+- **Home is now two pages, Anime and Movies & TV.** Movies & TV holds the film and series providers, Turkish and Arabic ones included. Each page remembers the provider you chose.
+- **Search stays in its section:** Anime searches anime only, and Movies & TV searches films and series only. You can switch the results to the other section.
+- **Films and single-episode titles** have their own section with play, time left, watched and download.
+- **Library:** Schedule is here now, each list shows how much it holds, and "Airing next" lists the next episodes from your Watchlist.
+- **Phones:**
+  - Text and buttons fit small screens.
+  - The bottom bar is rounder, with its buttons closer to the edge.
+  - Choosing items to remove is easier, in Recently played, Liked, Watch history, Favorites and Watchlist.
+  - The app asks before it removes something, in a sheet from the bottom. Android's Back closes it.
+- **Music island on computers:** opening and closing are smoother. On Windows it now drops in from the top of the screen and rises away when you return to the app.
+- **Linux:**
+  - Fullscreen no longer uses the system player's own mode, which could crash the app.
+  - YouTube songs and downloaded episodes play.
+  - The music island is round and in its place on GNOME and KDE. Some Wayland desktops still choose the place themselves.
+  - Pages are smoother, the dock icon shows, the window resizes from its edges, and links open from the AppImage.
+  - On NVIDIA cards, the app avoids a blank window at start.
+  - If a video can't play because a decoder is missing, the player says what to install.
+
+## 1.8.0 — 2026-12-22
+
+- **Skip is more accurate, and covers more episodes:**
+  - Times come from two sources instead of one, which finds many more openings and endings, One Piece included.
+  - Anime3rb's logo at the start of each episode is counted, so Skip no longer comes 4 seconds early there.
+  - Times made for a different version of the episode are ignored. They made Skip show at the wrong moment.
+  - Recaps and previews of the next episode can be skipped too, and the button says what it skips.
+  - Times are added by volunteers, so some episodes still have none.
+- **Next** looks like Skip, without the picture. It shows when the story is over, and waits if a scene follows the ending.
+- **Settings:**
+  - One switch skips openings and endings automatically, instead of two.
+  - A new switch, "Skip and Next buttons", hides both buttons.
+  - Providers are grouped by kind, and there is less text to read.
+- **Lyrics** are found for more songs, with Arabic spellings and YouTube titles such as "Singer - Song" understood. Timed lyrics are preferred.
+- **Video player:** the picture stays clear while it is paused or loading, without a blur over it.
+- **Phones:** the blue box no longer flashes over what you tap, and account labels stay on one line.
+
+## 1.7.0 — 2026-12-22
+
+- **TopCinema works again.** The site moved, so its pages, search and videos all failed. The app now follows it to its new address, and to later ones under the same name.
+- **Search:**
+  - Titles that still match stay on screen while you type, instead of the list starting over with each letter.
+  - The matching letters are highlighted, in Arabic too, in the suggestions, the results and Music.
+  - Providers are asked less often.
+- **Video player:**
+  - Settings moved to the top right, with Picture in Picture and Theater mode as switches inside. The bottom keeps sound, playback and full screen.
+  - In full screen, a small button goes to the next episode at any time.
+  - When an episode cannot be loaded, the message and "Try again" now show. They were hidden behind the video, which left a black screen.
+- **Music island on computers:** a button shows the full lyrics in the island's right half, without changing its size. They follow the song, and a click on a line goes to it. The island remembers your choice.
+- **Messages and empty pages** share one design. The app says when your device is offline, a failed episode download no longer breaks the title on phones, and a Favorites change that could not be saved now tells you.
+- **Phones:** many layout fixes across the app, the video player and sign-up.
+- Kurogane is now under the [MIT License](LICENSE.md).
+
+## 1.6.3 — 2026-12-21
+
+- **Music island on Windows 11:** what is behind the island is now blurred, with the same blur and dark grey as the anime cards' menus. Since 1.6.2 it was see-through but sharp, so the words were hard to read over other windows.
+- The blur follows the island as it opens, closes and melts into the top of the screen, and bright backgrounds are dimmed a little behind the text.
+- On Windows 10, or with "Transparency effects" turned off in Windows' settings, the island is solid.
+
+## 1.6.2 — 2026-12-21
+
+- **One melting effect everywhere:** the music island, the side menu and the phone's bottom bar now share the same effect. Each melts into the edge of the screen or window it touches, on any side.
+- **Music island on Windows:** it takes the dark grey of the anime cards' menus instead of black, and is slightly see-through. On Linux it gets the new colour.
+- **Phones:** as you scroll down, the bottom bar joins the bottom edge, sinks, and disappears completely. The thin strip that stayed at the bottom is gone.
+- **Side menu:** it melts into the window's edge as it slides. On a short window its links scroll, while the menu itself stays in place.
+
+## 1.6.1 — 2026-12-21
+
+- **Phones:** the bottom bar turns into a thin glass edge as it hides, and its buttons fade without blurring. With less motion asked for, it does so without the animation.
+
+## 1.6.0 — 2026-12-19
+
+- **Select and Clear all** on Watch history, Favorites, Watchlist, and Music's Liked and Recently played. Select removes the items you pick, and Clear all empties the list. The app asks first, and removals reach your other devices through Sync with Google.
+- **Watch history:** removing an episode also clears where you stopped, its watched mark and its Continue watching card.
+- **Favorites and Watchlist:** a title you remove from one list stays in the other.
+- **Recently played** in Music can be cleaned up. Before this, it had no way to remove a song.
+
 ## 1.5.0 — 2026-12-19
 
 - **Animations** in Settings, Appearance: Follow system, Always on or Off. With Android's "Remove animations" on, the app used to turn off all its motion. Always on brings it back.
