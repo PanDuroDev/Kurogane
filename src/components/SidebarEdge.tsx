@@ -1,5 +1,6 @@
 import { useRef, type PointerEvent } from "react";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_SMALL, sidebarDraggedTo, sidebarPixels, type SidebarSize } from "../lib/sidebar-size";
+import { t } from "../lib/i18n";
 
 /** The sidebar's edge: drag it to resize, double-click it to switch between small and open. */
 export function SidebarEdge({ size, onSize }: { size: SidebarSize; onSize: (size: SidebarSize) => void }) {
@@ -27,7 +28,7 @@ export function SidebarEdge({ size, onSize }: { size: SidebarSize; onSize: (size
       className="sidebar-edge"
       role="separator"
       aria-orientation="vertical"
-      aria-label="Sidebar width"
+      aria-label={t("Sidebar width")}
       aria-valuemin={SIDEBAR_SMALL}
       aria-valuemax={SIDEBAR_MAX}
       aria-valuenow={sidebarPixels(size)}

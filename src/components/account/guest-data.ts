@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { subscribeAccounts } from "../../lib/accounts";
 import { readGuestData, type GuestData } from "../../lib/profile-data";
-import { countOf } from "../../lib/text";
+import { countOf, currentLocale, t } from "../../lib/i18n";
 
 /** What the guest has that could move into a profile, or null. */
 export function useGuestData(): GuestData | null {
@@ -27,5 +27,5 @@ export function describeGuestData({ episodes, titles, songs, downloads }: GuestD
   const parts = ([[episodes, "watched episode"], [titles, "saved title"], [songs, "liked song"], [downloads, "download"]] as const)
     .filter(([count]) => count > 0)
     .map(([count, word]) => countOf(count, word));
-  return parts.join(", ") || "Pinned keyboard texts";
+  return parts.join(currentLocale() === "ar" ? "، " : ", ") || t("Pinned keyboard texts");
 }

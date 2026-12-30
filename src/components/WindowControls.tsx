@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Icon } from "../ui/Icon";
+import { t } from "../lib/i18n";
 
 const GLYPHS = { close: "close", minimize: "minimize", maximize: "fullscreen", restore: "fullscreen-exit" } as const;
 
@@ -93,7 +94,7 @@ export function WindowControls({ onClose, maximize = true }: WindowControlsProps
       <button
         type="button"
         className="window-control is-close"
-        aria-label="Close"
+        aria-label={t("Close")}
         onClick={() => (onClose ? onClose() : run("close"))}
       >
         <Glyph kind="close" />
@@ -101,7 +102,7 @@ export function WindowControls({ onClose, maximize = true }: WindowControlsProps
       <button
         type="button"
         className="window-control is-minimize"
-        aria-label="Minimize"
+        aria-label={t("Minimize")}
         onClick={() => run("minimize")}
       >
         <Glyph kind="minimize" />
@@ -110,7 +111,7 @@ export function WindowControls({ onClose, maximize = true }: WindowControlsProps
         <button
           type="button"
           className="window-control is-maximize"
-          aria-label={maximized ? "Restore" : "Maximize"}
+          aria-label={maximized ? t("Restore") : t("Maximize")}
           onClick={() => run("toggleMaximize")}
         >
           <Glyph kind={maximized ? "restore" : "maximize"} />

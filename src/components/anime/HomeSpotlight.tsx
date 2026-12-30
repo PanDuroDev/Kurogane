@@ -5,12 +5,13 @@ import { usePersonalLibrary } from "../../lib/use-personal-library";
 import { watchlistAnimeForCard } from "./Catalog";
 import { Icon } from "../../ui/Icon";
 import { Img } from "../Img";
+import { t } from "../../lib/i18n";
 
 const KITSU_IMAGE = /^https:\/\/media\.kitsu\.(app|io)\//;
 const STATUS_LABELS: Record<string, string> = {
-  current: "Airing",
-  finished: "Finished",
-  upcoming: "Upcoming",
+  current: t("Airing"),
+  finished: t("Finished"),
+  upcoming: t("Upcoming"),
 };
 
 /**
@@ -64,7 +65,7 @@ export function HomeSpotlight({ items, onOpen }: { items: Card[]; onOpen: (item:
         <Img src={item.image} fallbackSrc={metadata?.poster} />
       </div>
       <div className="home-spotlight-copy">
-        <p className="home-spotlight-eyebrow">Spotlight</p>
+        <p className="home-spotlight-eyebrow">{t("Spotlight")}</p>
         <h2 id="home-spotlight-title" dir="auto">{item.name}</h2>
         {facts.length > 0 && (
           <p className="home-spotlight-facts">
@@ -74,15 +75,15 @@ export function HomeSpotlight({ items, onOpen }: { items: Card[]; onOpen: (item:
         {synopsis && <p className="home-spotlight-synopsis">{synopsis}</p>}
         <div className="home-spotlight-actions">
           <button className="primary" type="button" onClick={() => onOpen(item)}>
-            <Icon name="play" size={16} /> Watch now
+            <Icon name="play" size={16} /> {t("Watch now")}
           </button>
           {saved && (
             <button
               className="ghost"
               type="button"
               aria-pressed={inWatchlist}
-              aria-label={inWatchlist ? "In Watchlist" : "Add to Watchlist"}
-              title={inWatchlist ? "In Watchlist" : "Add to Watchlist"}
+              aria-label={inWatchlist ? t("In Watchlist") : t("Add to Watchlist")}
+              title={inWatchlist ? t("In Watchlist") : t("Add to Watchlist")}
               onClick={() => (inWatchlist ? library.remove("watchlist", saved) : library.add("watchlist", saved))}
             >
               <Icon name={inWatchlist ? "check" : "plus"} size={20} />
@@ -91,7 +92,7 @@ export function HomeSpotlight({ items, onOpen }: { items: Card[]; onOpen: (item:
         </div>
       </div>
       {items.length > 1 && (
-        <div className="home-spotlight-dots" role="group" aria-label="Spotlight titles">
+        <div className="home-spotlight-dots" role="group" aria-label={t("Spotlight titles")}>
           {items.map((entry, at) => (
             <button key={entry.url} type="button" aria-label={entry.name} aria-current={at === index ? "true" : undefined}
               onClick={() => setIndex(at)} />

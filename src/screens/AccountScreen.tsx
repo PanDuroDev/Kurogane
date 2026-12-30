@@ -46,7 +46,7 @@ import { usePickerBackground } from "../lib/use-picker-background";
 import { Button } from "../ui/Button";
 import { ImagePickButton } from "../ui/FilePickButton";
 import { SettingsSection, SwitchRow } from "../ui/Settings";
-import { t } from "../lib/i18n";
+import { said, t } from "../lib/i18n";
 import { errorText } from "../lib/text";
 
 export type AccountPage = "signin" | "signup" | "profiles" | "account";
@@ -161,7 +161,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
   const submitSignUp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const moving = guestData !== null && takeGuestData;
-    await attempt("profile", "Could not create the account.", async () => {
+    await attempt("profile", t("Could not create the account."), async () => {
       setRecoveryStep("working");
       try {
         const { id } = await createAccount({ displayName, email, password, confirmPassword, staySignedIn });
@@ -184,7 +184,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
 
   const submitSignIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    await attempt("profile", "Email or password is incorrect.", async () => {
+    await attempt("profile", t("Email or password is incorrect."), async () => {
       if (accountId) await signInToAccount(accountId, password, staySignedIn);
       else await signIn(email, password, staySignedIn);
       setPassword("");
@@ -199,7 +199,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
       signOut();
       onNavigate("home");
     } else if (profile.password) onNavigate("signin", profile.id);
-    else void attempt("profile", "Could not open this profile.", async () => {
+    else void attempt("profile", t("Could not open this profile."), async () => {
       await signInToAccount(profile.id);
       onNavigate("home");
     });
@@ -207,7 +207,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
 
   const submitReset = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    await attempt("recovery", "Could not set the new password.", async () => {
+    await attempt("recovery", t("Could not set the new password."), async () => {
       if (!selectedProfile) return;
       setRecoveryStep("working");
       try {
@@ -222,7 +222,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
 
   const submitForgottenDelete = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    await attempt("delete", "Could not delete this profile.", async () => {
+    await attempt("delete", t("Could not delete this profile."), async () => {
       if (!selectedProfile) return;
       await deleteForgottenAccount(selectedProfile.id, typedName, deleteConfirmed);
       onNavigate("profiles");
@@ -231,22 +231,22 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
 
   const submitRecoveryCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    await attempt("recovery", "Could not create a recovery code.", async () => {
+    await attempt("recovery", t("Could not create a recovery code."), async () => {
       const code = await createRecoveryCode(codePassword);
       if (current) setRecoveryStep({ accountId: current.id, code });
       setCodePassword("");
     });
   };
 
-  const moveGuest = () => attempt("guest", "Could not move everything. What is left is still in Guest.", async () => {
+  const moveGuest = () => attempt("guest", t("Could not move everything. What is left is still in Guest."), async () => {
     setConfirmingMove(false);
     await moveGuestData();
-    setNotice("Guest's data is now in this profile.");
+    setNotice(t("Guest's data is now in this profile."));
   });
 
   const saveProfile = (event: FormEvent<HTMLFormElement>, changes: { displayName: string } | { email: string }, done: string) => {
     event.preventDefault();
-    void attempt("profile", "Could not update the profile.", () => {
+    void attempt("profile", t("Could not update the profile."), () => {
       updateCurrentProfile(changes, current?.id);
       setNotice(done);
     });
@@ -261,11 +261,11 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
       if (expectedAccountId && previous?.kind === "upload" && avatar.kind !== "upload") {
         void deleteAvatarAssets(expectedAccountId);
       }
-      setNotice("Profile picture updated.");
+      setNotice(t("Profile picture updated."));
       setError("");
       setRevision((value) => value + 1);
     } catch (caught) {
-      setError(errorText(caught, "Could not update the profile picture."));
+      setError(errorText(caught, t("Could not update the profile picture.")));
     }
   };
 
@@ -284,7 +284,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
       const file = await posterDataUrlToFile(await loadPosterDataUrl(image), name);
       await applyAvatarFile(file);
     } catch (caught) {
-      setError(errorText(caught, "Could not use that picture."));
+      setError(errorText(caught, t("Could not use that picture.")));
       setAvatarBusy(false);
     }
   };
@@ -316,15 +316,15 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
       updateCurrentProfile({ avatar: { kind: "upload", assetKey, ...(posterKey ? { posterKey } : {}) } }, expectedAccountId);
       if (!posterKey) await deleteAsset(avatarPosterKey(expectedAccountId));
       setNotice(processed.image.animated
-        ? "Animated profile picture updated. The header uses a still preview."
-        : "Profile picture updated.");
+        ? t("Animated profile picture updated. The header uses a still preview.")
+        : t("Profile picture updated."));
       setRevision((value) => value + 1);
     } catch (caught) {
       if (createdKey) {
         await deleteAsset(createdKey);
         await deleteAsset(avatarPosterKey(expectedAccountId));
       }
-      setError(errorText(caught, "Could not use that image."));
+      setError(errorText(caught, t("Could not use that image.")));
     } finally {
       setAvatarBusy(false);
     }
@@ -337,20 +337,20 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
 
   const submitPasswordChange = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    await attempt("password", "Could not change the password.", async () => {
+    await attempt("password", t("Could not change the password."), async () => {
       const first = !current?.password;
       await changePassword(currentPassword, newPassword, confirmNewPassword);
       const code = first ? await createRecoveryCode(newPassword).catch(() => null) : null;
       clearPasswordFields();
-      setNotice(first ? "Password set." : "Password updated.");
+      setNotice(first ? t("Password set.") : t("Password updated."));
       if (code && current) setRecoveryStep({ accountId: current.id, code });
     });
   };
 
-  const dropPassword = () => attempt("password", "Could not remove the password.", async () => {
+  const dropPassword = () => attempt("password", t("Could not remove the password."), async () => {
     await removePassword(currentPassword);
     clearPasswordFields();
-    setNotice("Password removed.");
+    setNotice(t("Password removed."));
   });
 
   const movePickerFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -368,7 +368,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
 
   const submitDelete = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    await attempt("delete", "Could not delete this account.", async () => {
+    await attempt("delete", t("Could not delete this account."), async () => {
       await deleteCurrentAccount(deletePassword, deleteConfirmed);
       setDeletePassword("");
       setDeleteConfirmed(false);
@@ -379,18 +379,16 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
   if (status.corrupt) {
     return (
       <section className="settings-page account-manage" aria-labelledby="account-title">
-        <header className="settings-intro"><h1 id="account-title">Account data needs attention</h1></header>
+        <header className="settings-intro"><h1 id="account-title">{t("Account data needs attention")}</h1></header>
         <p role="alert" className="notice state-error account-message">
-          Account storage is damaged. The original data has not been replaced or deleted.
-          Export the raw account record before attempting a repair.
+          {t("Account storage is damaged. The original data has not been replaced or deleted. Export the raw account record before attempting a repair.")}
         </p>
         <p className="account-gate-note">
-          Repair preserves the damaged account record as a separate local backup, then creates a fresh guest index.
-          Existing legacy and namespaced profile data is kept.
+          {t("Repair preserves the damaged account record as a separate local backup, then creates a fresh guest index. Existing legacy and namespaced profile data is kept.")}
         </p>
         <div className="settings-actions account-repair-actions">
           <Button disabled={status.rawData === null} onClick={() => downloadCorruptData(status.rawData)}>
-            Export account data
+            {t("Export account data")}
           </Button>
           <Button onClick={() => {
             setError("");
@@ -398,21 +396,21 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
               repairCorruptAccounts();
               onNavigate("home");
             } catch (caught) {
-              setError(errorText(caught, "Could not repair account data."));
+              setError(errorText(caught, t("Could not repair account data.")));
             }
           }}>
-            Preserve data and repair
+            {t("Preserve data and repair")}
           </Button>
-          <Button onClick={() => onNavigate("home")}>Back to app</Button>
+          <Button onClick={() => onNavigate("home")}>{t("Back to app")}</Button>
         </div>
-        {error && <p className="notice state-error account-message" role="alert">{error}</p>}
+        {error && <p className="notice state-error account-message" role="alert">{said(error)}</p>}
       </section>
     );
   }
 
   // The form that is being worked on says so itself; this is the page built again after it.
   if (recoveryStep === "working" && !busy) {
-    return <section className="account-gate" aria-busy="true"><p className="account-gate-intro" role="status">One moment…</p></section>;
+    return <section className="account-gate" aria-busy="true"><p className="account-gate-intro" role="status">{t("One moment…")}</p></section>;
   }
   if (recoveryStep && recoveryStep !== "working" && recoveryStep.accountId === current?.id) {
     return <RecoveryCode code={recoveryStep.code} onDone={() => {
@@ -430,9 +428,9 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
         style={backgroundUrl ? { backgroundImage: `url(${backgroundUrl})` } : undefined}
       >
         <div className="profile-picker-inner">
-          <h1 id="account-title">{t("profiles.title")}</h1>
-          <p className="profile-picker-subtitle">Choose a profile to continue.</p>
-          <div className="profile-picker-grid" role="group" aria-label="Profiles" onKeyDown={movePickerFocus}>
+          <h1 id="account-title">{t("Who's watching?")}</h1>
+          <p className="profile-picker-subtitle">{t("Choose a profile to continue.")}</p>
+          <div className="profile-picker-grid" role="group" aria-label={t("Profiles")} onKeyDown={movePickerFocus}>
             {[...profiles, ...guest].map((profile) => {
               const isCurrent = profile.id === current?.id;
               return (
@@ -440,7 +438,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
                   className="profile-tile"
                   type="button"
                   key={profile.id}
-                  aria-label={`${profile.displayName} profile, ${isCurrent ? "current profile" : profile.password ? "password required" : "no password"}`}
+                  aria-label={`${t("{name} profile", { name: profileLabel(profile) })}, ${isCurrent ? t("current profile") : profile.password ? t("password required") : t("no password")}`}
                   disabled={busy}
                   onClick={() => chooseProfile(profile)}
                 >
@@ -449,27 +447,27 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
                     {!isCurrent && profile.password && <span className="profile-tile-lock" aria-hidden="true"><Icon name="lock" size={13} /></span>}
                   </span>
                   {/* Email stays out of the picker; it is shown only on sign-in and in account settings. */}
-                  <span className="profile-tile-name">{profile.displayName}</span>
+                  <span className="profile-tile-name">{profileLabel(profile)}</span>
                 </button>
               );
             })}
             <button
               className="profile-tile profile-tile-add"
               type="button"
-              aria-label="Add profile"
+              aria-label={t("Add profile")}
               onClick={() => onNavigate("signup")}
               disabled={profiles.length >= MAX_LOCAL_ACCOUNTS}
             >
               <span className="profile-tile-picture"><span className="account-avatar account-avatar-large"><Icon name="plus" size={30} /></span></span>
-              <span className="profile-tile-name">Add profile</span>
+              <span className="profile-tile-name">{t("Add profile")}</span>
             </button>
           </div>
-          {error && <p className="notice state-error account-message" role="alert">{error}</p>}
+          {error && <p className="notice state-error account-message" role="alert">{said(error)}</p>}
           {/* For a guest, the Guest picture is the way back. */}
           {current?.kind === "account" && (
             <div className="account-links">
-              <Button onClick={() => onNavigate("account")}>Account settings</Button>
-              <Button onClick={() => onNavigate("home")}>Back to app</Button>
+              <Button onClick={() => onNavigate("account")}>{t("Account settings")}</Button>
+              <Button onClick={() => onNavigate("home")}>{t("Back to app")}</Button>
             </div>
           )}
         </div>
@@ -479,7 +477,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
 
   const messages = (
     <>
-      {error && <p className="notice state-error account-message" role="alert">{error}</p>}
+      {error && <p className="notice state-error account-message" role="alert">{said(error)}</p>}
       {notice && <p className="notice state-success account-message" role="status">{notice}</p>}
     </>
   );
@@ -488,31 +486,31 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
     return (
       <section className="account-gate" aria-labelledby="account-title">
         <div className="account-gate-mark"><span className="account-gate-icon"><Icon name="person-add" size={30} /></span></div>
-        <h1 id="account-title">Create an account</h1>
-        <p className="account-gate-intro">Profiles stay on this device.</p>
+        <h1 id="account-title">{t("Create an account")}</h1>
+        <p className="account-gate-intro">{t("Profiles stay on this device.")}</p>
         <form noValidate onSubmit={(event) => void submitSignUp(event)}>
           <div className="settings-card">
-            <AccountField label="Display name" autoComplete="nickname" maxLength={60} required={!email.trim()} value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
-            <AccountField label="Email" type="email" placeholder="Optional" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
-            <AccountField label="Password" type="password" placeholder="Optional" autoComplete="new-password" minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} />
+            <AccountField label={t("Display name")} autoComplete="nickname" maxLength={60} required={!email.trim()} value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
+            <AccountField label={t("Email")} type="email" placeholder={t("Optional")} autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
+            <AccountField label={t("Password")} type="password" placeholder={t("Optional")} autoComplete="new-password" minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} />
             {password !== "" && (
               <>
-                <AccountField label="Confirm password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
-                <SwitchRow title="Stay signed in" description="Opens without the password on this device." on={staySignedIn} onToggle={() => setStaySignedInChoice(!staySignedIn)} />
+                <AccountField label={t("Confirm password")} type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+                <SwitchRow title={t("Stay signed in")} description={t("Opens without the password on this device.")} on={staySignedIn} onToggle={() => setStaySignedInChoice(!staySignedIn)} />
               </>
             )}
             {guestData && (
-              <SwitchRow title="Move Guest's data here" description={`${describeGuestData(guestData)}. Guest will be empty afterwards.`} on={takeGuestData} onToggle={() => setTakeGuest(!takeGuestData)} />
+              <SwitchRow title={t("Move Guest's data here")} description={t("{contents}. Guest will be empty afterwards.", { contents: describeGuestData(guestData) })} on={takeGuestData} onToggle={() => setTakeGuest(!takeGuestData)} />
             )}
           </div>
-          <p className="account-gate-note">{password ? "You get a recovery code next, in case you forget the password." : "Without a password, anyone using this device can open the profile. A password needs at least 8 characters."}</p>
+          <p className="account-gate-note">{password ? t("You get a recovery code next, in case you forget the password.") : t("Without a password, anyone using this device can open the profile. A password needs at least 8 characters.")}</p>
           {messages}
-          <Button variant="primary" type="submit" className="account-submit" disabled={busy}>{busy ? "Creating…" : "Create account"}</Button>
+          <Button variant="primary" type="submit" className="account-submit" disabled={busy}>{busy ? t("Creating…") : t("Create account")}</Button>
         </form>
         <GoogleSignUp onDone={() => onNavigate("account")} />
         <div className="account-links">
-          <Button onClick={() => onNavigate("signin")}>Already have an account? Sign in</Button>
-          <Button onClick={() => onNavigate("home")}>Back to app</Button>
+          <Button onClick={() => onNavigate("signin")}>{t("Already have an account? Sign in")}</Button>
+          <Button onClick={() => onNavigate("home")}>{t("Back to app")}</Button>
         </div>
       </section>
     );
@@ -524,35 +522,35 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
         <div className="account-gate-mark">
           <ProfileAvatarImage avatar={selectedProfile.avatar} large initials={accountInitials(selectedProfile.displayName, selectedProfile.email)} />
         </div>
-        <h1 id="account-title">Forgot the password?</h1>
+        <h1 id="account-title">{t("Forgot the password?")}</h1>
         <p className="account-gate-intro">{selectedProfile.recovery
-          ? `Use the recovery code you saved for ${selectedProfile.displayName}.`
-          : `${selectedProfile.displayName} has no recovery code, so its password can't be changed. You can only delete the profile.`}</p>
+          ? t("Use the recovery code you saved for {name}.", { name: selectedProfile.displayName })
+          : t("{name} has no recovery code, so its password can't be changed. You can only delete the profile.", { name: selectedProfile.displayName })}</p>
         {selectedProfile.recovery && (
           <form onSubmit={(event) => void submitReset(event)}>
             <div className="settings-card">
-              <AccountField wide label="Recovery code" placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={40} required autoFocus value={typedCode} onChange={(event) => setTypedCode(event.target.value)} />
-              <AccountField label="New password" type="password" placeholder="8+ characters" autoComplete="new-password" minLength={8} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
-              <AccountField label="Confirm password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} />
+              <AccountField wide label={t("Recovery code")} placeholder="XXXXX-XXXXX-XXXXX-XXXXX" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false} maxLength={40} required autoFocus value={typedCode} onChange={(event) => setTypedCode(event.target.value)} />
+              <AccountField label={t("New password")} type="password" placeholder={t("8+ characters")} autoComplete="new-password" minLength={8} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+              <AccountField label={t("Confirm password")} type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} />
             </div>
             {messageArea === "recovery" && messages}
-            <Button variant="primary" type="submit" className="account-submit" disabled={busy}>{busy ? "Checking…" : "Set new password"}</Button>
+            <Button variant="primary" type="submit" className="account-submit" disabled={busy}>{busy ? t("Checking…") : t("Set new password")}</Button>
           </form>
         )}
         <form className="account-forgotten-delete" onSubmit={(event) => void submitForgottenDelete(event)}>
-          <h2>Delete this profile</h2>
-          <p className="account-gate-note">Its history, lists and downloads on this device are deleted with it. Type {selectedProfile.displayName} to confirm.</p>
+          <h2>{t("Delete this profile")}</h2>
+          <p className="account-gate-note">{t("Its history, lists and downloads on this device are deleted with it. Type {name} to confirm.", { name: selectedProfile.displayName })}</p>
           <div className="settings-card">
-            <AccountField label="Profile name" autoComplete="off" spellCheck={false} maxLength={60} required value={typedName} onChange={(event) => setTypedName(event.target.value)} />
-            <div className="settings-row"><AccountCheck label="I understand this deletion cannot be undone." checked={deleteConfirmed} onChange={setDeleteConfirmed} /></div>
+            <AccountField label={t("Profile name")} autoComplete="off" spellCheck={false} maxLength={60} required value={typedName} onChange={(event) => setTypedName(event.target.value)} />
+            <div className="settings-row"><AccountCheck label={t("I understand this deletion cannot be undone.")} checked={deleteConfirmed} onChange={setDeleteConfirmed} /></div>
             <div className="settings-row account-row-end">
-              <Button type="submit" className="account-delete-button" disabled={busy || !deleteConfirmed || typedName.trim() !== selectedProfile.displayName}>Delete profile and its data</Button>
+              <Button type="submit" className="account-delete-button" disabled={busy || !deleteConfirmed || typedName.trim() !== selectedProfile.displayName}>{t("Delete profile and its data")}</Button>
             </div>
           </div>
           {messageArea === "delete" && messages}
         </form>
         <div className="account-links">
-          <Button onClick={() => { clearMessages(); setForgot(false); }}>Back to sign in</Button>
+          <Button onClick={() => { clearMessages(); setForgot(false); }}>{t("Back to sign in")}</Button>
         </div>
       </section>
     );
@@ -567,11 +565,11 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
             ? <ProfileAvatarImage avatar={selectedProfile.avatar} large initials={accountInitials(selectedProfile.displayName, selectedProfile.email)} />
             : <span className="account-gate-icon"><Icon name="person" size={30} /></span>}
         </div>
-        <h1 id="account-title">{selectedProfile ? `Sign in as ${selectedProfile.displayName}` : "Sign in"}</h1>
-        <p className="account-gate-intro">{selectedProfile?.email || "Profiles stay on this device."}</p>
+        <h1 id="account-title">{selectedProfile ? t("Sign in as {name}", { name: selectedProfile.displayName }) : t("Sign in")}</h1>
+        <p className="account-gate-intro">{selectedProfile?.email || t("Profiles stay on this device.")}</p>
         {!selectedProfile && signedOutProfiles.length > 0 && (
           <div className="account-saved">
-            <h2>Saved accounts</h2>
+            <h2>{t("Saved accounts")}</h2>
             <div className="settings-card">
               {signedOutProfiles.map((profile) => (
                 <button className="settings-row account-saved-row" type="button" key={profile.id} disabled={busy} onClick={() => chooseProfile(profile)}>
@@ -585,20 +583,20 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
         <form onSubmit={(event) => void submitSignIn(event)}>
           {!opensByItself && <div className="settings-card">
             {!selectedProfile && (
-              <AccountField label="Email" type="email" autoComplete="username" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} />
+              <AccountField label={t("Email")} type="email" autoComplete="username" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} />
             )}
-            <AccountField key={selectedProfile?.id ?? "email"} label="Password" type="password" autoComplete="current-password" maxLength={128} required autoFocus={Boolean(selectedProfile)} value={password} onChange={(event) => setPassword(event.target.value)} />
-            <SwitchRow title="Stay signed in" description="Opens without the password on this device." on={staySignedIn} onToggle={() => setStaySignedInChoice(!staySignedIn)} />
+            <AccountField key={selectedProfile?.id ?? "email"} label={t("Password")} type="password" autoComplete="current-password" maxLength={128} required autoFocus={Boolean(selectedProfile)} value={password} onChange={(event) => setPassword(event.target.value)} />
+            <SwitchRow title={t("Stay signed in")} description={t("Opens without the password on this device.")} on={staySignedIn} onToggle={() => setStaySignedInChoice(!staySignedIn)} />
           </div>}
           {messages}
-          <Button variant="primary" type="submit" className="account-submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</Button>
+          <Button variant="primary" type="submit" className="account-submit" disabled={busy}>{busy ? t("Signing in…") : t("Sign in")}</Button>
         </form>
         <div className="account-links">
-          {selectedProfile?.password && <Button onClick={() => { clearMessages(); setForgot(true); }}>Forgot password?</Button>}
+          {selectedProfile?.password && <Button onClick={() => { clearMessages(); setForgot(true); }}>{t("Forgot password?")}</Button>}
           {selectedProfile
-            ? <Button onClick={() => onNavigate("profiles")}>Choose another profile</Button>
-            : <Button onClick={() => onNavigate("signup")}>Create a new account</Button>}
-          <Button onClick={() => onNavigate("home")}>Back to app</Button>
+            ? <Button onClick={() => onNavigate("profiles")}>{t("Choose another profile")}</Button>
+            : <Button onClick={() => onNavigate("signup")}>{t("Create a new account")}</Button>}
+          <Button onClick={() => onNavigate("home")}>{t("Back to app")}</Button>
         </div>
       </section>
     );
@@ -609,33 +607,33 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
 
   return (
     <section className="settings-page account-manage" aria-labelledby="account-title">
-      <header className="settings-intro"><h1 id="account-title">Account settings</h1></header>
+      <header className="settings-intro"><h1 id="account-title">{t("Account settings")}</h1></header>
 
-      <SettingsSection id="account-profile-title" title="Profile">
+      <SettingsSection id="account-profile-title" title={t("Profile")}>
         <div className="settings-card">
           <div className="settings-row account-identity-row">
             <AccountIdentity account={current} large />
             <div className="settings-actions">
-              <Button onClick={() => onNavigate("profiles")}>{profiles.length > 0 ? "Switch profile" : "Create account"}</Button>
+              <Button onClick={() => onNavigate("profiles")}>{profiles.length > 0 ? t("Switch profile") : t("Create account")}</Button>
               {current.kind === "account" && <Button onClick={() => {
                 signOut();
                 onNavigate(profiles.length > 0 ? "profiles" : "home");
-              }}>Sign out</Button>}
+              }}>{t("Sign out")}</Button>}
             </div>
           </div>
-          <form className="settings-row account-row" onSubmit={(event) => saveProfile(event, { displayName }, "Profile updated.")}>
-            <label className="account-row-label" htmlFor="account-display-name">Display name</label>
+          <form className="settings-row account-row" onSubmit={(event) => saveProfile(event, { displayName }, t("Profile updated."))}>
+            <label className="account-row-label" htmlFor="account-display-name">{t("Display name")}</label>
             <span className="account-row-field">
               <input className="account-input" id="account-display-name" autoComplete="nickname" maxLength={60} value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
-              {displayName !== current.displayName && <Button variant="primary" type="submit" className="account-submit">Save</Button>}
+              {displayName !== current.displayName && <Button variant="primary" type="submit" className="account-submit">{t("Save")}</Button>}
             </span>
           </form>
           {current.kind === "account" && (
-            <form className="settings-row account-row" onSubmit={(event) => saveProfile(event, { email }, email.trim() ? "Email updated." : "Email removed.")}>
-              <label className="account-row-label" htmlFor="account-email">Email</label>
+            <form className="settings-row account-row" onSubmit={(event) => saveProfile(event, { email }, email.trim() ? t("Email updated.") : t("Email removed."))}>
+              <label className="account-row-label" htmlFor="account-email">{t("Email")}</label>
               <span className="account-row-field">
-                <input className="account-input" id="account-email" type="email" placeholder="Optional" autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
-                {email !== current.email && <Button variant="primary" type="submit" className="account-submit" aria-label="Save email">Save</Button>}
+                <input className="account-input" id="account-email" type="email" placeholder={t("Optional")} autoComplete="email" maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
+                {email !== current.email && <Button variant="primary" type="submit" className="account-submit" aria-label={t("Save email")}>{t("Save")}</Button>}
               </span>
             </form>
           )}
@@ -644,17 +642,17 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
       </SettingsSection>
 
       {current.kind === "account" && (guestData || (messageArea === "guest" && (error || notice))) && (
-        <SettingsSection id="account-guest-title" title="Data in Guest">
+        <SettingsSection id="account-guest-title" title={t("Data in Guest")}>
           {guestData && (
             <div className="settings-card">
               <div className="settings-row account-inline-row">
                 <div className="settings-row-copy">
-                  <h3>Move it into this profile</h3>
-                  <p>{describeGuestData(guestData)}. {confirmingMove ? "It joins what this profile has, and can't be separated again." : "Guest will be empty afterwards."}</p>
+                  <h3>{t("Move it into this profile")}</h3>
+                  <p>{describeGuestData(guestData)}. {confirmingMove ? t("It joins what this profile has, and can't be separated again.") : t("Guest will be empty afterwards.")}</p>
                 </div>
                 <div className="settings-actions">
-                  {confirmingMove && <Button onClick={() => setConfirmingMove(false)}>Cancel</Button>}
-                  <Button disabled={busy} onClick={() => confirmingMove ? void moveGuest() : setConfirmingMove(true)}>{confirmingMove ? "Move it" : "Move…"}</Button>
+                  {confirmingMove && <Button onClick={() => setConfirmingMove(false)}>{t("Cancel")}</Button>}
+                  <Button disabled={busy} onClick={() => confirmingMove ? void moveGuest() : setConfirmingMove(true)}>{confirmingMove ? t("Move it") : t("Move…")}</Button>
                 </div>
               </div>
             </div>
@@ -665,18 +663,18 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
 
       {current.kind === "account" && <GoogleSyncSection key={current.id} />}
 
-      <SettingsSection id="account-picture-title" title="Profile picture">
+      <SettingsSection id="account-picture-title" title={t("Profile picture")}>
         <div className="settings-card">
           {animePosters.length > 0 && (
             <div className="settings-row account-pictures">
-              <span className="account-row-label">From your anime</span>
-              <div className="avatar-choice-grid avatar-poster-grid" role="group" aria-label="Anime pictures">
+              <span className="account-row-label">{t("From your anime")}</span>
+              <div className="avatar-choice-grid avatar-poster-grid" role="group" aria-label={t("Anime pictures")}>
                 {animePosters.map((poster) => (
                   <button
                     key={poster.image}
                     className="avatar-choice avatar-poster-choice"
                     type="button"
-                    aria-label={`Use a picture from ${poster.name}`}
+                    aria-label={t("Use a picture from {name}", { name: poster.name })}
                     title={poster.name}
                     disabled={avatarBusy}
                     onClick={() => void chooseAnimePoster(poster.image, poster.name)}
@@ -688,32 +686,32 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
             </div>
           )}
           <div className="settings-row account-inline-row">
-            <span className="account-row-label">Your own image</span>
-            <ImagePickButton label="Upload image" disabled={avatarBusy} onChange={(event) => void onAvatarFile(event)} />
+            <span className="account-row-label">{t("Your own image")}</span>
+            <ImagePickButton label={t("Upload image")} disabled={avatarBusy} onChange={(event) => void onAvatarFile(event)} />
           </div>
           <div className="settings-row account-inline-row">
-            <span className="account-row-label">Initials</span>
-            <Button onClick={resetAvatar}>Use initials</Button>
+            <span className="account-row-label">{t("Initials")}</span>
+            <Button onClick={resetAvatar}>{t("Use initials")}</Button>
           </div>
         </div>
         {messagesFor("picture")}
       </SettingsSection>
 
       {current.kind === "account" && (
-        <SettingsSection id="account-password-title" title="Password" note={current.password ? undefined : "Without one, anyone using this device can open this profile."}>
+        <SettingsSection id="account-password-title" title={t("Password")} note={current.password ? undefined : t("Without one, anyone using this device can open this profile.")}>
           <form className="settings-card" onSubmit={(event) => void submitPasswordChange(event)}>
             {current.password && (
               <>
-                <SwitchRow title="Stay signed in" description="Opens without the password on this device." on={isAccountRemembered(current.id)} onToggle={() => setStaySignedIn(!isAccountRemembered(current.id))} />
-                <AccountField label="Current password" type="password" autoComplete="current-password" maxLength={128} required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+                <SwitchRow title={t("Stay signed in")} description={t("Opens without the password on this device.")} on={isAccountRemembered(current.id)} onToggle={() => setStaySignedIn(!isAccountRemembered(current.id))} />
+                <AccountField label={t("Current password")} type="password" autoComplete="current-password" maxLength={128} required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
               </>
             )}
-            <AccountField label="New password" type="password" placeholder="8+ characters" autoComplete="new-password" minLength={8} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
-            <AccountField label="Confirm password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} />
+            <AccountField label={t("New password")} type="password" placeholder={t("8+ characters")} autoComplete="new-password" minLength={8} maxLength={128} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} />
+            <AccountField label={t("Confirm password")} type="password" autoComplete="new-password" minLength={8} maxLength={128} required value={confirmNewPassword} onChange={(event) => setConfirmNewPassword(event.target.value)} />
             <div className="settings-row account-row-end">
               <div className="settings-actions">
-                {current.password && <Button disabled={busy || !currentPassword} onClick={() => void dropPassword()}>Remove password</Button>}
-                <Button type="submit" disabled={busy}>{current.password ? "Update password" : "Set password"}</Button>
+                {current.password && <Button disabled={busy || !currentPassword} onClick={() => void dropPassword()}>{t("Remove password")}</Button>}
+                <Button type="submit" disabled={busy}>{current.password ? t("Update password") : t("Set password")}</Button>
               </div>
             </div>
           </form>
@@ -722,13 +720,13 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
       )}
 
       {current.password && (
-        <SettingsSection id="account-recovery-title" title="Recovery code" note={current.recovery
-          ? "Sets a new password if you forget this one."
-          : "Without a code, a forgotten password can't be changed."}>
+        <SettingsSection id="account-recovery-title" title={t("Recovery code")} note={current.recovery
+          ? t("Sets a new password if you forget this one.")
+          : t("Without a code, a forgotten password can't be changed.")}>
           <form className="settings-card" onSubmit={(event) => void submitRecoveryCode(event)}>
-            <AccountField label="Current password" type="password" autoComplete="current-password" maxLength={128} required value={codePassword} onChange={(event) => setCodePassword(event.target.value)} />
+            <AccountField label={t("Current password")} type="password" autoComplete="current-password" maxLength={128} required value={codePassword} onChange={(event) => setCodePassword(event.target.value)} />
             <div className="settings-row account-row-end">
-              <Button type="submit" disabled={busy}>{current.recovery ? "Replace code" : "Create code"}</Button>
+              <Button type="submit" disabled={busy}>{current.recovery ? t("Replace code") : t("Create code")}</Button>
             </div>
           </form>
           {messagesFor("recovery")}
@@ -736,12 +734,12 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
       )}
 
       {current.kind === "account" && (
-        <SettingsSection id="account-delete-title" title="Delete account" note="Permanently removes this account and all its data from this device. Backup files are kept.">
+        <SettingsSection id="account-delete-title" title={t("Delete account")} note={t("Permanently removes this account and all its data from this device. Backup files are kept.")}>
           <form className="settings-card" onSubmit={(event) => void submitDelete(event)}>
-            {current.password && <AccountField label="Current password" type="password" autoComplete="current-password" maxLength={128} required value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />}
+            {current.password && <AccountField label={t("Current password")} type="password" autoComplete="current-password" maxLength={128} required value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />}
             <div className="settings-row account-delete-row">
-              <AccountCheck label="I understand this deletion cannot be undone." checked={deleteConfirmed} onChange={setDeleteConfirmed} />
-              <Button type="submit" className="account-delete-button" disabled={busy || (current.password !== null && !deletePassword) || !deleteConfirmed}>Delete account and its data</Button>
+              <AccountCheck label={t("I understand this deletion cannot be undone.")} checked={deleteConfirmed} onChange={setDeleteConfirmed} />
+              <Button type="submit" className="account-delete-button" disabled={busy || (current.password !== null && !deletePassword) || !deleteConfirmed}>{t("Delete account and its data")}</Button>
             </div>
           </form>
           {messagesFor("delete")}

@@ -1,5 +1,6 @@
 import { Button } from "./Button";
 import { Icon } from "./Icon";
+import { t } from "../lib/i18n";
 
 /**
  * Episodes shown per page on the title page and in the watch page's list.
@@ -26,15 +27,15 @@ export function EpisodePager({ page, perPage, total, className = "", onPage }: {
   const first = (page - 1) * perPage + 1;
   const last = Math.min(total, page * perPage);
   return (
-    <nav className={`episode-pagination ${className}`.trim()} aria-label="Episode pages">
-      <Button variant="ghost" className="episode-page-arrow is-previous" aria-label="Previous episodes" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+    <nav className={`episode-pagination ${className}`.trim()} aria-label={t("Episode pages")}>
+      <Button variant="ghost" className="episode-page-arrow is-previous" aria-label={t("Previous episodes")} disabled={page <= 1} onClick={() => onPage(page - 1)}>
         <Icon name="chevron-right" size={18} />
       </Button>
       <span className="episode-pagination-info" aria-live="polite">
-        <span className="episode-range" aria-label={`Episodes ${first} to ${last} of ${total}`}>{first}–{last} / {total}</span>
-        <span className="episode-page-number" aria-label={`Page ${page} of ${pages}`}>{page} / {pages}</span>
+        <span className="episode-range" aria-label={t("Episodes {first} to {last} of {total}", { first, last, total })}>{first}–{last} / {total}</span>
+        <span className="episode-page-number" aria-label={t("Page {page} of {pages}", { page, pages })}>{page} / {pages}</span>
       </span>
-      <Button variant="ghost" className="episode-page-arrow" aria-label="Next episodes" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+      <Button variant="ghost" className="episode-page-arrow" aria-label={t("Next episodes")} disabled={page >= pages} onClick={() => onPage(page + 1)}>
         <Icon name="chevron-right" size={18} />
       </Button>
     </nav>

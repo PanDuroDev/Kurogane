@@ -60,7 +60,8 @@ import { SelectRow, SettingsCard, SettingsNote, SettingsRow, SettingsSection, Sw
 import { AccountIdentity } from "../components/ProfileAvatar";
 import { usePickerBackground } from "../lib/use-picker-background";
 import { readAutoSkipPreference, writeAutoSkipPreference } from "../lib/auto-skip";
-import { countOf, errorText } from "../lib/text";
+import { errorText } from "../lib/text";
+import { countOf, currentLocale, dateLocale, LOCALES, said, t, type Locale } from "../lib/i18n";
 
 type SettingsScreenProps = {
   themePreference: ThemePreference;
@@ -70,22 +71,22 @@ type SettingsScreenProps = {
 
 function healthLabel(status: ProviderHealth["status"]): string {
   switch (status) {
-    case "healthy": return "Healthy";
-    case "degraded": return "Degraded";
-    case "unavailable": return "Unavailable";
-    default: return "Not checked";
+    case "healthy": return t("Healthy");
+    case "degraded": return t("Degraded");
+    case "unavailable": return t("Unavailable");
+    default: return t("Not checked");
   }
 }
 
 const MOTION_OPTIONS: Array<{ value: MotionChoice; label: string }> = [
-  { value: "system", label: "Follow system" },
-  { value: "on", label: "Always on" },
-  { value: "off", label: "Off" },
+  { value: "system", label: t("Follow system") },
+  { value: "on", label: t("Always on") },
+  { value: "off", label: t("Off") },
 ];
 const GLASS_OPTIONS: Array<{ value: GlassChoice; label: string }> = [
-  { value: "auto", label: "Auto" },
-  { value: "full", label: "Full" },
-  { value: "light", label: "Light" },
+  { value: "auto", label: t("Auto") },
+  { value: "full", label: t("Full") },
+  { value: "light", label: t("Light") },
 ];
 
 /** Settings → Animations and Glass, kept current when the system setting changes. */
@@ -98,9 +99,9 @@ function useVisualEffects() {
 }
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; title: string }> = [
-  { value: "light", title: "Light" },
-  { value: "dark", title: "Dark" },
-  { value: "system", title: "System" },
+  { value: "light", title: t("Light") },
+  { value: "dark", title: t("Dark") },
+  { value: "system", title: t("System") },
 ];
 
 /** Providers under their kind's heading. One this build does not know goes under Other. */
@@ -119,13 +120,13 @@ function ProviderDetails({ provider }: { provider: ProviderHealth }) {
       {(lastSuccessAt !== null || lastFailureAt !== null || circuitOpenUntil !== null) && (
         // Folded so five providers still fit on one screen; an error stays visible below.
         <details className="provider-health-details" open={provider.status === "unavailable"}>
-          <summary>Details<Icon name="chevron-down" size={12} /></summary>
-          {lastSuccessAt !== null && <p>Last successful request: {new Date(lastSuccessAt).toLocaleString()}</p>}
-          {lastFailureAt !== null && <p>Last failed request: {new Date(lastFailureAt).toLocaleString()}</p>}
-          {circuitOpenUntil !== null && <p>Paused after repeated failures until: {new Date(circuitOpenUntil).toLocaleTimeString()}</p>}
+          <summary>{t("Details")}<Icon name="chevron-down" size={12} /></summary>
+          {lastSuccessAt !== null && <p>{t("Last successful request: {time}", { time: new Date(lastSuccessAt).toLocaleString(dateLocale()) })}</p>}
+          {lastFailureAt !== null && <p>{t("Last failed request: {time}", { time: new Date(lastFailureAt).toLocaleString(dateLocale()) })}</p>}
+          {circuitOpenUntil !== null && <p>{t("Paused after repeated failures until: {time}", { time: new Date(circuitOpenUntil).toLocaleTimeString(dateLocale()) })}</p>}
         </details>
       )}
-      {provider.lastError && <p className="provider-health-error">{provider.lastError.replace(" (circuit open)", "")}</p>}
+      {provider.lastError && <p className="provider-health-error">{said(provider.lastError.replace(" (circuit open)", ""))}</p>}
     </>
   );
 }
@@ -196,7 +197,7 @@ export default function SettingsScreen({
       );
       setBackgroundRevision((value) => value + 1);
     } catch (caught) {
-      setBackgroundError(errorText(caught, "Could not use that background."));
+      setBackgroundError(errorText(caught, t("Could not use that background.")));
     }
   };
 
@@ -206,7 +207,7 @@ export default function SettingsScreen({
       await resetPickerBackground();
       setBackgroundRevision((value) => value + 1);
     } catch (caught) {
-      setBackgroundError(errorText(caught, "Could not reset the background."));
+      setBackgroundError(errorText(caught, t("Could not reset the background.")));
     }
   };
 
@@ -216,7 +217,7 @@ export default function SettingsScreen({
     try {
       setProviders(await providerHealth());
     } catch (error) {
-      setProvidersError(errorText(error, "Could not load provider health."));
+      setProvidersError(errorText(error, t("Could not load provider health.")));
     } finally {
       setProvidersLoading(false);
     }
@@ -245,10 +246,10 @@ export default function SettingsScreen({
     try {
       const backup = createBackup(readProfileData());
       if (await writeBackupFile(JSON.stringify(backup, null, 2))) {
-        setNotice("Backup saved.");
+        setNotice(t("Backup saved."));
       }
     } catch (error) {
-      setProblem(errorText(error, "Could not export your data."));
+      setProblem(errorText(error, t("Could not export your data.")));
     } finally {
       setBusy(false);
     }
@@ -261,7 +262,7 @@ export default function SettingsScreen({
       const path = await pickBackupFile();
       if (path) setPendingBackup(parseBackup(await readBackupFile(path)));
     } catch (error) {
-      setProblem(errorText(error, "Could not read that backup."));
+      setProblem(errorText(error, t("Could not read that backup.")));
     } finally {
       setBusy(false);
     }
@@ -275,11 +276,11 @@ export default function SettingsScreen({
       applyBackup(prepareBackupImport(readProfileData(), pendingBackup, policy), getAccountStorage());
       const skipped = pendingBackup.importReport.skippedLibrary + pendingBackup.importReport.skippedProgress;
       setNotice(skipped > 0
-        ? `Backup imported. Skipped ${countOf(skipped, "invalid record")}. Reloading…`
-        : "Backup imported. Reloading…");
+        ? t("Backup imported. Skipped {records}. Reloading…", { records: countOf(skipped, "invalid record") })
+        : t("Backup imported. Reloading…"));
       window.location.reload();
     } catch (error) {
-      setProblem(errorText(error, "Could not import that backup."));
+      setProblem(errorText(error, t("Could not import that backup.")));
       setBusy(false);
     }
   };
@@ -289,33 +290,33 @@ export default function SettingsScreen({
   return (
     <section className="settings-page" aria-labelledby="settings-title">
       <header className="settings-intro">
-        <h1 id="settings-title">Settings</h1>
+        <h1 id="settings-title">{t("Settings")}</h1>
       </header>
 
       {onOpenAccount && (
-        <SettingsSection id="settings-account-title" title="Account">
+        <SettingsSection id="settings-account-title" title={t("Account")}>
           <SettingsCard>
             <div className="settings-row">
               {account ? (
                 <AccountIdentity account={account} large />
               ) : (
-                <div className="settings-row-copy"><h3>Local profiles</h3></div>
+                <div className="settings-row-copy"><h3>{t("Local profiles")}</h3></div>
               )}
               <div className="settings-actions">
-                <Button onClick={onOpenAccount}>Manage account</Button>
+                <Button onClick={onOpenAccount}>{t("Manage account")}</Button>
               </div>
             </div>
           </SettingsCard>
         </SettingsSection>
       )}
 
-      <SettingsSection id="settings-appearance-title" title="Appearance">
+      <SettingsSection id="settings-appearance-title" title={t("Appearance")}>
         <SettingsCard hasSelect>
           <SettingsRow
             className="settings-theme-row"
-            title="Theme"
+            title={t("Theme")}
           >
-            <div className="theme-options" role="group" aria-label="Theme">
+            <div className="theme-options" role="group" aria-label={t("Theme")}>
               {THEME_OPTIONS.map((option) => (
                 <button
                   key={option.value}
@@ -333,78 +334,89 @@ export default function SettingsScreen({
             </div>
           </SettingsRow>
           <SelectRow
-            title="Animations"
-            description={visualEffects.motion === "system" && visualEffects.systemReduced ? "Off, because your device asks for less motion." : undefined}
+            title={t("Language")}
+            value={currentLocale()}
+            options={LOCALES.map(({ value, label }) => ({ value, label }))}
+            onChange={(value) => {
+              if (value === currentLocale()) return;
+              setPreference("locale", value as Locale);
+              // Words made while the app loaded change with a fresh page.
+              window.location.reload();
+            }}
+          />
+          <SelectRow
+            title={t("Animations")}
+            description={visualEffects.motion === "system" && visualEffects.systemReduced ? t("Off, because your device asks for less motion.") : undefined}
             value={visualEffects.motion}
             options={MOTION_OPTIONS}
             onChange={(value) => writeVisualEffects({ motion: value as MotionChoice })}
           />
           <SelectRow
-            title="Glass effects"
+            title={t("Glass effects")}
             value={visualEffects.glass}
             options={GLASS_OPTIONS}
             onChange={(value) => writeVisualEffects({ glass: value as GlassChoice })}
           />
-          <SettingsRow title="Profile picker background">
+          <SettingsRow title={t("Profile picker background")}>
             <div className="settings-actions">
-              <ImagePickButton label="Profile picker background image" onChange={(event) => void onPickerBackgroundChange(event)} />
-              {backgroundUrl && <Button aria-label="Remove background" onClick={() => void clearPickerBackground()}>Remove</Button>}
+              <ImagePickButton label={t("Profile picker background image")} onChange={(event) => void onPickerBackgroundChange(event)} />
+              {backgroundUrl && <Button aria-label={t("Remove background")} onClick={() => void clearPickerBackground()}>{t("Remove")}</Button>}
             </div>
           </SettingsRow>
           {backgroundError && <SettingsNote tone="error">{backgroundError}</SettingsNote>}
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection id="settings-playback-title" title="Playback">
+      <SettingsSection id="settings-playback-title" title={t("Playback")}>
         <SettingsCard>
-          <SwitchRow title="Auto-play next episode" {...autoNext} />
-          <SwitchRow title="Auto-skip openings and endings" {...autoSkip} />
-          <SwitchRow title="Skip and Next buttons" {...skipButtons} />
+          <SwitchRow title={t("Auto-play next episode")} {...autoNext} />
+          <SwitchRow title={t("Auto-skip openings and endings")} {...autoSkip} />
+          <SwitchRow title={t("Skip and Next buttons")} {...skipButtons} />
           <SwitchRow
-            title="App controls for YouTube episodes"
+            title={t("App controls for YouTube episodes")}
             {...youtubeControls}
           />
-          <SwitchRow title="Cinematic light" description="A glow around the video." {...cinematicLight} />
+          <SwitchRow title={t("Cinematic light")} description={t("A glow around the video.")} {...cinematicLight} />
           <SwitchRow
-            title="Studio sound for music"
-            description="A light room echo."
+            title={t("Studio sound for music")}
+            description={t("A light room echo.")}
             on={studioSound}
             onToggle={() => setStudioSound(!studioSound)}
           />
           {floatingIslandAvailable() && (
             <SwitchRow
-              title="Island over other apps"
+              title={t("Island over other apps")}
               description={floatingIsland.blocked
-                ? "Android hasn't allowed it yet. Turn it on and allow “Display over other apps”."
-                : "Shows the song after you leave the app."}
+                ? t("Android hasn't allowed it yet. Turn it on and allow “Display over other apps”.")
+                : t("Shows the song after you leave the app.")}
               on={floatingIsland.on}
               onToggle={() => setFloatingIsland(!floatingIsland.on)}
             />
           )}
           {IS_DESKTOP && IS_WINDOWS && (
-            <SwitchRow title="Desktop window halo" description="The glow outside the window." {...desktopHalo} />
+            <SwitchRow title={t("Desktop window halo")} description={t("The glow outside the window.")} {...desktopHalo} />
           )}
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection id="settings-sleep-title" title="Sleep mode">
+      <SettingsSection id="settings-sleep-title" title={t("Sleep mode")}>
         <SettingsCard hasSelect>
           <SwitchRow
-            title="Sleep mode"
-            description="Dims the video, lowers its volume, then closes the app."
+            title={t("Sleep mode")}
+            description={t("Dims the video, lowers its volume, then closes the app.")}
             on={sleep.enabled}
             onToggle={() => setSleepSettings({ enabled: !sleep.enabled })}
           />
           {sleep.enabled && (
             <>
               <SelectRow
-                title="Stop after"
+                title={t("Stop after")}
                 value={String(sleep.episodeLimit)}
                 options={SLEEP_EPISODE_LIMITS.map((count) => ({ value: String(count), label: countOf(count, "episode") }))}
                 onChange={(value) => setSleepSettings({ episodeLimit: Number(value) })}
               />
               <SelectRow
-                title="Starting volume"
+                title={t("Starting volume")}
                 value={String(sleep.startVolume)}
                 options={SLEEP_START_VOLUMES.map((level) => ({ value: String(level), label: `${level}%` }))}
                 onChange={(value) => setSleepSettings({ startVolume: Number(value) })}
@@ -414,39 +426,39 @@ export default function SettingsScreen({
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection id="settings-content-title" title="Content">
+      <SettingsSection id="settings-content-title" title={t("Content")}>
         <SettingsCard hasSelect>
           {/* A page with one provider has nothing to choose. */}
           {PROVIDER_SECTIONS.map((section) => [section, sectionProviders(section)] as const).filter(([, choices]) => choices.length > 1).map(([section, choices]) => (
             <SelectRow
               key={section}
-              title={`${SECTION_NAMES[section]} provider`}
+              title={t("{value} provider", { value: SECTION_NAMES[section] })}
               value={getSectionProvider(section)}
               options={choices.map(({ id, name }) => ({ value: id, label: name }))}
               onChange={(id) => setSectionProvider(section, id)}
             />
           ))}
-          <SwitchRow title="Hide adult content" {...hideAdultContent} />
+          <SwitchRow title={t("Hide adult content")} {...hideAdultContent} />
         </SettingsCard>
       </SettingsSection>
 
       <SettingsSection
         id="settings-providers-title"
-        title="Providers"
-        note="Search uses the ones that are on."
-        action={<Button disabled={providersLoading} onClick={refreshProviderHealth}>Refresh</Button>}
+        title={t("Providers")}
+        note={t("Search uses the ones that are on.")}
+        action={<Button disabled={providersLoading} onClick={refreshProviderHealth}>{t("Refresh")}</Button>}
       >
         <div className="settings-provider-health" aria-live="polite" aria-busy={providersLoading}>
           {(providersLoading || providersError || providers.length === 0) && (
             <SettingsCard>
-              {providersLoading && <SettingsNote role="status">Checking provider health…</SettingsNote>}
+              {providersLoading && <SettingsNote role="status">{t("Checking provider health…")}</SettingsNote>}
               {providersError && <SettingsNote tone="error">{providersError}</SettingsNote>}
-              {!providersLoading && !providersError && <SettingsNote>No providers are registered.</SettingsNote>}
+              {!providersLoading && !providersError && <SettingsNote>{t("No providers are registered.")}</SettingsNote>}
             </SettingsCard>
           )}
           {providerGroups(providers).map(([category, group]) => (
-            <div key={category} role="group" aria-label={category}>
-              <p className="settings-group-title" aria-hidden="true">{category}</p>
+            <div key={category} role="group" aria-label={said(category)}>
+              <p className="settings-group-title" aria-hidden="true">{said(category)}</p>
               <SettingsCard>
                 {group.map((provider) => {
                   const searched = searchedProviders(providers, excludedFromSearch);
@@ -462,15 +474,15 @@ export default function SettingsScreen({
                           <span className={`provider-health-state is-${provider.status}`}>
                             {healthLabel(provider.status)}
                           </span>
-                          {provider.consecutiveFailures > 0 ? provider.consecutiveFailures === 1 ? " · last request failed" : ` · failed ${provider.consecutiveFailures} times in a row` : ""}
-                          {onlyOne ? " · Search needs at least one provider." : ""}
+                          {provider.consecutiveFailures > 0 ? provider.consecutiveFailures === 1 ? ` · ${t("last request failed")}` : ` · ${t("failed {count} times in a row", { count: provider.consecutiveFailures })}` : ""}
+                          {onlyOne ? ` · ${t("Search needs at least one provider.")}` : ""}
                         </>
                       )}
                       details={<ProviderDetails provider={provider} />}
                     >
                       <Switch
-                        label={`Search ${provider.name}`}
-                        title={onlyOne ? "Search needs at least one provider" : `Include ${provider.name} in search`}
+                        label={t("Search {name}", { name: provider.name })}
+                        title={onlyOne ? t("Search needs at least one provider") : t("Include {name} in search", { name: provider.name })}
                         on={inSearch}
                         disabled={onlyOne}
                         onToggle={() => setExcludedSearchProviders(
@@ -486,39 +498,41 @@ export default function SettingsScreen({
         </div>
       </SettingsSection>
 
-      <SettingsSection id="settings-data-title" title="Data">
+      <SettingsSection id="settings-data-title" title={t("Data")}>
         <SettingsCard className="settings-card-data">
           <div className="settings-card-content" aria-busy={busy}>
-            <SettingsRow title="Backup file" description="Without passwords, pictures and downloads.">
+            <SettingsRow title={t("Backup file")} description={t("Without passwords, pictures and downloads.")}>
               <div className="settings-actions">
-                <Button disabled={busy} onClick={exportBackup}>Export</Button>
-                <Button disabled={busy} onClick={chooseBackup}>Import</Button>
+                <Button disabled={busy} onClick={exportBackup}>{t("Export")}</Button>
+                <Button disabled={busy} onClick={chooseBackup}>{t("Import")}</Button>
               </div>
             </SettingsRow>
 
             {pendingBackup && pendingSummary && (
-              <div role="group" aria-label="Review backup import">
+              <div role="group" aria-label={t("Review backup import")}>
                 <SettingsRow
-                  title="Backup contents"
-                  description={`This backup has ${countOf(pendingSummary.favorites, "favorite")}, ${countOf(pendingSummary.watchlist, "watchlist title")}, ${countOf(pendingSummary.progress, "watch entry", "watch entries")} and ${countOf(pendingSummary.songs, "liked song")}.`}
+                  title={t("Backup contents")}
+                  description={t("This backup has {favorites}, {watchlist}, {progress} and {songs}.", {
+                    favorites: countOf(pendingSummary.favorites, "favorite"),
+                    watchlist: countOf(pendingSummary.watchlist, "watchlist title"),
+                    progress: countOf(pendingSummary.progress, "watch entry", "watch entries"),
+                    songs: countOf(pendingSummary.songs, "liked song"),
+                  })}
                 />
                 {(pendingBackup.importReport.skippedLibrary > 0 ||
                   pendingBackup.importReport.skippedProgress > 0) && (
-                  <SettingsNote tone="warning" mark>
-                    Invalid records will be skipped: {pendingBackup.importReport.skippedLibrary} saved-title
-                    and {pendingBackup.importReport.skippedProgress} watch-progress entries.
-                  </SettingsNote>
+                  <SettingsNote tone="warning" mark>{t("Invalid records will be skipped: {skippedLibrary} saved-title and {skippedProgress} watch-progress entries.", { skippedLibrary: pendingBackup.importReport.skippedLibrary, skippedProgress: pendingBackup.importReport.skippedProgress })}</SettingsNote>
                 )}
-                <SettingsRow title="Import mode" description={policy === "merge" ? "Keeps both, with the furthest progress." : "Uses only the backup."}>
-                  <div className="settings-actions" role="group" aria-label="Import mode">
-                    <Button aria-pressed={policy === "merge"} onClick={() => setPolicy("merge")}>Merge</Button>
-                    <Button aria-pressed={policy === "replace"} onClick={() => setPolicy("replace")}>Replace</Button>
+                <SettingsRow title={t("Import mode")} description={policy === "merge" ? t("Keeps both, with the furthest progress.") : t("Uses only the backup.")}>
+                  <div className="settings-actions" role="group" aria-label={t("Import mode")}>
+                    <Button aria-pressed={policy === "merge"} onClick={() => setPolicy("merge")}>{t("Merge")}</Button>
+                    <Button aria-pressed={policy === "replace"} onClick={() => setPolicy("replace")}>{t("Replace")}</Button>
                   </div>
                 </SettingsRow>
                 <div className="settings-row account-row-end">
                   <div className="settings-actions">
-                    <Button disabled={busy} onClick={() => setPendingBackup(null)}>Cancel</Button>
-                    <Button variant="primary" className="settings-primary" disabled={busy} onClick={confirmImport}>Import backup</Button>
+                    <Button disabled={busy} onClick={() => setPendingBackup(null)}>{t("Cancel")}</Button>
+                    <Button variant="primary" className="settings-primary" disabled={busy} onClick={confirmImport}>{t("Import backup")}</Button>
                   </div>
                 </div>
               </div>
@@ -528,7 +542,7 @@ export default function SettingsScreen({
           {busy && (
             <p className="settings-working" role="status" aria-live="polite">
               <span className="settings-working-mark" aria-hidden="true" />
-              Working…
+              {t("Working…")}
             </p>
           )}
           {notice && <SettingsNote tone="success" mark>{notice}</SettingsNote>}
@@ -536,14 +550,14 @@ export default function SettingsScreen({
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection id="settings-updates-title" title="Updates">
+      <SettingsSection id="settings-updates-title" title={t("Updates")}>
         <SettingsCard>
           <SettingsRow
-            title={`Version ${appVersion}`}
-            description={newVersion && `Version ${newVersion.version} is available.`}
+            title={t("Version {appVersion}", { appVersion })}
+            description={newVersion && t("Version {version} is available.", { version: newVersion.version })}
           >
             <div className="settings-actions">
-              <Button onClick={() => setUpdatesOpen(true)}>{newVersion ? "Show update" : "Check for updates"}</Button>
+              <Button onClick={() => setUpdatesOpen(true)}>{newVersion ? t("Show update") : t("Check for updates")}</Button>
             </div>
           </SettingsRow>
         </SettingsCard>

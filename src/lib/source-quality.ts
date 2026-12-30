@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 type SourceMetadata = {
   label?: unknown;
   res?: unknown;
@@ -28,7 +29,7 @@ export function sourceQualityLabel(source: SourceMetadata): string {
   if (label) return label;
 
   const resolution = parseSourceResolution(source.res);
-  return resolution === null ? "Unknown quality" : String(resolution) + "p";
+  return resolution === null ? t("Unknown quality") : String(resolution) + "p";
 }
 
 function compareResolution(direction: "ascending" | "descending") {

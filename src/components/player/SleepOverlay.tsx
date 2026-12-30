@@ -14,6 +14,7 @@ import {
   wakeFromSleep,
 } from "../../lib/sleep-mode";
 import { Icon } from "../../ui/Icon";
+import { countOf, t } from "../../lib/i18n";
 
 const DIM_BRIGHTNESS = 0.05;
 const DARK_BRIGHTNESS = 0.01;
@@ -101,7 +102,7 @@ export default function SleepOverlay() {
 
   if (dark) {
     return createPortal(
-      <button className="sleep-dark" type="button" aria-label="Sleep mode stopped playback. Tap to return." onClick={wakeFromSleep} />,
+      <button className="sleep-dark" type="button" aria-label={t("Sleep mode stopped playback. Tap to return.")} onClick={wakeFromSleep} />,
       host,
     );
   }
@@ -126,23 +127,23 @@ export default function SleepOverlay() {
         }}
       >
         <Icon name="moon" size={26} />
-        <h2 id="sleep-title">Still awake?</h2>
+        <h2 id="sleep-title">{t("Still awake?")}</h2>
         <p id="sleep-text">
           {warning.reason === "limit"
-            ? `You've watched ${episodes} ${episodes === 1 ? "episode" : "episodes"} tonight.`
-            : "Nothing is playing any more."}
+            ? t("You've watched {episodes} tonight.", { episodes: countOf(episodes, "episode") })
+            : t("Nothing is playing any more.")}
         </p>
-        <p className="sleep-count" role="timer">Turning off in {warning.secondsLeft} s</p>
+        <p className="sleep-count" role="timer">{t("Turning off in {secondsLeft} s", { secondsLeft: warning.secondsLeft })}</p>
         <div className="sleep-actions">
           {warning.reason === "limit" ? (
             <>
-              <button type="button" className="is-main" onClick={allowOneMoreEpisode}>One more episode</button>
-              <button type="button" onClick={snoozeSleep}>10 more minutes</button>
+              <button type="button" className="is-main" onClick={allowOneMoreEpisode}>{t("One more episode")}</button>
+              <button type="button" onClick={snoozeSleep}>{t("10 more minutes")}</button>
             </>
           ) : (
-            <button type="button" className="is-main" onClick={stayAwake}>I'm still here</button>
+            <button type="button" className="is-main" onClick={stayAwake}>{t("I'm still here")}</button>
           )}
-          <button type="button" onClick={turnOffForSleep}>Turn off now</button>
+          <button type="button" onClick={turnOffForSleep}>{t("Turn off now")}</button>
         </div>
       </section>
     </div>,

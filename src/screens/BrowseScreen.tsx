@@ -5,12 +5,12 @@ import { browseFilterLabel, browseOptionLabel } from "../lib/browse-labels";
 import type { BrowseFilterOptions, BrowseResult } from "../lib/api";
 import { createLatestRequest, type RequestState } from "../lib/request-lifecycle";
 import { CardGrid, CardSkeletonGrid } from "../components/anime/Catalog";
-import { countOf } from "../lib/text";
 import { ArrowPair, Button } from "../ui/Button";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
 import { Notice } from "../ui/Notice";
 import { PROVIDER_SECTIONS, providerDefinition, sectionProviders } from "../lib/provider-definitions";
 import { useRegisteredProviders, useSectionProvider } from "../lib/use-registered-providers";
+import { countOf, said, t } from "../lib/i18n";
 
 export type BrowseScreenProps = {
   /** Whose catalogue; without one, the Anime page's provider's. */
@@ -173,22 +173,22 @@ function Catalogue({
   return (
     <>
       {state.status === "loading" ? (
-        <p className="sr-only" role="status">Loading anime page {page}.</p>
+        <p className="sr-only" role="status">{t("Loading anime page {page}.", { page })}</p>
       ) : state.status === "success" ? (
         <p className="sr-only" role="status" aria-live="polite">
-          {countOf(state.data.items.length, "title")} loaded on page {page}.
+          {t("{titles} loaded on page {page}.", { titles: countOf(state.data.items.length, "title"), page })}
         </p>
       ) : null}
       <section className="results catalog-page browse-page" aria-labelledby="browse-heading" aria-busy={state.status === "loading"}>
         <header className="catalog-page-heading">
-          <h1>Browse</h1>
+          <h1>{t("Browse")}</h1>
         </header>
-        <div className="browse-filters" role="group" aria-label="Catalog filters">
+        <div className="browse-filters" role="group" aria-label={t("Catalog filters")}>
           {onProvider && providers.length > 1 && (
             <label className="browse-filter">
-              <span>Provider</span>
+              <span>{t("Provider")}</span>
               <Select
-                label="Provider"
+                label={t("Provider")}
                 value={provider}
                 options={providers.map(({ id, name }) => ({ value: id, label: name }))}
                 onChange={onProvider}
@@ -196,22 +196,22 @@ function Catalogue({
             </label>
           )}
           <label className="browse-filter">
-            <span>Genre</span>
+            <span>{t("Genre")}</span>
             <Select
-              label="Genre filter"
+              label={t("Genre filter")}
               value={genre ?? ""}
               disabled={!options}
-              options={[{ value: "", label: "All genres" }, ...(options?.genres ?? []).map((option) => ({ value: option.value, label: browseFilterLabel(option) }))]}
+              options={[{ value: "", label: t("All genres") }, ...(options?.genres ?? []).map((option) => ({ value: option.value, label: said(browseFilterLabel(option)) }))]}
               onChange={(value) => changeFilters({ genre: value || null, catalogType: null })}
             />
           </label>
           <label className="browse-filter">
-            <span>Type</span>
+            <span>{t("Type")}</span>
             <Select
-              label="Type filter"
+              label={t("Type filter")}
               value={catalogType ?? ""}
               disabled={!options}
-              options={[{ value: "", label: "All types" }, ...(options?.types ?? []).map((option) => ({ value: option.value, label: browseFilterLabel(option) }))]}
+              options={[{ value: "", label: t("All types") }, ...(options?.types ?? []).map((option) => ({ value: option.value, label: said(browseFilterLabel(option)) }))]}
               onChange={(value) => changeFilters({ genre: null, catalogType: value || null })}
             />
           </label>
@@ -222,26 +222,26 @@ function Catalogue({
               type="button"
               onClick={() => changeFilters({ genre: null, catalogType: null })}
             >
-              Reset filters
+              {t("Reset filters")}
             </button>
           )}
           {filterState.status === "loading" ? (
-            <p className="browse-filter-note" role="status">Loading available catalog filters…</p>
+            <p className="browse-filter-note" role="status">{t("Loading available catalog filters…")}</p>
           ) : filterState.status === "error" ? (
-            <Notice title="Filters could not be loaded" action={<Button variant="pill" onClick={retryFilterOptions}>Reload filters</Button>} />
+            <Notice title={t("Filters could not be loaded")} action={<Button variant="pill" onClick={retryFilterOptions}>{t("Reload filters")}</Button>} />
           ) : null}
         </div>
 
         <div className="section-head browse-head">
-          <h2 id="browse-heading">{activeFilterLabel ?? (providerDefinition(provider)?.anime !== false ? "All anime" : "All titles")}</h2>
-          <div className="browse-sort-controls" role="group" aria-label="Browse sorting">
+          <h2 id="browse-heading">{activeFilterLabel ? said(activeFilterLabel) : (providerDefinition(provider)?.anime !== false ? t("All anime") : t("All titles"))}</h2>
+          <div className="browse-sort-controls" role="group" aria-label={t("Browse sorting")}>
             {state.status === "success" && state.data.sortOptions.length > 0 && (
               <label className="browse-sort-select">
-                <span>Sort by</span>
+                <span>{t("Sort by")}</span>
                 <Select
-                  label="Sort by"
+                  label={t("Sort by")}
                   value={selectedSort}
-                  options={state.data.sortOptions.map((option) => ({ value: option.value, label: browseOptionLabel(option.value) }))}
+                  options={state.data.sortOptions.map((option) => ({ value: option.value, label: said(browseOptionLabel(option.value)) }))}
                   onChange={changeSort}
                 />
               </label>
@@ -250,20 +250,20 @@ function Catalogue({
               <label className="browse-sort-direction">
                 <input
                   type="checkbox"
-                  aria-label="Sort ascending"
+                  aria-label={t("Sort ascending")}
                   checked={selectedAscending}
                   onChange={(event) => changeDirection(event.target.checked)}
                 />
-                <span>Ascending</span>
+                <span>{t("Ascending")}</span>
               </label>
             )}
           </div>
           <ArrowPair
-            label="Browse page navigation"
-            back={{ label: "Previous page", disabled: page <= 1, onClick: () => onPage(page - 1) }}
-            forward={{ label: "Next page", disabled: !canAdvance, onClick: () => onPage(page + 1) }}
+            label={t("Browse page navigation")}
+            back={{ label: t("Previous page"), disabled: page <= 1, onClick: () => onPage(page - 1) }}
+            forward={{ label: t("Next page"), disabled: !canAdvance, onClick: () => onPage(page + 1) }}
           />
-          <span className="count">Page {page}</span>
+          <span className="count">{t("Page {page}", { page })}</span>
         </div>
         {state.status === "loading" ? (
           <CardSkeletonGrid count={12} />
@@ -272,7 +272,7 @@ function Catalogue({
         ) : state.data.items.length > 0 ? (
           <CardGrid items={state.data.items} open={open} />
         ) : (
-          <EmptyState icon="search" title="No titles found">There are no results for the current catalog selection.</EmptyState>
+          <EmptyState icon="search" title={t("No titles found")}>{t("There are no results for the current catalog selection.")}</EmptyState>
         )}
       </section>
     </>

@@ -8,7 +8,6 @@ import { episodeToPlay } from "../lib/continue-watching";
 import { cleanSearchText } from "../lib/search-text";
 import { usePersonalLibrary } from "../lib/use-personal-library";
 import { CardGrid } from "../components/anime/Catalog";
-import { countOf } from "../lib/text";
 import { BackButton } from "../ui/Button";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
 import { SectionHead } from "../ui/Heading";
@@ -23,13 +22,14 @@ import { knownProvider, providerDefinition } from "../lib/provider-definitions";
 import { DEFAULT_PROVIDER_ID } from "../lib/provider-selection";
 import { movieEpisode, progressIdentityFor } from "../lib/title-video";
 import AnimeThemes from "../components/music/AnimeThemes";
+import { countOf, said, t } from "../lib/i18n";
 
 const metadataStatusLabels: Record<string, string> = {
-  current: "Currently Airing",
-  finished: "Finished",
-  upcoming: "Upcoming",
-  unreleased: "Unreleased",
-  tba: "To Be Announced",
+  current: t("Currently Airing"),
+  finished: t("Finished"),
+  upcoming: t("Upcoming"),
+  unreleased: t("Unreleased"),
+  tba: t("To Be Announced"),
 };
 
 const formatMetadataLabel = (value: string) =>
@@ -110,7 +110,7 @@ export default function AnimeScreen({
   const providerId = data?.provider ?? DEFAULT_PROVIDER_ID;
   const provider = providerDefinition(providerId);
   const isAnime = knownProvider(providerId)?.anime === true;
-  const providerName = provider?.name ?? "This provider";
+  const providerName = provider?.name ?? t("This provider");
   const selectedSeason = seasons.find((season) => season.number === selectedSeasonNumber) ?? seasons[0];
   const normalizedQuery = cleanSearchText(episodeQuery).toLocaleLowerCase();
   const filteredEpisodes = useMemo(() => {
@@ -119,7 +119,7 @@ export default function AnimeScreen({
       : data?.episodes ?? [];
     return normalizedQuery
       ? episodes.filter((item) =>
-          `${item.number} episode ${item.number} ${item.name}`
+          `${item.number} episode ${item.number} حلقة ${item.number} الحلقة ${item.number} ${item.name}`
             .toLocaleLowerCase()
             .includes(normalizedQuery)
         )
@@ -144,7 +144,7 @@ export default function AnimeScreen({
   const markWatched = (item: Episode, watched: boolean) => {
     setEpisodeManualWatched({
       url: item.url,
-      name: mediaKind === "movie" ? data.name : `Episode ${item.number}`,
+      name: mediaKind === "movie" ? data.name : t("Episode {number}", { number: item.number }),
       anime: data.name,
       image: data.image,
       ...progressIdentityFor(data, item),
@@ -178,20 +178,20 @@ export default function AnimeScreen({
             ? <img src={banner} alt="" referrerPolicy="no-referrer" />
             : <Img src={data.image} fallbackSrc={metadata?.poster} className="anime-head-blur" />}
         </div>
-        <Img className="poster-lg" src={data.image} fallbackSrc={metadata?.poster} alt={`Poster for ${data.name}`} />
+        <Img className="poster-lg" src={data.image} fallbackSrc={metadata?.poster} alt={t("Poster for {name}", { name: data.name })} />
         <div className="anime-info">
           <h1 id="anime-heading" dir="auto">{data.name}</h1>
           <div className="meta">
             <span>
               {mediaKind === "movie"
-                ? "Movie"
+                ? t("Movie")
                 : mediaKind === "series" && seasons.length > 0
                   ? countOf(seasons.length, "season")
                   : countOf(data.episodes.length, "episode")}
             </span>
             {englishGenres(data.genres, data.provider).map((genre) => (
               <span className="genre" key={genre} dir="auto">
-                {genre}
+                {said(genre)}
               </span>
             ))}
           </div>
@@ -205,7 +205,7 @@ export default function AnimeScreen({
                 disabled={!data.id || !movie || !onSelectMovie}
               >
                 <Icon name="play" size={18} />
-                {resume ? "Continue" : "Play"} movie
+                {resume ? t("Continue movie") : t("Play movie")}
               </button>
             ) : (
               <button
@@ -221,7 +221,7 @@ export default function AnimeScreen({
                 disabled={!nextEpisode}
               >
                 <Icon name="play" size={18} />
-                {resume ? "Continue" : "Play"} episode {next}
+                {resume ? t("Continue episode {number}", { number: next }) : t("Play episode {number}", { number: next })}
               </button>
             )}
             <button
@@ -233,7 +233,7 @@ export default function AnimeScreen({
                 : library.add("watchlist", libraryItem!)}
             >
               <Icon name={library.has("watchlist", libraryItem!) ? "check" : "plus"} size={16} />
-              <span><span className="action-verb">{library.has("watchlist", libraryItem!) ? "Remove from " : "Add to "}</span>Watchlist</span>
+              <span><span className="action-verb">{library.has("watchlist", libraryItem!) ? t("Remove from") : t("Add to")} </span>{t("Watchlist")}</span>
             </button>
             <FavoriteButton
               anime={libraryItem!}
@@ -243,13 +243,13 @@ export default function AnimeScreen({
           </div>
         </div>
         {metadata && (
-          <dl className="anime-extra-meta" aria-label={isAnime ? "Additional anime metadata" : "Additional title metadata"}>
-            {typeof metadata.year === "number" && <div className="anime-extra-meta-item"><dt>Year</dt><dd>{metadata.year}</dd></div>}
-            {metadata.season && <div className="anime-extra-meta-item"><dt>Season</dt><dd>{seasonLabel}</dd></div>}
-            {metadata.studio?.trim() && <div className="anime-extra-meta-item"><dt>Studio</dt><dd>{metadata.studio}</dd></div>}
-            {statusLabel && <div className="anime-extra-meta-item"><dt>Status</dt><dd>{statusLabel}</dd></div>}
-            {typeof metadata.score === "number" && Number.isFinite(metadata.score) && <div className="anime-extra-meta-item"><dt>Score</dt><dd>{(metadata.score / 10).toFixed(1)} / 10</dd></div>}
-            {sourceName && sourceUrl && <div className="anime-extra-meta-source"><a href={sourceUrl} target="_blank" rel="noreferrer">Source: {sourceName}</a></div>}
+          <dl className="anime-extra-meta" aria-label={isAnime ? t("Additional anime metadata") : t("Additional title metadata")}>
+            {typeof metadata.year === "number" && <div className="anime-extra-meta-item"><dt>{t("Year")}</dt><dd>{metadata.year}</dd></div>}
+            {metadata.season && <div className="anime-extra-meta-item"><dt>{t("Season")}</dt><dd>{seasonLabel && said(seasonLabel)}</dd></div>}
+            {metadata.studio?.trim() && <div className="anime-extra-meta-item"><dt>{t("Studio")}</dt><dd>{metadata.studio}</dd></div>}
+            {statusLabel && <div className="anime-extra-meta-item"><dt>{t("Status")}</dt><dd>{said(statusLabel)}</dd></div>}
+            {typeof metadata.score === "number" && Number.isFinite(metadata.score) && <div className="anime-extra-meta-item"><dt>{t("Score")}</dt><dd>{(metadata.score / 10).toFixed(1)} / 10</dd></div>}
+            {sourceName && sourceUrl && <div className="anime-extra-meta-source"><a href={sourceUrl} target="_blank" rel="noreferrer">{t("Source: {sourceName}", { sourceName })}</a></div>}
           </dl>
         )}
       </section>
@@ -257,7 +257,7 @@ export default function AnimeScreen({
 
       {only ? (
       <section className="episodes is-single" aria-labelledby="episodes-heading">
-        <SectionHead id="episodes-heading" title={mediaKind === "movie" ? "Movie" : "Episode"} />
+        <SectionHead id="episodes-heading" title={mediaKind === "movie" ? t("Movie") : t("Episode")} />
         <div className="ep-single">
           <EpisodeCard
             animeUrl={url}
@@ -280,21 +280,19 @@ export default function AnimeScreen({
       </section>
       ) : listed.length === 0 && seasons.length < 2 ? (
       <section className="episodes is-single" aria-labelledby="episodes-heading">
-        <SectionHead id="episodes-heading" title={mediaKind === "movie" ? "Movie" : "Episodes"} />
-        <EmptyState compact icon="play" title={mediaKind === "movie" ? "Nothing to play yet" : "No episodes yet"}>
-          {providerName} lists this title without a video. Add it to your Watchlist to find it again.
-        </EmptyState>
+        <SectionHead id="episodes-heading" title={mediaKind === "movie" ? t("Movie") : t("Episodes")} />
+        <EmptyState compact icon="play" title={mediaKind === "movie" ? t("Nothing to play yet") : t("No episodes yet")}>{t("{providerName} lists this title without a video. Add it to your Watchlist to find it again.", { providerName })}</EmptyState>
       </section>
       ) : (
       <section className="episodes" aria-labelledby="episodes-heading">
         <div className="episodes-toolbar">
-          <SectionHead id="episodes-heading" title="Episodes" count={listed.length}>
+          <SectionHead id="episodes-heading" title={t("Episodes")} count={listed.length}>
             {mediaKind === "series" && seasons.length > 1 && (
               <div className="season-select">
                 <Select
-                  label="Select season"
+                  label={t("Select season")}
                   value={selectedSeason?.id ?? ""}
-                  options={seasons.map((season) => ({ value: season.id, label: season.title }))}
+                  options={seasons.map((season) => ({ value: season.id, label: said(season.title) }))}
                   onChange={(seasonId) => {
                     const nextSeason = seasons.find((season) => season.id === seasonId);
                     if (!nextSeason) return;
@@ -313,8 +311,8 @@ export default function AnimeScreen({
               onChange={(event) => {
                 changeEpisodeQuery(event.currentTarget.value);
               }}
-              placeholder="Search by episode number or title…"
-              aria-label="Search episodes by number or title"
+              placeholder={t("Search by episode number or title…")}
+              aria-label={t("Search episodes by number or title")}
               aria-controls="anime-episode-results"
             />
           </label>
@@ -339,7 +337,7 @@ export default function AnimeScreen({
             ))}
           </div>
         ) : (
-          <EmptyState compact title="No episodes found">Try another episode number or title.</EmptyState>
+          <EmptyState compact title={t("No episodes found")}>{t("Try another episode number or title.")}</EmptyState>
         )}
 
         <EpisodePager page={activePage} perPage={EPISODES_PER_PAGE} total={filteredEpisodes.length} onPage={changeEpisodePage} />
@@ -349,14 +347,14 @@ export default function AnimeScreen({
       {isAnime && mediaKind !== "movie" && <AnimeThemes title={data.name} />}
 
       <section className="related-anime" aria-labelledby="related-anime-heading">
-        <SectionHead id="related-anime-heading" title={isAnime ? "Related anime" : "Related titles"} count={data.related?.length || null} />
+        <SectionHead id="related-anime-heading" title={isAnime ? t("Related anime") : t("Related titles")} count={data.related?.length || null} />
         {data.related?.length ? (
           <CardGrid items={data.related} open={(relatedUrl) => onSelectRelatedAnime?.(relatedUrl)} />
         ) : (
-          <EmptyState compact level={3} title={isAnime ? "No related anime available" : "No related titles available"}>
+          <EmptyState compact level={3} title={isAnime ? t("No related anime available") : t("No related titles available")}>
             {isAnime
-              ? `${providerName} did not provide verified suggestions for this title.`
-              : `${providerName} did not provide verified related titles.`}
+              ? t("{providerName} did not provide verified suggestions for this title.", { providerName })
+              : t("{providerName} did not provide verified related titles.", { providerName })}
           </EmptyState>
         )}
       </section>

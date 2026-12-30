@@ -4,6 +4,7 @@ import { parseReleaseNotes } from "../../lib/release-notes";
 import { formatBytes } from "../../lib/update";
 import { dismissUpdate, installUpdate, startUpdate, useUpdateState, type UpdateState } from "../../lib/update-center";
 import { Icon } from "../../ui/Icon";
+import { t } from "../../lib/i18n";
 
 const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
@@ -11,7 +12,7 @@ function ReleaseNotes({ notes }: { notes: string }) {
   const lines = useMemo(() => parseReleaseNotes(notes), [notes]);
   if (!lines.length) return null;
   return (
-    <div className="update-notes" role="region" aria-label="What's new" tabIndex={0}>
+    <div className="update-notes" role="region" aria-label={t("What's new")} tabIndex={0}>
       {lines.map((line, index) => (
         <p key={index} data-kind={line.kind} data-level={line.level || undefined}>
           {line.spans.map((span, at) => (span.strong ? <strong key={at}>{span.text}</strong> : span.text))}
@@ -31,7 +32,7 @@ function DownloadMeter({ progress, installing }: { progress: UpdateState["progre
       <div
         className={`update-progress-track${percentage === null ? " is-indeterminate" : ""}`}
         role="progressbar"
-        aria-label={installing ? "Installing the update" : "Update download progress"}
+        aria-label={installing ? t("Installing the update") : t("Update download progress")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percentage ?? undefined}
@@ -42,8 +43,8 @@ function DownloadMeter({ progress, installing }: { progress: UpdateState["progre
         <p className="update-progress-label">
           <span>
             {total > 0
-              ? `${formatBytes(progress.downloadedBytes)} of ${formatBytes(total)}`
-              : `${formatBytes(progress.downloadedBytes)} downloaded`}
+              ? t("{size} of {size2}", { size: formatBytes(progress.downloadedBytes), size2: formatBytes(total) })
+              : t("{size} downloaded", { size: formatBytes(progress.downloadedBytes) })}
           </span>
           {percentage !== null && <span>{percentage}%</span>}
         </p>
@@ -56,20 +57,20 @@ function DownloadMeter({ progress, installing }: { progress: UpdateState["progre
 function wording({ phase, update }: UpdateState): [title: string, detail: string] {
   const version = update?.version ?? "";
   switch (phase) {
-    case "downloading": return [`Downloading ${version}`, "You can keep using the app."];
-    case "ready": return [`Version ${version} is ready to install`, "Kurogane closes and opens again."];
-    case "installing": return [`Installing ${version}`, "Kurogane opens again when it's done."];
+    case "downloading": return [t("Downloading {version}", { version }), t("You can keep using the app.")];
+    case "ready": return [t("Version {version} is ready to install", { version }), t("Kurogane closes and opens again.")];
+    case "installing": return [t("Installing {version}", { version }), t("Kurogane opens again when it's done.")];
     case "opened": return [
-      `Downloading ${version}`,
+      t("Downloading {version}", { version }),
       IOS
-        ? "The IPA opened in your browser. Install it with your sideloading app."
-        : "The APK opened in your browser. Open it when it's downloaded to install it.",
+        ? t("The IPA opened in your browser. Install it with your sideloading app.")
+        : t("The APK opened in your browser. Open it when it's downloaded to install it."),
     ];
-    case "blocked": return [`Version ${version} can't be installed`, `You're still on ${update?.currentVersion}.`];
+    case "blocked": return [t("Version {version} can't be installed", { version }), t("You're still on {version}.", { version: update?.currentVersion })];
     default: return [
-      `Version ${version} is available`,
+      t("Version {version} is available", { version }),
       [
-        `You have ${update?.currentVersion}`,
+        t("You have {version}", { version: update?.currentVersion }),
         typeof update?.size === "number" && update.size > 0 ? formatBytes(update.size) : "",
       ].filter(Boolean).join(" · "),
     ];
@@ -111,24 +112,24 @@ export default function UpdatePanel({ titleId, onDismiss }: { titleId: string; o
       {phase !== "installing" && (
         <div className="update-actions">
           {phase === "opened" ? (
-            <button className="update-later" type="button" onClick={() => void startUpdate()}>Download again</button>
+            <button className="update-later" type="button" onClick={() => void startUpdate()}>{t("Download again")}</button>
           ) : (
             <button className="update-later" type="button" onClick={dismiss}>
-              {phase === "downloading" ? "Hide" : phase === "blocked" ? "Close" : "Later"}
+              {phase === "downloading" ? t("Hide") : phase === "blocked" ? t("Close") : t("Later")}
             </button>
           )}
           {phase === "available" && (
             <button className="update-install" type="button" onClick={() => void startUpdate()}>
-              {error ? "Try again" : update.external ? "Download" : "Update now"}
+              {error ? t("Try again") : update.external ? t("Download") : t("Update now")}
             </button>
           )}
           {phase === "ready" && (
             <button className="update-install" type="button" onClick={() => void installUpdate()}>
-              {error ? "Try again" : "Restart now"}
+              {error ? t("Try again") : t("Restart now")}
             </button>
           )}
           {phase === "opened" && (
-            <button className="update-install" type="button" onClick={dismiss}>Done</button>
+            <button className="update-install" type="button" onClick={dismiss}>{t("Done")}</button>
           )}
         </div>
       )}

@@ -15,6 +15,7 @@ import { providerDefinition } from "./provider-definitions";
 import { titleMemory } from "./search-memory";
 import { cleanSearchText } from "./search-text";
 import { groupSearchResults, type SearchGroup } from "./search-grouping";
+import { said, t } from "./i18n";
 
 /** A provider's search on the results page may take this long. */
 export const SEARCH_TIMEOUT_MS = 20_000;
@@ -49,9 +50,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.message) return error.message;
+  if (error instanceof Error && error.message) return said(error.message);
   if (typeof error === "string" && error) return error;
-  return "Search failed";
+  return t("Search failed");
 }
 
 /**
@@ -229,7 +230,7 @@ export function useUnifiedSearch(
 
 /** A short, human line for a provider that did not answer. */
 export function providerProblem(provider: ProviderSearch): string | null {
-  if (provider.state.status === "timeout") return `${provider.name} took too long to answer.`;
-  if (provider.state.status === "error") return `${provider.name} could not be searched.`;
+  if (provider.state.status === "timeout") return t("{name} took too long to answer.", { name: provider.name });
+  if (provider.state.status === "error") return t("{name} could not be searched.", { name: provider.name });
   return null;
 }

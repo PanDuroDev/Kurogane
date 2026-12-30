@@ -1,7 +1,8 @@
+import { currentLocale, said, t } from "./i18n";
 import { providerDefinition } from "./provider-definitions";
 
 /**
- * The interface is English-only. Anime3rb's catalog is English too, so Arabic
+ * For the English interface. Anime3rb's catalog is English too, so Arabic
  * text from it (older saved history, descriptions, episode subtitles) is
  * replaced by an English fallback instead of being shown. Other providers
  * (TopCinema, Akwam, ArabSeed, Ahwak TV, Qissat Eshq) write their titles,
@@ -21,6 +22,8 @@ export function hasArabic(text: string | null | undefined): boolean {
  * their text, since showing it beats an "Unknown" label.
  */
 export function englishOnlyProvider(providerId?: string | null): boolean {
+  // An Arabic interface shows Arabic text as it is.
+  if (currentLocale() === "ar") return false;
   if (!providerId) return true;
   return providerDefinition(providerId)?.anime ?? false;
 }
@@ -53,8 +56,8 @@ export function englishEpisodeName(
   number?: number | null,
   providerId?: string | null,
 ): string {
-  const fallback = typeof number === "number" && Number.isFinite(number) ? `Episode ${number}` : "Episode";
-  return englishOr(name, fallback, providerId);
+  const fallback = typeof number === "number" && Number.isFinite(number) ? t("Episode {number}", { number }) : t("Episode");
+  return said(englishOr(name, fallback, providerId));
 }
 
 /** Western digits for Arabic-Indic and Persian digits typed into number searches. */

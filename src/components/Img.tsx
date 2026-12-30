@@ -4,6 +4,7 @@ import { downloadedPoster } from "../lib/episode-downloads";
 import { PictureCache } from "../lib/picture-cache";
 import { IS_MOBILE } from "../lib/platform";
 import { wait } from "../lib/values";
+import { t } from "../lib/i18n";
 
 // Anime3rb's image CDN requires its own referer, so image bytes are proxied through Rust,
 // which also keeps them on the device. Defer that request until the poster approaches the
@@ -203,7 +204,7 @@ export function Img({
     return (
       <span className={`image-fallback${className ? ` ${className}` : ""}`} aria-hidden="true">
         <span className="image-fallback-mark">K</span>
-        <span className="image-fallback-label">KUROGANE</span>
+        <span className="image-fallback-label">{t("KUROGANE")}</span>
       </span>
     );
   }

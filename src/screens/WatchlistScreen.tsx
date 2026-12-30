@@ -1,10 +1,10 @@
 import { CardGrid } from "../components/anime/Catalog";
 import type { Card } from "../lib/api";
-import { countOf } from "../lib/text";
 import { usePersonalLibrary, useWatchlist } from "../lib/use-personal-library";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/Heading";
 import { SelectionTools, useSelection } from "../ui/Selection";
+import { countOf, t } from "../lib/i18n";
 
 export default function WatchlistScreen({
   open,
@@ -33,15 +33,15 @@ export default function WatchlistScreen({
     <section className="results watchlist-page" aria-labelledby="watchlist-heading">
       <PageHeader
         id="watchlist-heading"
-        title="Watchlist"
+        title={t("Watchlist")}
         count={items.length > 0 && countOf(items.length, "title")}
-        actions={<SelectionTools selection={selection} total={items.length} noun="title" listName="Watchlist" onRemove={remove} />}
+        actions={<SelectionTools selection={selection} total={items.length} noun="title" listName={t("Watchlist")} onRemove={remove} />}
       />
       {items.length ? (
         <CardGrid items={items} open={open} selection={selection} />
       ) : (
-        <EmptyState icon="bookmark" title="Your Watchlist is empty" actions={<BrowseButton onClick={onBrowse} />}>
-          Save titles to watch later.
+        <EmptyState icon="bookmark" title={t("Your Watchlist is empty")} actions={<BrowseButton onClick={onBrowse} />}>
+          {t("Save titles to watch later.")}
         </EmptyState>
       )}
     </section>

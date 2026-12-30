@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { createPortal } from "react-dom";
 import { BACK_DISMISSAL_PRIORITY, registerBackDismissal } from "../lib/navigation-history";
 import { usePhoneWidth } from "../lib/phone-width";
-import { countOf } from "../lib/text";
 import { Button } from "./Button";
 import { ConfirmSheet } from "./ConfirmSheet";
 import { ContextMenu, type ContextMenuPoint } from "./ContextMenu";
 import { Icon } from "./Icon";
+import { countOf, t } from "../lib/i18n";
 
 /**
  * Choosing items of a saved list to remove them. `keys` are the list's items
@@ -101,8 +101,8 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
   if (total === 0) return null;
 
   const question = asking === "all"
-    ? `Remove all ${countOf(total, noun)} from ${listName}?`
-    : `Remove ${countOf(count, noun)} from ${listName}?`;
+    ? t("Remove all {items} from {listName}?", { items: countOf(total, noun), listName })
+    : t("Remove {items} from {listName}?", { items: countOf(count, noun), listName });
   const confirm = () => {
     onRemove(asking === "all" ? "all" : [...selection.selected]);
     setAsking(null);
@@ -113,13 +113,13 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
     return (
       <div className="selection-tools">
         {selection.active ? (
-          <Button variant="pill" className="is-accent" onClick={selection.stop}>Done</Button>
+          <Button variant="pill" className="is-accent" onClick={selection.stop}>{t("Done")}</Button>
         ) : (
           <button
             ref={opener}
             type="button"
             className="music-pill is-icon selection-more"
-            aria-label={`Options for ${listName}`}
+            aria-label={t("Options for {listName}", { listName })}
             aria-haspopup="menu"
             aria-expanded={menuAt !== null}
             onClick={(event) => {
@@ -134,11 +134,11 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
           <ContextMenu
             x={menuAt.x}
             y={menuAt.y}
-            label={`Options for ${listName}`}
+            label={t("Options for {listName}", { listName })}
             onClose={closeMenu}
             items={[
-              { label: "Select", icon: "check", onSelect: selection.start },
-              { label: "Clear all", icon: "delete", destructive: true, onSelect: () => setAsking("all") },
+              { label: t("Select"), icon: "check", onSelect: selection.start },
+              { label: t("Clear all"), icon: "delete", destructive: true, onSelect: () => setAsking("all") },
             ]}
           />
         )}
@@ -147,7 +147,7 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
           <ConfirmSheet
             question={question}
             note={note}
-            action={asking === "all" ? "Remove all" : "Remove"}
+            action={asking === "all" ? t("Remove all") : t("Remove")}
             onConfirm={confirm}
             onCancel={cancel}
           />
@@ -176,9 +176,9 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
           autoFocus
           onClick={confirm}
         >
-          {asking === "all" ? "Remove all" : "Remove"}
+          {asking === "all" ? t("Remove all") : t("Remove")}
         </Button>
-        <Button variant="pill" onClick={cancel}>Cancel</Button>
+        <Button variant="pill" onClick={cancel}>{t("Cancel")}</Button>
       </div>
     );
   }
@@ -188,14 +188,14 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
       <div
         className="selection-tools"
         role="group"
-        aria-label={`Choose ${noun}s to remove`}
+        aria-label={t(`Choose ${noun}s to remove`)}
         onKeyDown={(event) => {
           if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); selection.stop(); }
         }}
       >
-        <span className="selection-count" aria-live="polite">{count ? `${count} selected` : `Choose ${noun}s`}</span>
+        <span className="selection-count" aria-live="polite">{count ? t("{count} selected", { count }) : t(`Choose ${noun}s`)}</span>
         <Button variant="pill" onClick={selection.toggleAll}>
-          <Icon name="select-all" size={14} /> {selection.allSelected ? "Select none" : "Select all"}
+          <Icon name="select-all" size={14} /> {selection.allSelected ? t("Select none") : t("Select all")}
         </Button>
         <button
           ref={opener}
@@ -204,9 +204,9 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
           disabled={count === 0}
           onClick={() => setAsking("selected")}
         >
-          <Icon name="delete" size={14} /> Remove
+          <Icon name="delete" size={14} /> {t("Remove")}
         </button>
-        <Button variant="pill" className="is-accent" onClick={selection.stop}>Done</Button>
+        <Button variant="pill" className="is-accent" onClick={selection.stop}>{t("Done")}</Button>
       </div>
     );
   }
@@ -214,10 +214,10 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
   return (
     <div className="selection-tools">
       <Button variant="pill" onClick={selection.start}>
-        <Icon name="check" size={14} /> Select
+        <Icon name="check" size={14} /> {t("Select")}
       </Button>
       <button ref={opener} type="button" className="music-pill" onClick={() => setAsking("all")}>
-        <Icon name="delete" size={14} /> Clear all
+        <Icon name="delete" size={14} /> {t("Clear all")}
       </button>
     </div>
   );
@@ -247,13 +247,13 @@ function SelectionBar({ selection, noun, removeRef, onRemove }: {
     };
   }, [stop]);
   return createPortal(
-    <div className="selection-bar" role="group" aria-label={`Choose ${noun}s to remove`}>
+    <div className="selection-bar" role="group" aria-label={t(`Choose ${noun}s to remove`)}>
       <button type="button" className="selection-bar-button" onClick={selection.toggleAll}>
-        {selection.allSelected ? "Select none" : "Select all"}
+        {selection.allSelected ? t("Select none") : t("Select all")}
       </button>
-      <span className="selection-count" aria-live="polite">{count ? `${count} selected` : `Choose ${noun}s`}</span>
+      <span className="selection-count" aria-live="polite">{count ? t("{count} selected", { count }) : t(`Choose ${noun}s`)}</span>
       <button ref={removeRef} type="button" className="selection-bar-button is-danger" disabled={count === 0} onClick={onRemove}>
-        Remove
+        {t("Remove")}
       </button>
     </div>,
     // Inside the app, for the tab bar's height and the player's place.
@@ -273,7 +273,7 @@ export function SelectOverlay({ selection, itemKey, label }: { selection: Select
       type="button"
       role="checkbox"
       aria-checked={checked}
-      aria-label={`Select ${label}`}
+      aria-label={t("Select {label}", { label })}
       className={`select-overlay${checked ? " is-checked" : ""}`}
       onClick={(event) => { event.preventDefault(); event.stopPropagation(); selection.toggle(itemKey); }}
       onContextMenu={(event) => event.preventDefault()}

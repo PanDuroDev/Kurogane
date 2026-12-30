@@ -21,6 +21,7 @@ import type { PersonalLibraryAnime } from "../../lib/use-personal-library";
 import FavoriteButton from "./FavoriteButton";
 import { isOpenableProvider, mediaIdentityFromUrl, mediaIdentityKey, providerIdFromUrl } from "../../lib/media-identity";
 import { useRegisteredProviders } from "../../lib/use-registered-providers";
+import { said, t } from "../../lib/i18n";
 
 function SkeletonCards({ count }: { count: number }) {
   return Array.from({ length: count }, (_, index) => (
@@ -41,7 +42,7 @@ export function CardSkeletonGrid({ count }: { count: number }) {
 
 export function HomeSkeleton() {
   return (
-    <div className="home-skeleton" role="status" aria-label="Loading home page">
+    <div className="home-skeleton" role="status" aria-label={t("Loading home page")}>
       {[0, 1, 2].map((row) => (
         <section className="rail" key={row} aria-hidden="true">
           <div className="section-head"><span className="skeleton-heading" /></div>
@@ -207,29 +208,29 @@ function CardContextMenu({
     // Elsewhere an episode's title is found from its address; Akwam answers the address itself.
     const titleUrl = isWatching ? anime.url
       : knownProvider(providerIdFromUrl(item.url))?.episodeUrlNamesTitle ? animeUrlForEpisode(item.url) : item.url;
-    const title = item.episode ? `${item.name} · Episode ${item.episode}` : item.name;
+    const title = item.episode ? t("{name} · Episode {episode}", { name: item.name, episode: item.episode }) : item.name;
     return <EpisodeDownloadMenu url={item.url} titleUrl={titleUrl} title={title} x={x} y={y} onClose={onClose} />;
   }
   return (
     <ContextMenu
       x={x}
       y={y}
-      label={`Actions for ${anime.name}`}
+      label={t("Actions for {name}", { name: anime.name })}
       title={anime.name}
       onClose={onClose}
       items={[
         {
-          label: favorite ? "Remove from Favorites" : "Add to Favorites",
+          label: favorite ? t("Remove from Favorites") : t("Add to Favorites"),
           icon: "heart",
           onSelect: () => (favorite ? library.remove("favorites", anime) : library.add("favorites", anime)),
         },
         {
-          label: watchlisted ? "Remove from Watchlist" : "Add to Watchlist",
+          label: watchlisted ? t("Remove from Watchlist") : t("Add to Watchlist"),
           icon: watchlisted ? "check" : "plus",
           onSelect: () => (watchlisted ? library.remove("watchlist", anime) : library.add("watchlist", anime)),
         },
         ...(opensVideo ? downloadItems : []),
-        ...(onRemove ? [{ label: "Remove from Continue watching", icon: "delete" as const, destructive: true, onSelect: onRemove }] : []),
+        ...(onRemove ? [{ label: t("Remove from Continue watching"), icon: "delete" as const, destructive: true, onSelect: onRemove }] : []),
       ]}
     />
   );
@@ -269,8 +270,8 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
 
   const lookupFailed = () => notify({
     id: "series-lookup",
-    title: "Couldn't find this episode's series",
-    text: "Nothing was saved. Check your connection and try again.",
+    title: t("Couldn't find this episode's series"),
+    text: t("Nothing was saved. Check your connection and try again."),
   });
 
   const resolveMenuAnime = async (): Promise<PersonalLibraryAnime | null> => {
@@ -313,17 +314,17 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
         title={retiredProviderNotice(item.providerId, item.url) ?? undefined}
         onClick={() => { closeMenu(); open(); }}
       >
-        <Poster art={<Img src={item.image} />} badge={item.episode ? `EP ${item.episode}` : null} name={item.name} percent={percent} />
+        <Poster art={<Img src={item.image} />} badge={item.episode ? t("EP {episode}", { episode: item.episode }) : null} name={item.name} percent={percent} />
       </button>
       {!watched && (savedAnime || needsResolution) && (
         <button
           className={`${kind}-watchlist${resolvingAnime ? " is-busy" : ""}`}
           type="button"
-          aria-label={resolvingAnime ? "Finding the series" : inWatchlist ? "Remove from Watchlist" : "Add to Watchlist"}
+          aria-label={resolvingAnime ? t("Finding the series") : inWatchlist ? t("Remove from Watchlist") : t("Add to Watchlist")}
           aria-pressed={inWatchlist}
           disabled={resolvingAnime}
-          title={resolvingAnime ? `Finding the series for ${item.name}`
-            : inWatchlist ? `Remove ${item.name} from Watchlist` : `Add ${item.name} to Watchlist`}
+          title={resolvingAnime ? t("Finding the series for {name}", { name: item.name })
+            : inWatchlist ? t("Remove {name} from Watchlist", { name: item.name }) : t("Add {name} to Watchlist", { name: item.name })}
           onClick={() => { void toggleWatchlist(); }}
         >
           <Icon name={resolvingAnime ? "refresh" : inWatchlist ? "check" : "plus"} size={16} />
@@ -339,8 +340,8 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
         <button
           className="rail-remove"
           type="button"
-          aria-label={`Remove ${item.name} from Continue watching`}
-          title="Remove from Continue watching"
+          aria-label={t("Remove {name} from Continue watching", { name: item.name })}
+          title={t("Remove from Continue watching")}
           onClick={onRemove}
         >
           <Icon name="delete" size={18} />
@@ -374,15 +375,15 @@ export function CardGrid({
 
   if (visibleItems === null) {
     return (
-      <div className="grid skeleton-grid" role="status" aria-busy="true" aria-label="Checking content visibility">
+      <div className="grid skeleton-grid" role="status" aria-busy="true" aria-label={t("Checking content visibility")}>
         <SkeletonCards count={Math.min(Math.max(items.length, 3), 10)} />
       </div>
     );
   }
   if (visibleItems.length === 0) {
     return (
-      <EmptyState compact title="No titles to show">
-        All available titles are hidden by your content visibility settings.
+      <EmptyState compact title={t("No titles to show")}>
+        {t("All available titles are hidden by your content visibility settings.")}
       </EmptyState>
     );
   }
@@ -432,11 +433,13 @@ export const Rail = memo(function Rail({
   useRegisteredProviders();
   const visibleItems = useVisibleCatalogItems(items, true);
   const { scroller, edges, page } = useShelfScroller(visibleItems);
+  // A provider names its own shelves.
+  const shown = said(title);
 
   if (visibleItems === null) {
     return (
       <section className="rail" aria-busy="true">
-        <div className="section-head rail-head"><h2 dir="auto">{title}</h2></div>
+        <div className="section-head rail-head"><h2 dir="auto">{shown}</h2></div>
         <div className="skeleton-row" aria-hidden="true">
           <SkeletonCards count={Math.min(Math.max(items.length, 3), 7)} />
         </div>
@@ -448,13 +451,13 @@ export const Rail = memo(function Rail({
   return (
     <section className={wide ? "rail is-wide" : "rail"}>
       <div className="section-head rail-head">
-        <h2 dir="auto" title={title}>{title}</h2>
+        <h2 dir="auto" title={shown}>{shown}</h2>
         {onSeeAll && (
-          <button className="rail-see-all" type="button" onClick={onSeeAll} aria-label={`See all ${title}`}>
-            See all
+          <button className="rail-see-all" type="button" onClick={onSeeAll} aria-label={t("See all {title}", { title: shown })}>
+            {t("See all")}
           </button>
         )}
-        <ShelfArrows title={title} edges={edges} page={page} always />
+        <ShelfArrows title={shown} edges={edges} page={page} always />
       </div>
       <div className="rail-wrap">
         <div className="rail-scroll" {...scroller}>

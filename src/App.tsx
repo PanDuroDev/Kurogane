@@ -65,7 +65,7 @@ import { loadRegisteredProviders, reconcileProviderSelection } from "./lib/api";
 import AccountScreen from "./screens/AccountScreen";
 import Toasts from "./components/Toasts";
 import SleepOverlay from "./components/player/SleepOverlay";
-import { profileDetail, ProfileAvatarImage } from "./components/ProfileAvatar";
+import { profileDetail, profileLabel, ProfileAvatarImage } from "./components/ProfileAvatar";
 import { Button } from "./ui/Button";
 import { EmptyState } from "./ui/EmptyState";
 import { Goo } from "./ui/Goo";
@@ -85,6 +85,7 @@ import {
 import { hasRecoveryStep } from "./components/account/recovery-step";
 import { startGoogleSync } from "./lib/google-sync";
 import { useBottomBarsHidden } from "./lib/bottom-bars";
+import { t } from "./lib/i18n";
 
 type View =
   | { kind: "home" }
@@ -132,36 +133,36 @@ type NavigationItem = {
 
 /** What is kept, and what is coming of it. The phone lists these on its Library tab. */
 const LIBRARY_DESTINATIONS: ReadonlyArray<NavigationItem> = [
-  { destination: "schedule", label: "Schedule", icon: "calendar" },
-  { destination: "history", label: "History", icon: "history" },
-  { destination: "favorites", label: "Favorites", icon: "heart" },
-  { destination: "watchlist", label: "Watchlist", icon: "bookmark" },
-  { destination: "downloads", label: "Downloads", icon: "download" },
+  { destination: "schedule", label: t("Schedule"), icon: "calendar" },
+  { destination: "history", label: t("History"), icon: "history" },
+  { destination: "favorites", label: t("Favorites"), icon: "heart" },
+  { destination: "watchlist", label: t("Watchlist"), icon: "bookmark" },
+  { destination: "downloads", label: t("Downloads"), icon: "download" },
 ];
 
 const NAVIGATION_GROUPS: ReadonlyArray<{ label: string; items: ReadonlyArray<NavigationItem> }> = [
   {
-    label: "Discover",
+    label: t("Discover"),
     items: [
-      { destination: "home", label: "Anime", icon: "tv" },
-      { destination: "movies", label: "Movies & TV", icon: "cinema" },
-      { destination: "browse", label: "Browse", icon: "compass" },
-      { destination: "music", label: "Music", icon: "music" },
+      { destination: "home", label: t("Anime"), icon: "tv" },
+      { destination: "movies", label: t("Movies & TV"), icon: "cinema" },
+      { destination: "browse", label: t("Browse"), icon: "compass" },
+      { destination: "music", label: t("Music"), icon: "music" },
     ],
   },
-  { label: "Library", items: LIBRARY_DESTINATIONS },
+  { label: t("Library"), items: LIBRARY_DESTINATIONS },
   {
-    label: "Preferences",
-    items: [{ destination: "settings", label: "Settings", icon: "settings" }],
+    label: t("Preferences"),
+    items: [{ destination: "settings", label: t("Settings"), icon: "settings" }],
   },
 ];
 
 /** Five with Library, which is all a phone's tab bar has room for. */
 const PHONE_NAV_ITEMS: ReadonlyArray<NavigationItem> = [
-  { destination: "home", label: "Anime", icon: "tv" },
-  { destination: "movies", label: "Movies", icon: "cinema" },
-  { destination: "browse", label: "Browse", icon: "compass" },
-  { destination: "music", label: "Music", icon: "music" },
+  { destination: "home", label: t("Anime"), icon: "tv" },
+  { destination: "movies", label: t("Movies"), icon: "cinema" },
+  { destination: "browse", label: t("Browse"), icon: "compass" },
+  { destination: "music", label: t("Music"), icon: "music" },
 ];
 
 /**
@@ -1286,13 +1287,11 @@ export default function App() {
   const page = useMemo(() => (
     <>
       {shown.kind === "provider-not-found" && (
-        <EmptyState error level={1} icon="warning" title="Provider unavailable" actions={<Button variant="primary" onClick={() => go({ kind: "home" })}>Go home</Button>}>
-          This link uses the provider "{shown.providerId}", which is not registered in this version of Kurogane.
-        </EmptyState>
+        <EmptyState error level={1} icon="warning" title={t("Provider unavailable")} actions={<Button variant="primary" onClick={() => go({ kind: "home" })}>{t("Go home")}</Button>}>{t("This link uses the provider \"{providerId}\", which is not registered in this version of Kurogane.", { providerId: shown.providerId })}</EmptyState>
       )}
       {shown.kind === "not-found" && (
-        <EmptyState error level={1} icon="search" title="Page not found" actions={<Button variant="primary" onClick={() => go({ kind: "home" })}>Go home</Button>}>
-          This page doesn't exist, or this version of Kurogane can't open it.
+        <EmptyState error level={1} icon="search" title={t("Page not found")} actions={<Button variant="primary" onClick={() => go({ kind: "home" })}>{t("Go home")}</Button>}>
+          {t("This page doesn't exist, or this version of Kurogane can't open it.")}
         </EmptyState>
       )}
       {(shown.kind === "home" || shown.kind === "movies") && (
@@ -1517,7 +1516,7 @@ export default function App() {
         data-platform={IS_IOS ? "ios" : nativeWindowControls ? "macos" : undefined}
         data-music={musicLoaded && !isWatchKind(view.kind) ? "on" : undefined}
       >
-        <a className="skip-link" href="#main-content">Skip to main content</a>
+        <a className="skip-link" href="#main-content">{t("Skip to main content")}</a>
         {IS_DESKTOP && !nativeWindowControls && (
           <div className="window-chrome">
             <WindowControls />
@@ -1527,7 +1526,7 @@ export default function App() {
         <div className="app-shell">
           {(shellMode === "desktop" || shellMode === "rail") && (
             <aside className="app-sidebar" data-tauri-drag-region="deep">
-              <nav className="sidebar-groups" aria-label="App pages">
+              <nav className="sidebar-groups" aria-label={t("App pages")}>
                 {NAVIGATION_GROUPS.map((group) => (
                   <div className="sidebar-group" key={group.label}>
                     <p className="sidebar-group-label">{group.label}</p>
@@ -1560,8 +1559,8 @@ export default function App() {
                 {IS_DESKTOP && !nativeWindowControls && <WindowControls />}
                 {shellMode === "desktop" && (
                   <button className="sidebar-toggle" type="button"
-                    aria-label={sidebarSize.open ? "Collapse sidebar" : "Expand sidebar"}
-                    title={sidebarSize.open ? "Collapse sidebar" : "Expand sidebar"}
+                    aria-label={sidebarSize.open ? t("Collapse sidebar") : t("Expand sidebar")}
+                    title={sidebarSize.open ? t("Collapse sidebar") : t("Expand sidebar")}
                     aria-expanded={sidebarSize.open}
                     onClick={() => resizeSidebar({ ...sidebarSize, open: !sidebarSize.open })}>
                     <Icon name="sidebar" size={20} />
@@ -1572,7 +1571,7 @@ export default function App() {
                     where the menu it opens slides in from. */}
                 {(shellMode === "tablet" || shellMode === "rail") && (phonePlace === null || phonePlace === "tab") && !gate && (
                   <button ref={navigationMenuToggleRef} className="navigation-menu-toggle" type="button"
-                    aria-label={navigationMenuOpen ? "Close navigation" : "Open navigation"}
+                    aria-label={navigationMenuOpen ? t("Close navigation") : t("Open navigation")}
                     aria-expanded={navigationMenuOpen} aria-controls="app-navigation"
                     onClick={() => navigationMenuOpen ? closeNavigationMenu(true) : openNavigationMenu()}>
                     {/* The menu has its own close button; this one stays lit while it is open. */}
@@ -1581,11 +1580,11 @@ export default function App() {
                 )}
                 {/* On phones the saved lists open from the Library tab, so they lead back to it. */}
                 {phonePlace === "page" || (phonePlace === "tab" && isLibraryDestination(view.kind)) ? (
-                  <button className="topbar-back" type="button" aria-label="Back" onClick={leavePage}>
+                  <button className="topbar-back" type="button" aria-label={t("Back")} onClick={leavePage}>
                     <Icon name="chevron-left" size={22} />
                   </button>
                 ) : phonePlace !== "task" && !gate && (
-                  <button className="brand" type="button" aria-label="Kurogane home" onClick={() => go({ kind: "home" })}>
+                  <button className="brand" type="button" aria-label={t("Kurogane home")} onClick={() => go({ kind: "home" })}>
                     <img className="brand-logo" src={appLogo} alt="" aria-hidden="true" />
                   </button>
                 )}
@@ -1608,7 +1607,7 @@ export default function App() {
               )}
               {(phonePlace === null || phonePlace === "tab") && !gate && <div className="topbar-actions">
                 <button ref={accountMenuToggleRef} className="account-menu-toggle" type="button"
-                  aria-label="Account menu" aria-haspopup="menu" aria-expanded={accountMenuOpen}
+                  aria-label={t("Account menu")} aria-haspopup="menu" aria-expanded={accountMenuOpen}
                   aria-controls="account-menu" onClick={() => setAccountMenuOpen((open) => !open)}>
                   {currentAccount
                     ? <ProfileAvatarImage avatar={currentAccount.avatar} still initials={accountInitials(currentAccount.displayName, currentAccount.email)} />
@@ -1618,7 +1617,7 @@ export default function App() {
                   <div ref={exits.fade} className="account-menu-scrim" aria-hidden="true" data-tauri-drag-region="false" />
                 )}
                 {accountMenuOpen && (
-                  <div id="account-menu" className="account-menu-popover" role="menu" aria-label="Account menu" ref={attachAccountMenu} data-tauri-drag-region="false">
+                  <div id="account-menu" className="account-menu-popover" role="menu" aria-label={t("Account menu")} ref={attachAccountMenu} data-tauri-drag-region="false">
                     <div className="account-menu-current">
                       <span className="account-menu-avatar" aria-hidden="true">
                         {currentAccount
@@ -1626,20 +1625,20 @@ export default function App() {
                           : <Icon name="person" size={18} />}
                       </span>
                       <span className="account-menu-identity">
-                        <strong>{accountStatus.corrupt ? "Account data error" : currentAccount?.displayName ?? "Guest"}</strong>
-                        <small>{accountStatus.corrupt ? "Export or repair account data" : currentAccount ? profileDetail(currentAccount) : "Guest profile"}</small>
+                        <strong>{accountStatus.corrupt ? t("Account data error") : currentAccount ? profileLabel(currentAccount) : t("Guest")}</strong>
+                        <small>{accountStatus.corrupt ? t("Export or repair account data") : currentAccount ? profileDetail(currentAccount) : t("Guest profile")}</small>
                       </span>
                     </div>
                     <hr className="account-menu-separator" />
                     <button type="button" role="menuitem" onClick={() => openAccountRoute("profiles")}>
-                      <Icon name="people" size={16} /><span>Switch profile</span>
+                      <Icon name="people" size={16} /><span>{t("Switch profile")}</span>
                     </button>
                     <button type="button" role="menuitem" onClick={() => openAccountRoute("signup")}>
-                      <Icon name="person-add" size={16} /><span>Create account</span>
+                      <Icon name="person-add" size={16} /><span>{t("Create account")}</span>
                     </button>
                     <hr className="account-menu-separator" />
                     <button type="button" role="menuitem" onClick={() => openAccountRoute("account")}>
-                      <Icon name="person" size={16} /><span>Account settings</span>
+                      <Icon name="person" size={16} /><span>{t("Account settings")}</span>
                     </button>
                     <button
                       type="button"
@@ -1649,12 +1648,12 @@ export default function App() {
                         navigateTo("settings");
                       }}
                     >
-                      <Icon name="settings" size={16} /><span>Settings</span>
+                      <Icon name="settings" size={16} /><span>{t("Settings")}</span>
                     </button>
                     <hr className="account-menu-separator" />
                     {currentAccount?.kind === "account"
-                      ? <button type="button" role="menuitem" onClick={performSignOut}><Icon name="sign-out" size={16} /><span>Sign out</span></button>
-                      : <button type="button" role="menuitem" onClick={() => openAccountRoute("signin")}><span className="account-menu-sign-in-icon"><Icon name="sign-out" size={16} /></span><span>Sign in</span></button>}
+                      ? <button type="button" role="menuitem" onClick={performSignOut}><Icon name="sign-out" size={16} /><span>{t("Sign out")}</span></button>
+                      : <button type="button" role="menuitem" onClick={() => openAccountRoute("signin")}><span className="account-menu-sign-in-icon"><Icon name="sign-out" size={16} /></span><span>{t("Sign in")}</span></button>}
                   </div>
                 )}
               </div>}
@@ -1669,7 +1668,7 @@ export default function App() {
                 <button
                   className="navigation-menu-backdrop"
                   type="button"
-                  aria-label="Close navigation"
+                  aria-label={t("Close navigation")}
                   tabIndex={-1}
                   onClick={() => closeNavigationMenu(true)}
                 />
@@ -1681,7 +1680,7 @@ export default function App() {
                   ref={navigationMenuDialogRef}
                   role="dialog"
                   aria-modal="true"
-                  aria-label="App navigation"
+                  aria-label={t("App navigation")}
                   tabIndex={-1}
                 >
                   {/* Attached to the window's edge, it melts into it. */}
@@ -1689,12 +1688,12 @@ export default function App() {
                   <button
                     className="navigation-menu-close"
                     type="button"
-                    aria-label="Close navigation"
+                    aria-label={t("Close navigation")}
                     onClick={() => closeNavigationMenu(true)}
                   >
                     <Icon name="close" size={16} />
                   </button>
-                  <nav className="sidebar-groups" aria-label="App pages">
+                  <nav className="sidebar-groups" aria-label={t("App pages")}>
                     {NAVIGATION_GROUPS.map((group) => (
                       <div className="sidebar-group" key={group.label}>
                         <p className="sidebar-group-label">{group.label}</p>
@@ -1734,7 +1733,7 @@ export default function App() {
 
         {phoneNavVisible && (
           <>
-            <nav className="bottom-nav" aria-label="Primary">
+            <nav className="bottom-nav" aria-label={t("Primary")}>
               <Goo reach={10} />
               {PHONE_NAV_ITEMS.map((item) => (
                 <button
@@ -1758,7 +1757,7 @@ export default function App() {
                 }}
               >
                 <Icon name="bookmark" size={22} />
-                <span>Library</span>
+                <span>{t("Library")}</span>
               </button>
             </nav>
           </>

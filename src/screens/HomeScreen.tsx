@@ -25,6 +25,7 @@ import { useSectionProvider } from "../lib/use-registered-providers";
 import { Button } from "../ui/Button";
 import { ErrorState } from "../ui/EmptyState";
 import { Notice } from "../ui/Notice";
+import { said, t } from "../lib/i18n";
 
 const NO_FILTERS: BrowseSelection = { genre: null, catalogType: null };
 /** Shelves load a few at a time so Home never floods the provider. */
@@ -199,7 +200,7 @@ function Shelves({ section, provider, open, resume, browseTo }: {
         const items = shelfItems(result?.items ?? [], details.url || lastWatchedAnimeUrl);
         if (live && items.length) {
           setBecause({
-            title: `Because you watched ${details.name || lastWatched?.name || "this"}`,
+            title: t("Because you watched {name}", { name: details.name || lastWatched?.name || t("this") }),
             items,
             seeAll: { genre, catalogType: null },
           });
@@ -255,7 +256,7 @@ function Shelves({ section, provider, open, resume, browseTo }: {
       {/* Local Continue watching stays independent from remote catalog request state. */}
       {watching.length > 0 && (
         <Rail
-          title="Continue watching"
+          title={t("Continue watching")}
           wide
           items={watching}
           progress={seen}
@@ -279,18 +280,16 @@ function Shelves({ section, provider, open, resume, browseTo }: {
               Their own shelves don't need the provider, so they stay when it fails. */}
           {state.status === "error" && !shown && <ErrorState message={state.message} onRetry={retry} />}
           {state.status === "error" && shown && (
-            <Notice title={`${SECTION_NAMES[section]} could not be refreshed`} action={<Button variant="pill" onClick={retry}>Try again</Button>}>
-              This is what it showed last time.
+            <Notice title={t("{value} could not be refreshed", { value: SECTION_NAMES[section] })} action={<Button variant="pill" onClick={retry}>{t("Try again")}</Button>}>
+              {t("This is what it showed last time.")}
             </Notice>
           )}
           {shown?.warnings?.length ? (
-            <Notice title="Some catalog pages could not be loaded">
-              Showing available results. {shown.warnings.join(" ")}
-            </Notice>
+            <Notice title={t("Some catalog pages could not be loaded")}>{`${t("Showing available results.")} ${shown.warnings.map(said).join(" ")}`}</Notice>
           ) : null}
           {remoteRail("Latest episodes")}
           {watchlist.length > 0 && (
-            <Rail title="Your Watchlist" items={watchlist} open={openCard} />
+            <Rail title={t("Your Watchlist")} items={watchlist} open={openCard} />
           )}
           {because && (
             <Rail
@@ -303,7 +302,7 @@ function Shelves({ section, provider, open, resume, browseTo }: {
           {shown && shelf(discovered("new-releases"))}
           {shown && shelf(discovered("top-rated"))}
           {favorites.length > 0 && (
-            <Rail title="Your Favorites" items={favorites} open={openCard} />
+            <Rail title={t("Your Favorites")} items={favorites} open={openCard} />
           )}
           {shown && (
             <>

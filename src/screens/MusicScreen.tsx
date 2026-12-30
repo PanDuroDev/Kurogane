@@ -30,9 +30,11 @@ import { cleanSearchText } from "../lib/search-text";
 import { IS_MOBILE } from "../lib/platform";
 import { useMusicSearch } from "../lib/use-music-search";
 import { HighlightMatches } from "../ui/Highlighted";
-import { countOf, errorText } from "../lib/text";
+import { errorText } from "../lib/text";
 import type { PlayableItem } from "../lib/music-api";
 import { SelectionTools, useSelection } from "../ui/Selection";
+import { countOf, t } from "../lib/i18n";
+import { words } from "../ui/words";
 
 export type MusicTab = "listen" | "search" | "library";
 
@@ -56,11 +58,11 @@ function RecentlyPlayed({ initial, play = false }: { initial: PlayableItem[]; pl
   };
   return (
     <Section
-      title="Recently played"
+      title={t("Recently played")}
       action={(
         <>
-          <SelectionTools selection={selection} total={items.length} noun="item" listName="Recently played" onRemove={remove} />
-          {play && !selection.active && <PlayAll title="Recently played" items={items} />}
+          <SelectionTools selection={selection} total={items.length} noun="item" listName={t("Recently played")} onRemove={remove} />
+          {play && !selection.active && <PlayAll title={t("Recently played")} items={items} />}
         </>
       )}
     >
@@ -97,11 +99,11 @@ function ListenNow({ onOpenLibrary }: { onOpenLibrary: () => void }) {
   const sections = state.status === "done" ? listenSections(state.home) : [];
   const likedShelf = liked.length > 0 && (
     <Section
-      title="Liked"
+      title={t("Liked")}
       action={(
         <>
-          <button type="button" className="music-pill" aria-label="See all liked" onClick={onOpenLibrary}>See all</button>
-          <PlayAll title="Liked" items={liked} />
+          <button type="button" className="music-pill" aria-label={t("See all liked")} onClick={onOpenLibrary}>{t("See all")}</button>
+          <PlayAll title={t("Liked")} items={liked} />
         </>
       )}
     >
@@ -113,12 +115,12 @@ function ListenNow({ onOpenLibrary }: { onOpenLibrary: () => void }) {
       <RecentlyPlayed initial={recent} play />
       {state.status === "loading" && (
         <>
-          <Section title="Top songs"><SkeletonShelf /></Section>
-          <Section title="Anime themes"><SkeletonShelf /></Section>
+          <Section title={t("Top songs")}><SkeletonShelf /></Section>
+          <Section title={t("Anime themes")}><SkeletonShelf /></Section>
         </>
       )}
       {state.status === "error" && likedShelf}
-      {state.status === "error" && <ErrorState title="Music couldn't be loaded" message={state.message} onRetry={retry} />}
+      {state.status === "error" && <ErrorState title={t("Music couldn't be loaded")} message={state.message} onRetry={retry} />}
       {state.status === "done" && (
         <>
           {sections.map((section, index) => (
@@ -138,7 +140,7 @@ function ListenNow({ onOpenLibrary }: { onOpenLibrary: () => void }) {
           ))}
           {sections.length === 0 && likedShelf}
           {sections.length === 0
-            ? <ErrorState title="No music source is answering" message="Check your connection, or try again in a moment." onRetry={retry} />
+            ? <ErrorState title={t("No music source is answering")} message={t("Check your connection, or try again in a moment.")} onRetry={retry} />
             : <Unavailable sources={state.home.unavailable} onRetry={refresh} retrying={refreshing} />}
         </>
       )}
@@ -154,25 +156,25 @@ function SearchResults({ query, source }: { query: string; source: MusicSearchSo
 
   if (!text) {
     return (
-      <EmptyState icon="search" title="Search for music" role={null}>Songs, artists, anime openings and radio, in Arabic or English, from the search field at the top.</EmptyState>
+      <EmptyState icon="search" title={t("Search for music")} role={null}>{t("Songs, artists, anime openings and radio, in Arabic or English, from the search field at the top.")}</EmptyState>
     );
   }
   if (status === "loading" && items.length === 0) {
-    return <Section title="Songs"><SkeletonShelf /></Section>;
+    return <Section title={t("Songs")}><SkeletonShelf /></Section>;
   }
-  if (status === "error" && items.length === 0) return <ErrorState title="Music couldn't be searched" message={message} onRetry={refresh} />;
+  if (status === "error" && items.length === 0) return <ErrorState title={t("Music couldn't be searched")} message={message} onRetry={refresh} />;
   const tracks = items.flatMap((item) => (item.kind === "track" ? [item.track] : []));
   const stations = items.flatMap((item) => (item.kind === "station" ? [item.station] : []));
   const groups: { title: string; tracks: MusicTrack[] }[] = [
-    { title: "Songs", tracks: tracks.filter((track) => track.source === "youtube") },
-    { title: "Anime themes", tracks: tracks.filter((track) => track.source === "animethemes") },
+    { title: t("Songs"), tracks: tracks.filter((track) => track.source === "youtube") },
+    { title: t("Anime themes"), tracks: tracks.filter((track) => track.source === "animethemes") },
     { title: "Audius", tracks: tracks.filter((track) => track.source === "audius") },
   ].filter((group) => group.tracks.length > 0);
 
   return (
     <HighlightMatches query={text}>
       {status === "error" && (
-        <Notice title="Music couldn't be searched" action={<Button variant="pill" onClick={refresh}>Try again</Button>}>{message}</Notice>
+        <Notice title={t("Music couldn't be searched")} action={<Button variant="pill" onClick={refresh}>{t("Try again")}</Button>}>{message}</Notice>
       )}
       <Unavailable sources={unavailable} onRetry={refresh} retrying={refreshing} />
       {groups.map((group) => (
@@ -181,12 +183,12 @@ function SearchResults({ query, source }: { query: string; source: MusicSearchSo
         </Section>
       ))}
       {stations.length > 0 && (
-        <Section title="Radio stations">
+        <Section title={t("Radio stations")}>
           <Shelf items={stationItems(stations)} round />
         </Section>
       )}
       {groups.length === 0 && stations.length === 0 && (
-        <EmptyState icon="search" title="No results found">Nothing found for “<bdi>{text}</bdi>”.</EmptyState>
+        <EmptyState icon="search" title={t("No results found")}>{words("Nothing found for “{query}”.", { query: <bdi>{text}</bdi> })}</EmptyState>
       )}
     </HighlightMatches>
   );
@@ -201,8 +203,8 @@ function collectionSummary(tracks: MusicTrack[]): string {
   if (seconds < 1) return songs;
   const minutes = Math.round(seconds / 60);
   const length = minutes >= 60
-    ? `${Math.floor(minutes / 60)} hr ${minutes % 60} min`
-    : minutes > 0 ? `${minutes} min` : `${Math.round(seconds)} sec`;
+    ? t("{hours} hr {minutes} min", { hours: Math.floor(minutes / 60), minutes: minutes % 60 })
+    : minutes > 0 ? t("{minutes} min", { minutes }) : t("{seconds} sec", { seconds: Math.round(seconds) });
   return `${songs} · ${length}`;
 }
 
@@ -228,7 +230,7 @@ function LocalFiles() {
     if (!files.length || busy) return;
     const songs = files.filter(isAudioFile);
     if (!songs.length) {
-      setMessage({ text: "Those files aren't songs this app can play.", error: true });
+      setMessage({ text: t("Those files aren't songs this app can play."), error: true });
       return;
     }
     setBusy(true);
@@ -237,9 +239,9 @@ function LocalFiles() {
       .then(({ added, duplicates }) => {
         const skipped = files.length - songs.length;
         const notes = [
-          added ? `Added ${countOf(added, "song")}.` : "",
-          duplicates ? `${countOf(duplicates, "was", "were")} already here.` : "",
-          skipped ? `${countOf(skipped, "file isn't a song", "files aren't songs")}.` : "",
+          added ? t("Added {songs}.", { songs: countOf(added, "song") }) : "",
+          duplicates ? duplicates === 1 ? t("1 was already here.") : t("{count} were already here.", { count: duplicates }) : "",
+          skipped ? skipped === 1 ? t("1 file isn't a song.") : t("{count} files aren't songs.", { count: skipped }) : "",
         ].filter(Boolean);
         setMessage(notes.length ? { text: notes.join(" "), error: !added } : null);
       })
@@ -276,7 +278,7 @@ function LocalFiles() {
 
   return (
     <Section
-      title="On this device"
+      title={t("On this device")}
       note={tracks?.length ? collectionSummary(tracks) : undefined}
       className={`music-local${dropping ? " is-dropping" : ""}`}
       extra={drop}
@@ -296,16 +298,16 @@ function LocalFiles() {
           />
           {items.length > 1 && (
             <button type="button" className="music-pill" onClick={() => playShuffled(items)}>
-              <Icon name="shuffle" size={14} /> Shuffle
+              <Icon name="shuffle" size={14} /> {t("Shuffle")}
             </button>
           )}
           {items.length > 0 && (
             <button type="button" className="music-pill is-accent" onClick={() => playQueue(items)}>
-              <Icon name="play" size={14} /> Play
+              <Icon name="play" size={14} /> {t("Play")}
             </button>
           )}
           <button type="button" className="music-pill" disabled={busy} onClick={() => input.current?.click()}>
-            <Icon name="plus" size={14} /> {busy ? "Adding…" : "Add files"}
+            <Icon name="plus" size={14} /> {busy ? t("Adding…") : t("Add files")}
           </button>
         </>
       )}
@@ -318,14 +320,14 @@ function LocalFiles() {
       ) : tracks ? (
         <button type="button" className="music-dropzone" disabled={busy} onClick={() => input.current?.click()}>
           <Icon name="folder-music" size={28} />
-          <strong>{busy ? "Adding your songs…" : IS_MOBILE ? "Choose songs from this device" : "Drop songs here or choose files"}</strong>
-          <span>MP3, M4A, FLAC, WAV and OGG. Titles, artists and covers are read from the files.</span>
+          <strong>{busy ? t("Adding your songs…") : IS_MOBILE ? t("Choose songs from this device") : t("Drop songs here or choose files")}</strong>
+          <span>{t("MP3, M4A, FLAC, WAV and OGG. Titles, artists and covers are read from the files.")}</span>
         </button>
       ) : null}
       {dropping && (
         <div className="music-drop-overlay" aria-hidden="true">
           <Icon name="plus" size={26} />
-          <strong>Drop to add to this device</strong>
+          <strong>{t("Drop to add to this device")}</strong>
         </div>
       )}
     </Section>
@@ -342,26 +344,26 @@ function Library() {
   return (
     <>
       <Section
-        title="Liked"
+        title={t("Liked")}
         note={likedItems.length ? countOf(likedItems.length, "item") : undefined}
         action={likedItems.length > 0 ? (
           <>
-            <SelectionTools selection={likedSelection} total={likedItems.length} noun="item" listName="Liked" onRemove={removeLikedItems} />
+            <SelectionTools selection={likedSelection} total={likedItems.length} noun="item" listName={t("Liked")} onRemove={removeLikedItems} />
             {!likedSelection.active && likedItems.length > 1 && (
-              <button type="button" className="music-pill" aria-label="Shuffle Liked" onClick={() => playShuffled(likedItems)}>
-                <Icon name="shuffle" size={14} /> <span className="pill-word">Shuffle</span>
+              <button type="button" className="music-pill" aria-label={t("Shuffle Liked")} onClick={() => playShuffled(likedItems)}>
+                <Icon name="shuffle" size={14} /> <span className="pill-word">{t("Shuffle")}</span>
               </button>
             )}
             {!likedSelection.active && (
-              <button type="button" className="music-pill is-accent" aria-label="Play Liked" onClick={() => playQueue(likedItems)}>
-                <Icon name="play" size={14} /> <span className="pill-word">Play</span>
+              <button type="button" className="music-pill is-accent" aria-label={t("Play Liked")} onClick={() => playQueue(likedItems)}>
+                <Icon name="play" size={14} /> <span className="pill-word">{t("Play")}</span>
               </button>
             )}
           </>
         ) : undefined}
       >
         {likedItems.length ? <TrackRows items={likedItems} numbered folded selection={likedSelection} /> : (
-          <p className="music-hint"><Icon name="heart-outline" size={20} /> Songs and stations you like appear here.</p>
+          <p className="music-hint"><Icon name="heart-outline" size={20} /> {t("Songs and stations you like appear here.")}</p>
         )}
       </Section>
       <LocalFiles />
@@ -406,8 +408,8 @@ export default function MusicScreen({
 }) {
   // Searching happens in the top bar's field; its results page has no tab.
   const tabs: { value: MusicTab; label: string }[] = [
-    { value: "listen", label: "Listen Now" },
-    { value: "library", label: "Library" },
+    { value: "listen", label: t("Listen Now") },
+    { value: "library", label: t("Library") },
   ];
 
   const highlight = useTabHighlight(tab);
@@ -416,9 +418,9 @@ export default function MusicScreen({
     <div className="music-page">
       <header className="music-hero">
         <div className="music-hero-title">
-          <h1>Music</h1>
+          <h1>{t("Music")}</h1>
         </div>
-        <nav ref={highlight.ref} className="music-tabs" aria-label="Music">
+        <nav ref={highlight.ref} className="music-tabs" aria-label={t("Music")}>
           {highlight.box && <span className="music-tabs-highlight" aria-hidden="true" style={{ width: highlight.box.width, transform: `translateX(${highlight.box.left}px)` }} />}
           {tabs.map((item) => (
             <button
@@ -435,8 +437,8 @@ export default function MusicScreen({
 
       {tab === "search" && cleanSearchText(query) && (
         <div className="music-results-head">
-          <h2 title={cleanSearchText(query)}>Results for “<bdi>{cleanSearchText(query)}</bdi>”</h2>
-          <span className="music-results-scope">{MUSIC_SEARCH_SOURCES.find((option) => option.value === source)?.label ?? "All music"}</span>
+          <h2 title={cleanSearchText(query)}>{words("Results for “{query}”", { query: <bdi>{cleanSearchText(query)}</bdi> })}</h2>
+          <span className="music-results-scope">{MUSIC_SEARCH_SOURCES.find((option) => option.value === source)?.label ?? t("All music")}</span>
         </div>
       )}
 

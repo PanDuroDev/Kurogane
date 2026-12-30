@@ -25,6 +25,7 @@ import { onScreenPlayerClosed, screenPlayer } from "./screen-player";
 import { openRing, type Ring } from "./sound-room";
 import { prepareSound, soundAvailable, soundReady, youTubeSound } from "./youtube-provider";
 import { errorText } from "./text.ts";
+import { t } from "./i18n.ts";
 
 /*
  * One audio element for the whole app, outside React, so music keeps playing
@@ -414,7 +415,7 @@ async function prepareSongs(position: number) {
     movedFor = token;
     const ready = await youTubeSound(item.track).then(() => true, () => false);
     if (token !== loadToken) return;
-    if (ready && isYouTube(item)) void loadDirectly(item, token, "YouTube couldn't play this song.", currentTime());
+    if (ready && isYouTube(item)) void loadDirectly(item, token, t("YouTube couldn't play this song."), currentTime());
   }
   const following = state.queue[followingIndex()];
   const waits = following?.kind === "track" && following.track.source === "youtube" && !prepareSound(following.track);
@@ -439,7 +440,7 @@ function loadFromYouTube(item: PlayableItem & { kind: "track" }, token: number, 
     if (token !== loadToken || started || !wanted) return;
     // Loaded but not started: the system wants a press first.
     if (youTubeReady()) emit({ status: "paused" });
-    else if (!retry()) void loadDirectly(item, token, "YouTube isn't answering. Check your connection.", youTubeClock.time);
+    else if (!retry()) void loadDirectly(item, token, t("YouTube isn't answering. Check your connection."), youTubeClock.time);
   }, YOUTUBE_START_MS);
   youTubeClock = { time: start, at: performance.now() };
   loadYouTube(youTubeId(item), {
@@ -486,10 +487,10 @@ function loadFromYouTube(item: PlayableItem & { kind: "track" }, token: number, 
       // 5: the player itself tripped, which a new one usually gets past.
       if (code === 5 && retry()) return;
       // 101 and 150: the owner doesn't allow playback in other apps.
-      if (code === 100) fail("This video was removed from YouTube.");
+      if (code === 100) fail(t("This video was removed from YouTube."));
       else void loadDirectly(item, token, code === 101 || code === 150
-        ? "The owner of this video doesn't allow it to play outside YouTube."
-        : "YouTube couldn't play this song.", youTubeClock.time);
+        ? t("The owner of this video doesn't allow it to play outside YouTube.")
+        : t("YouTube couldn't play this song."), youTubeClock.time);
     },
   }, { volume: state.volume, muted: state.muted, start });
 }
@@ -517,7 +518,7 @@ async function load(index: number, autoplay = true) {
   if (item.kind === "track" && item.track.source === "youtube") {
     // Where the embed can't play (the Linux and macOS apps), yt-dlp brings the song.
     if (soundReady(item.track.id) || (awayOnPhone() && soundAvailable()) || !youTubeEmbedPlays()) {
-      void loadDirectly(item, token, "YouTube couldn't play this song.");
+      void loadDirectly(item, token, t("YouTube couldn't play this song."));
     } else loadFromYouTube(item, token);
     return;
   }
@@ -543,7 +544,7 @@ async function load(index: number, autoplay = true) {
     }
     // The element reports this one itself, and onError may still save it.
     if (error instanceof DOMException && (error.name === "NotSupportedError" || error.name === "AbortError")) return;
-    fail(errorText(error, "This song can't be played."));
+    fail(errorText(error, t("This song can't be played.")));
   }
 }
 
@@ -552,7 +553,7 @@ function fail(message: string) {
   const item = currentItem();
   const local = item?.kind === "track" && item.track.source === "local";
   if (navigator.onLine === false && !local) {
-    emit({ status: "error", error: "You're offline. Press play when you're back." });
+    emit({ status: "error", error: t("You're offline. Press play when you're back.") });
     return;
   }
   emit({ status: "error", error: message });
@@ -597,7 +598,7 @@ async function onError() {
       // Falls through to the error below.
     }
   }
-  fail(item.kind === "station" ? "This station is off the air." : "This song can't be played.");
+  fail(item.kind === "station" ? t("This station is off the air.") : t("This song can't be played."));
 }
 
 /**
@@ -917,7 +918,7 @@ let artworkUrl: string | null = null;
 async function updateMediaSession(item: PlayableItem) {
   if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
   const session = navigator.mediaSession;
-  const album = item.kind === "track" ? item.track.album ?? item.track.anime ?? "" : "Live radio";
+  const album = item.kind === "track" ? item.track.album ?? item.track.anime ?? "" : t("Live radio");
   session.metadata = new MediaMetadata({ title: itemTitle(item), artist: itemSubtitle(item), album });
   const art = itemArtwork(item);
   if (!art) return;

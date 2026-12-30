@@ -1,8 +1,9 @@
 import { BackButton } from "../ui/Button";
+import { t } from "../lib/i18n";
 
 export function AnimeSkeleton() {
   return (
-    <div className="anime-page" role="status" aria-label="Loading anime details">
+    <div className="anime-page" role="status" aria-label={t("Loading anime details")}>
       <section className="anime-head">
         <span className="skeleton-detail-poster" />
         <div className="anime-info">
@@ -24,7 +25,7 @@ export function AnimeSkeleton() {
 
 export function WatchSkeleton({ onBack }: { onBack: () => void }) {
   return (
-    <div className="watch-page" role="status" aria-label="Loading episode">
+    <div className="watch-page" role="status" aria-label={t("Loading episode")}>
       <div className="watch-layout">
         <div className="watch-main">
           <BackButton className="watch-back" onClick={onBack} />

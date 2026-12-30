@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { ACCOUNT_CHANGE_EVENT, getCurrentAccountId, keptProfileIds } from "./accounts";
 import { musicDownload, musicImageBlob, musicLyrics, type MusicLyrics, type MusicTrack } from "./music-api";
 import { DOWNLOADS_MOVED_EVENT, songRecords as transaction } from "./profile-downloads";
-import { errorText } from "./text.ts";
+import { errorText, rawErrorText } from "./text.ts";
 
 /* Songs kept on this device to play offline, with their cover and lyrics.
    Only songs their source offers as a download can be kept. Per profile. */
@@ -122,7 +122,7 @@ const work = oneAtATime(async () => {
     await keep(job.track, accountId);
   } catch (error) {
     if (account === accountId) {
-      patchJob(job.track.id, { status: "failed", error: errorText(error) });
+      patchJob(job.track.id, { status: "failed", error: rawErrorText(error) });
     }
   }
   return true;

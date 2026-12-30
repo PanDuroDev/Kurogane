@@ -1,4 +1,5 @@
 import type { MusicHome, MusicSection } from "./music-api";
+import { t } from "./i18n";
 
 /* The order Listen Now shows its shelves in. The sources answer in their own
    order; this puts the songs first, the anime shelf right after them, and one
@@ -6,7 +7,7 @@ import type { MusicHome, MusicSection } from "./music-api";
 
 const ORDER = ["top-tracks", "anime-themes", "popular-japan", "trending-audius"];
 const NOTES: Record<string, string> = {
-  "anime-themes": "Openings and endings from new anime",
+  "anime-themes": t("Openings and endings from new anime"),
 };
 
 export type ListenSection = MusicSection & { note?: string };
@@ -37,8 +38,8 @@ export function listenSections(home: MusicHome): ListenSection[] {
     .filter((station) => !tuned.has(station.id) && tuned.add(station.id));
   return [...songs, {
     id: "radio",
-    title: "Live radio",
-    note: !near ? "Popular around the world" : radio.length > 1 ? "Near you first, then popular around the world" : "Stations near you",
+    title: t("Live radio"),
+    note: !near ? t("Popular around the world") : radio.length > 1 ? t("Near you first, then popular around the world") : t("Stations near you"),
     tracks: [],
     stations,
   }];

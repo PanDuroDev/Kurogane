@@ -1,13 +1,12 @@
 import { reportStorageWriteFailure } from "./storage-warning.ts";
 import { readBackupConsistentValue } from "./backup-transaction.ts";
 import { getAccountStorage } from "./accounts.ts";
+import { LOCALES, type Locale } from "./i18n.ts";
 import { isRecord } from "./values.ts";
 
 export type ThemePreference = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
-/** The interface is English-only; older saved "ar" values fall back to "en". */
-export type Locale = "en";
-export const SUPPORTED_LOCALES: readonly Locale[] = Object.freeze(["en"]);
+export type { Locale };
 
 export interface AppPreferences {
   cinematicLight: boolean;
@@ -55,7 +54,7 @@ interface StoredPreferencesV2 {
   preferences: AppPreferences;
 }
 
-function isLocale(value: unknown): value is Locale { return value === "en"; }
+function isLocale(value: unknown): value is Locale { return LOCALES.some((locale) => locale.value === value); }
 function isTheme(value: unknown): value is ThemePreference {
   return value === "light" || value === "dark" || value === "system";
 }

@@ -9,6 +9,7 @@ import { isEpisodeCompleted } from "../../lib/episode-progress.js";
 import { englishOnlyProvider, hasArabic } from "../../lib/english-text";
 import { providerDefinition } from "../../lib/provider-definitions";
 import { DEFAULT_PROVIDER_ID } from "../../lib/provider-selection";
+import { t } from "../../lib/i18n";
 
 /**
  * "Episode 1071 - Luffy's Peak" reads better as just "Luffy's Peak" next to the
@@ -22,11 +23,11 @@ export const episodeTitle = (name: string, number: number, providerId?: string |
 };
 
 const FILLER_LABELS: Record<FillerStatus, string> = {
-  filler: "Filler",
-  mixed: "Mixed",
-  "anime-canon": "Anime Canon",
-  canon: "Manga Canon",
-  disputed: "Disputed",
+  filler: t("Filler"),
+  mixed: t("Mixed"),
+  "anime-canon": t("Anime Canon"),
+  canon: t("Manga Canon"),
+  disputed: t("Disputed"),
 };
 
 type ArtworkObserverGroup = {
@@ -167,18 +168,18 @@ function EpisodeMenu({ item, movie, animeUrl, animeName, watched, at, onPlay, on
 }) {
   const [choosing, setChoosing] = useState(false);
   const downloadItems = useDownloadItems(item.url, () => setChoosing(true));
-  const title = movie ? animeName : `${animeName} · Episode ${item.number}`;
+  const title = movie ? animeName : t("{anime} · Episode {number}", { anime: animeName, number: item.number });
   if (choosing) return <EpisodeDownloadMenu url={item.url} titleUrl={animeUrl} title={title} {...at} onClose={onClose} />;
   return (
     <ContextMenu
       {...at}
-      label={movie ? "Actions for the movie" : `Actions for episode ${item.number}`}
+      label={movie ? t("Actions for the movie") : t("Actions for episode {number}", { number: item.number })}
       title={title}
       onClose={onClose}
       items={[
-        { label: "Play", icon: "play", onSelect: onPlay },
+        { label: t("Play"), icon: "play", onSelect: onPlay },
         ...(onToggleWatched
-          ? [{ label: watched ? "Mark as unwatched" : "Mark as watched", icon: "check" as const, onSelect: () => onToggleWatched(!watched) }]
+          ? [{ label: watched ? t("Mark as unwatched") : t("Mark as watched"), icon: "check" as const, onSelect: () => onToggleWatched(!watched) }]
           : []),
         ...downloadItems,
       ]}
@@ -217,7 +218,6 @@ export default function EpisodeCard({
   thumbnailRoot?: Element | null;
 }) {
   const title = movie ? "" : episodeTitle(item.name, item.number, providerId);
-  const noun = movie ? "movie" : `episode ${item.number}`;
   const percent = progress?.duration ? Math.min(100, (progress.time / progress.duration) * 100) : 0;
   const watched = isEpisodeCompleted(
     progress?.time ?? 0,
@@ -225,7 +225,7 @@ export default function EpisodeCard({
     progress?.manualWatched
   );
   const minutesLeft = percent > 0 && progress ? Math.ceil((progress.duration - progress.time) / 60) : 0;
-  const note = watched ? "Watched" : minutesLeft > 0 ? `${minutesLeft} min left` : "";
+  const note = watched ? t("Watched") : minutesLeft > 0 ? t("{minutesLeft} min left", { minutesLeft }) : "";
   const [menuAt, setMenuAt] = useState<ContextMenuPoint | null>(null);
   const closeMenu = useCallback(() => setMenuAt(null), []);
   const play = () => item.seasonNumber === undefined || item.seasonNumber === null
@@ -262,14 +262,17 @@ export default function EpisodeCard({
           )}
         </span>
         <span className="ep-text">
-          <span className="ep-num">{movie ? "Full movie" : `Episode ${item.number}`}</span>
+          <span className="ep-num">{movie ? t("Full movie") : t("Episode {number}", { number: item.number })}</span>
           {title && <span className="ep-name" title={title} dir="auto">{title}</span>}
           {note && <span className="ep-note">{note}</span>}
           {item.filler && (
             <span
               className={`filler-tag is-${item.filler.status}`}
-              title={`Source: ${item.filler.sources.join(", ")}${item.filler.sourceCount ? ` · ${item.filler.sourceCount} references` : ""}${item.filler.note ? `\n${item.filler.note}` : ""}`}
-              aria-label={`Filler classification: ${FILLER_LABELS[item.filler.status]}`}
+              title={[
+                [t("Source: {sourceName}", { sourceName: item.filler.sources.join(", ") }), item.filler.sourceCount && t("{count} references", { count: item.filler.sourceCount })].filter(Boolean).join(" · "),
+                item.filler.note,
+              ].filter(Boolean).join("\n")}
+              aria-label={t("Filler classification: {value}", { value: FILLER_LABELS[item.filler.status] })}
             >
               {FILLER_LABELS[item.filler.status]}
             </span>
@@ -279,9 +282,9 @@ export default function EpisodeCard({
       <button
         className={`ep-status-toggle${watched ? " is-watched" : ""}`}
         type="button"
-        aria-label={watched ? `Mark ${noun} as unwatched` : `Mark ${noun} as watched`}
+        aria-label={watched ? t(movie ? "Mark movie as unwatched" : "Mark episode {number} as unwatched", { number: item.number }) : t(movie ? "Mark movie as watched" : "Mark episode {number} as watched", { number: item.number })}
         aria-pressed={watched}
-        title={watched ? "Mark as unwatched" : "Mark as watched"}
+        title={watched ? t("Mark as unwatched") : t("Mark as watched")}
         onClick={() => onToggleWatched?.(!watched)}
       >
         <Icon name="check" size={16} />

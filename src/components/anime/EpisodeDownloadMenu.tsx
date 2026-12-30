@@ -15,6 +15,7 @@ import { ContextMenu, type ContextMenuItem } from "../../ui/ContextMenu";
 import { qualityItems } from "./EpisodeDownloadButton";
 import { knownProvider } from "../../lib/provider-definitions";
 import { errorText } from "../../lib/text";
+import { t } from "../../lib/i18n";
 
 /** What a card doesn't know: its title's details, kept with the file, and the qualities. */
 async function loadChoices(url: string, titleUrl: string) {
@@ -29,7 +30,7 @@ function episodeOf(anime: Anime, url: string): Episode {
   if (movie?.url === url) return movie;
   if (!knownProvider(providerIdFromUrl(url))?.episodeUrlNamesTitle) throw new Error("This episode is no longer listed. Open its title to download it.");
   const number = episodeNumber(url);
-  return { number, name: `Episode ${number}`, url };
+  return { number, name: t("Episode {number}", { number }), url };
 }
 
 /** The menu lines for an episode's download: none while it downloads. */
@@ -38,11 +39,11 @@ export function useDownloadItems(url: string, onChoose: () => void): ContextMenu
   if (!ready || !canDownloadEpisode(url)) return [];
   const kept = saved.find((entry) => entry.episode.url === url);
   // A file that can't be deleted stays on the Downloads page, where it can be tried again.
-  if (kept) return [{ label: "Remove download", icon: "delete", destructive: true, onSelect: () => void removeEpisode(kept).catch(() => undefined) }];
+  if (kept) return [{ label: t("Remove download"), icon: "delete", destructive: true, onSelect: () => void removeEpisode(kept).catch(() => undefined) }];
   const job = jobs.find((entry) => entry.episode.url === url);
-  if (!job) return [{ label: "Download", icon: "download", keepOpen: true, onSelect: onChoose }];
+  if (!job) return [{ label: t("Download"), icon: "download", keepOpen: true, onSelect: onChoose }];
   if (job.status !== "failed") return [];
-  return [{ label: "Try the download again", icon: "download", onSelect: () => void downloadEpisode(job.anime, job.episode, job.res) }];
+  return [{ label: t("Try the download again"), icon: "download", onSelect: () => void downloadEpisode(job.anime, job.episode, job.res) }];
 }
 
 /** Asks a card's episode for its qualities, where the card's menu was. */
@@ -69,9 +70,9 @@ export default function EpisodeDownloadMenu({ url, titleUrl, title, x, y, onClos
     <ContextMenu
       x={x}
       y={y}
-      label="Download quality"
+      label={t("Download quality")}
       title={title}
-      note={error || (choices ? undefined : "Loading qualities…")}
+      note={error || (choices ? undefined : t("Loading qualities…"))}
       items={choices ? qualityItems(choices.options, (res) => void downloadEpisode(choices.anime, choices.episode, res)) : []}
       onClose={onClose}
     />

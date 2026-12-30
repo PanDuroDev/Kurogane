@@ -3,6 +3,7 @@ import { formatTime as clock } from "./api";
 import { cachedRequest, expireRequest } from "./request-cache";
 import { cleanSearchText } from "./search-text";
 import { chartsFromYouTube, searchYouTube, wakeYouTube } from "./youtube-provider";
+import { t } from "./i18n";
 
 /** Where a song comes from. */
 export type MusicSource = "youtube" | "audius" | "animethemes" | "local";
@@ -68,8 +69,8 @@ export const SOURCE_LABELS: Record<MusicSource | "radio", string> = {
   youtube: "YouTube",
   audius: "Audius",
   animethemes: "AnimeThemes",
-  local: "On this device",
-  radio: "Radio",
+  local: t("On this device"),
+  radio: t("Radio"),
 };
 
 export const itemId = (item: PlayableItem) => (item.kind === "track" ? item.track.id : item.station.id);
@@ -77,7 +78,7 @@ export const itemTitle = (item: PlayableItem) => (item.kind === "track" ? item.t
 export const itemSubtitle = (item: PlayableItem) =>
   item.kind === "track"
     ? item.track.artist
-    : [item.station.country, ...item.station.tags.slice(0, 2)].filter(Boolean).join(" · ") || "Live radio";
+    : [item.station.country, ...item.station.tags.slice(0, 2)].filter(Boolean).join(" · ") || t("Live radio");
 export const itemArtwork = (item: PlayableItem) =>
   (item.kind === "track" ? item.track.artwork : item.station.artwork) ?? null;
 
@@ -106,7 +107,7 @@ export function resetPlaybackSupport() {
   support = null;
 }
 
-export const UNSUPPORTED_THEMES = "AnimeThemes (its Ogg audio doesn't play on this device)";
+export const UNSUPPORTED_THEMES = t("AnimeThemes (its Ogg audio doesn't play on this device)");
 
 export function playableTracks(tracks: MusicTrack[]): MusicTrack[] {
   return playback().ogg ? tracks : tracks.filter((track) => track.source !== "animethemes");

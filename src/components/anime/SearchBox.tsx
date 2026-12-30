@@ -9,6 +9,7 @@ import { useRegisteredProviders, useSearchTargets } from "../../lib/use-search-p
 import { SearchField, useSearchField } from "../../ui/SearchField";
 import { Img } from "../Img";
 import { useVisibleCatalogItems } from "./Catalog";
+import { t } from "../../lib/i18n";
 
 /** Titles shown under the field while typing. */
 export const SUGGESTION_LIMIT = 6;
@@ -18,19 +19,19 @@ export const SUGGESTION_DELAY_MS = 280;
 export const SUGGESTION_DELAY_WITH_TITLES_MS = 550;
 
 /** Label of the menu entry that searches every provider switched on in Settings; a catalogue page's is its name. */
-const ALL_PROVIDERS = "All providers";
+const ALL_PROVIDERS = t("All providers");
 
 /** What the field looks for: everything, as on Browse, or one catalogue page's titles. */
 const WORDING = {
-  all: { form: "Search everything", placeholder: "Search everything…" },
-  anime: { form: "Anime search", placeholder: "Search anime…" },
-  movies: { form: "Movies and TV search", placeholder: "Search movies and series…" },
+  all: { form: t("Search everything"), placeholder: t("Search everything…") },
+  anime: { form: t("Anime search"), placeholder: t("Search anime…") },
+  movies: { form: t("Movies and TV search"), placeholder: t("Search movies and series…") },
 } as const;
 
 /** Episode number, then every provider the title was found on. */
 function suggestionMeta(card: Card, group: SearchGroup | undefined, names: ReadonlyMap<string, string>): string {
   const providers = group?.options.map((option) => names.get(option.providerId) ?? option.providerId) ?? [];
-  return [card.episode ? `Episode ${card.episode}` : "", ...providers].filter(Boolean).join(" · ");
+  return [card.episode ? t("Episode {episode}", { episode: card.episode }) : "", ...providers].filter(Boolean).join(" · ");
 }
 
 /**
@@ -100,20 +101,20 @@ export default function SearchBox({
       value={value}
       query={query}
       formLabel={wording.form}
-      label="Search"
+      label={t("Search")}
       placeholder={wording.placeholder}
       onChange={onChange}
       onSearch={() => (picked ? onSearch(query, picked) : onSearch(query))}
       scopes={providers.length > 1 ? {
-        label: "Search provider",
-        buttonLabel: "Search provider",
+        label: t("Search provider"),
+        buttonLabel: t("Search provider"),
         options: [{ value: null, label: everyProvider }, ...providers.map(({ id, name }) => ({ value: id, label: name }))],
         value: picked,
         valueLabel: picked ? providerDisplayName(picked, providers) : everyProvider,
         everything: null,
         onPick: setPicked,
       } : undefined}
-      suggestionsLabel="Search suggestions"
+      suggestionsLabel={t("Search suggestions")}
       suggestions={titles.map((card) => ({
         key: card.url,
         art: <Img src={card.image} />,
@@ -123,8 +124,8 @@ export default function SearchBox({
       }))}
       loading={loading}
       note={!wantsTitles || titles.length > 0 ? null
-        : failed ? "Titles could not be loaded. Press Enter to search."
-        : "No titles match yet. Press Enter to search."}
+        : failed ? t("Titles could not be loaded. Press Enter to search.")
+        : t("No titles match yet. Press Enter to search.")}
     />
   );
 }

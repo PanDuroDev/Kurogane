@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { errorText } from "./text.ts";
+import { rawErrorText } from "./text.ts";
 
 /*
  * Signing in to Google, for the copy of a profile in its person's own Drive
@@ -26,7 +26,7 @@ export class GoogleCancelledError extends Error {
 }
 
 function explain(error: unknown): Error {
-  const text = errorText(error);
+  const text = rawErrorText(error);
   if (text === "google:reconnect") return new GoogleReconnectError();
   if (text === "google:cancelled") return new GoogleCancelledError();
   if (text === "google:gone") return new Error("The copy in Google Drive was deleted. Try again.");

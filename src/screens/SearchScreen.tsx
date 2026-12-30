@@ -1,7 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { Card } from "../lib/api";
 import { CardGrid, CardSkeletonGrid } from "../components/anime/Catalog";
-import { countOf } from "../lib/text";
 import { Button } from "../ui/Button";
 import { EmptyState, ErrorState } from "../ui/EmptyState";
 import { Notice } from "../ui/Notice";
@@ -14,6 +13,8 @@ import {
 import { useRegisteredProviders, useSearchTargets } from "../lib/use-search-providers";
 import { Chips } from "../ui/Chips";
 import { HighlightMatches } from "../ui/Highlighted";
+import { countOf, t } from "../lib/i18n";
+import { words } from "../ui/words";
 
 /** The providers a title was found on; the first opens with the title. */
 function ResultSources({
@@ -27,7 +28,7 @@ function ResultSources({
 }) {
   const title = group.primary.card.name;
   return (
-    <div className="card-sources" role="group" aria-label={`Providers for ${title}`}>
+    <div className="card-sources" role="group" aria-label={t("Providers for {title}", { title })}>
       {group.options.map((option) => {
         const name = names.get(option.providerId) ?? option.providerId;
         const primary = option === group.primary;
@@ -36,8 +37,8 @@ function ResultSources({
             key={option.providerId + option.card.url}
             type="button"
             className={`card-source${primary ? " is-primary" : ""}`}
-            aria-label={`Open ${title} on ${name}`}
-            title={option.card.name === title ? `Open on ${name}` : `${option.card.name} · ${name}`}
+            aria-label={t("Open {title} on {name}", { title, name })}
+            title={option.card.name === title ? t("Open on {name}", { name }) : `${option.card.name} · ${name}`}
             onClick={() => open(option.card.url)}
           >
             {name}
@@ -63,7 +64,7 @@ function ProviderNotices({
         <Notice
           key={provider.providerId}
           title={providerProblem(provider)}
-          action={<Button variant="pill" onClick={() => retry(provider.providerId)}>Try again</Button>}
+          action={<Button variant="pill" onClick={() => retry(provider.providerId)}>{t("Try again")}</Button>}
         />
       ))}
     </div>
@@ -118,23 +119,23 @@ export default function SearchScreen({
   const bothSections = PROVIDER_SECTIONS.every((name) => registered?.some(({ id }) => providerSection(id) === name));
   const errorMessage = failed.length === 1 && failed[0].state.status === "error"
     ? failed[0].state.message
-    : "None of the providers answered. Check your connection, or try again in a moment.";
+    : t("None of the providers answered. Check your connection, or try again in a moment.");
 
   return (
     <>
       {loading ? (
-        <p className="sr-only" role="status">Loading results for {query}.</p>
+        <p className="sr-only" role="status">{t("Loading results for {query}.", { query })}</p>
       ) : done && !everyProviderFailed ? (
         <p className="sr-only" role="status" aria-live="polite">
-          {countOf(groups.length, "result")} found for {query}.
+          {t("{results} found for {query}.", { results: countOf(groups.length, "result"), query })}
         </p>
       ) : null}
       <section className="results catalog-page search-page" aria-labelledby="search-results-heading" aria-busy={!done}>
       <div className="section-head">
         <h1 id="search-results-heading">
-          Results for “<bdi>{query}</bdi>”
-          {pickedName && <span className="search-page-provider"> on {pickedName}</span>}
-          {multiple && <span className="search-page-provider"> across {providers.length} providers</span>}
+          {words("Results for “{query}”", { query: <bdi>{query}</bdi> })}
+          {pickedName && <span className="search-page-provider"> {t("on {name}", { name: pickedName })}</span>}
+          {multiple && <span className="search-page-provider"> {t("across {count} providers", { count: providers.length })}</span>}
         </h1>
         {groups.length > 0 && (
           <span className="count">{countOf(groups.length, "result")}</span>
@@ -143,11 +144,11 @@ export default function SearchScreen({
       {/* The same words, looked for elsewhere. */}
       {onSection && !provider && bothSections && (
         <Chips
-          label="Search in"
+          label={t("Search in")}
           groups={[{
-            name: "Search in",
+            name: t("Search in"),
             options: [
-              { value: "all" as const, label: "All" },
+              { value: "all" as const, label: t("All") },
               ...PROVIDER_SECTIONS.map((name) => ({ value: name, label: SECTION_NAMES[name] })),
             ],
           }]}
@@ -156,9 +157,7 @@ export default function SearchScreen({
         />
       )}
       {multiple && !loading && pending.length > 0 && (
-        <p className="search-provider-pending" aria-live="polite">
-          Still searching {pending.map((entry) => entry.name).join(", ")}…
-        </p>
+        <p className="search-provider-pending" aria-live="polite">{t("Still searching {names}…", { names: pending.map((entry) => entry.name).join(", ") })}</p>
       )}
       {!everyProviderFailed && <ProviderNotices failed={failed} retry={retry} />}
       {loading ? (
@@ -167,7 +166,7 @@ export default function SearchScreen({
         <ErrorState message={errorMessage} onRetry={() => retry()} />
       ) : groups.length === 0 ? (
         done ? (
-          <EmptyState icon="search" title="No results found">Try another title or check the spelling.</EmptyState>
+          <EmptyState icon="search" title={t("No results found")}>{t("Try another title or check the spelling.")}</EmptyState>
         ) : null
       ) : (
         <HighlightMatches query={query}>

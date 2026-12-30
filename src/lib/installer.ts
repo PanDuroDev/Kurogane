@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { t } from "./i18n";
 
 export type InstallerMode = "app" | "setup" | "uninstall";
 
@@ -48,7 +49,7 @@ export async function pickInstallDir(current: string): Promise<string | null> {
   const picked = await open({
     directory: true,
     defaultPath: current,
-    title: "Choose install folder",
+    title: t("Choose install folder"),
   });
   return typeof picked === "string" ? picked : null;
 }

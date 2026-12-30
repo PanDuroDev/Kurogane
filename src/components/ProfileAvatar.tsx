@@ -4,6 +4,7 @@ import { ASSET_CHANGED_EVENT, getAsset } from "../lib/avatar-assets";
 import { bundledAvatarFor } from "../lib/avatars";
 import { prefersReducedMotion } from "../lib/motion";
 import { subscribeVisualEffects } from "../lib/visual-effects";
+import { t } from "../lib/i18n";
 
 /** Object URL for an IndexedDB asset, revoked when the key changes. */
 export function useAssetUrl(key: string | undefined): string | null {
@@ -101,12 +102,14 @@ export function ProfileAvatarImage({ avatar, large = false, className = "", stil
 }
 
 export function profileLabel(account: LocalAccount): string {
-  return account.displayName || account.email || "Guest";
+  // The guest's name is saved in English until the person gives another.
+  if (account.kind === "guest" && account.displayName === "Guest") return t("Guest");
+  return account.displayName || account.email || t("Guest");
 }
 
 /** The small line under a profile's name. */
 export const profileDetail = (account: LocalAccount) =>
-  account.kind === "guest" ? "Guest profile" : account.email || "On this device";
+  account.kind === "guest" ? t("Guest profile") : account.email || t("On this device");
 
 /** An account's picture with its name and email beside it. */
 export function AccountIdentity({ account, large = false }: { account: LocalAccount; large?: boolean }) {

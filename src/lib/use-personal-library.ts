@@ -12,6 +12,7 @@ import {
 } from "./personal-library";
 import type { MediaIdentity } from "./media-identity";
 import { subscribeAccounts } from "./accounts";
+import { t } from "./i18n";
 
 export type PersonalLibraryAnime = MediaIdentity & {
   url: string;
@@ -27,7 +28,7 @@ function fallbackTitle(url: string): string {
     const slug = parts.length > 0 ? parts[parts.length - 1] : "saved title";
     return decodeURIComponent(slug).replace(/[-_]/g, " ");
   } catch {
-    return "Saved title";
+    return t("Saved title");
   }
 }
 

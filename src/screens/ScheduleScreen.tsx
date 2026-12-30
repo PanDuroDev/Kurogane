@@ -4,12 +4,13 @@ import type { PersonalLibraryRecord } from "../lib/personal-library";
 import { useWatchlist } from "../lib/use-personal-library";
 import { Icon } from "../ui/Icon";
 import { Img } from "../components/Img";
-import { countOf, errorText } from "../lib/text";
+import { errorText } from "../lib/text";
 import { Button } from "../ui/Button";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
 import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/Heading";
 import { formatAirDate, localDateKey, scheduledAnime } from "../lib/air-dates";
+import { countOf, t } from "../lib/i18n";
 
 type LoadState =
   | { status: "idle" }
@@ -87,12 +88,12 @@ function observeNearViewport(target: Element, onVisible: () => void) {
 
 /** One line under the title once the dates are known. */
 function scheduleSummary(state: LoadState): string {
-  if (state.status === "loading" || state.status === "queued") return "Loading dates…";
-  if (state.status === "error") return "Dates could not be loaded";
-  if (state.status !== "success") return "Show dates";
-  if (!state.data.matched) return "No schedule";
+  if (state.status === "loading" || state.status === "queued") return t("Loading dates…");
+  if (state.status === "error") return t("Dates could not be loaded");
+  if (state.status !== "success") return t("Show dates");
+  if (!state.data.matched) return t("No schedule");
   const next = state.data.episodes[0];
-  return next ? `Next: ${formatAirDate(next.airDate)}` : "No upcoming episodes";
+  return next ? t("Next: {date}", { date: formatAirDate(next.airDate) }) : t("No upcoming episodes");
 }
 
 function ScheduleEntry({ item, queue }: { item: PersonalLibraryRecord; queue: LookupQueue }) {
@@ -108,7 +109,7 @@ function ScheduleEntry({ item, queue }: { item: PersonalLibraryRecord; queue: Lo
       .then((data) => setState({ status: "success", data }))
       .catch((error: unknown) => setState({
         status: "error",
-        message: errorText(error, "Unable to load release dates."),
+        message: errorText(error, t("Unable to load release dates.")),
       }));
   }, [item.name, item.url]);
 
@@ -153,7 +154,7 @@ function ScheduleEntry({ item, queue }: { item: PersonalLibraryRecord; queue: Lo
         className="library-row-button"
         type="button"
         aria-expanded={expanded}
-        aria-label={`${expanded ? "Hide" : "Show"} release dates for ${item.name}`}
+        aria-label={t(expanded ? "Hide release dates for {name}" : "Show release dates for {name}", { name: item.name })}
         onClick={toggle}
       >
         <span className="library-row-art"><Img src={item.image || undefined} alt="" /></span>
@@ -166,20 +167,20 @@ function ScheduleEntry({ item, queue }: { item: PersonalLibraryRecord; queue: Lo
       {expanded && (
         <div className="schedule-entry-content" aria-live="polite">
           {(state.status === "loading" || state.status === "queued") && (
-            <div className="schedule-loading-lines" role="status" aria-label="Loading release dates">
+            <div className="schedule-loading-lines" role="status" aria-label={t("Loading release dates")}>
               <span />
               <span />
             </div>
           )}
           {state.status === "error" && (
-            <Notice title={state.message} role="alert" action={<Button variant="pill" onClick={loadNow}>Try again</Button>} />
+            <Notice title={state.message} role="alert" action={<Button variant="pill" onClick={loadNow}>{t("Try again")}</Button>} />
           )}
           {state.status === "success" && state.data.episodes.length === 0 && (
             <div className="schedule-feedback" role="status">
               <p>
                 {state.data.matched
-                  ? "No upcoming episode dates are currently listed."
-                  : "No verified release schedule is available for this title."}
+                  ? t("No upcoming episode dates are currently listed.")
+                  : t("No verified release schedule is available for this title.")}
               </p>
             </div>
           )}
@@ -189,7 +190,7 @@ function ScheduleEntry({ item, queue }: { item: PersonalLibraryRecord; queue: Lo
                 {state.data.episodes.map((episode) => (
                   <li className="schedule-episode" key={episode.id}>
                     <span className="schedule-episode-detail">
-                      <strong>{episode.number === null ? "Episode" : `Episode ${episode.number}`}</strong>
+                      <strong>{episode.number === null ? t("Episode") : t("Episode {number}", { number: episode.number })}</strong>
                       {episode.title && <span dir="auto">{episode.title}</span>}
                     </span>
                     <time className="schedule-episode-when" dateTime={episode.airDate}>
@@ -200,7 +201,7 @@ function ScheduleEntry({ item, queue }: { item: PersonalLibraryRecord; queue: Lo
               </ol>
               {state.data.providerUrl && (
                 <a className="schedule-source" href={state.data.providerUrl} target="_blank" rel="noreferrer">
-                  Source: Kitsu
+                  {t("Source: Kitsu")}
                 </a>
               )}
             </>
@@ -218,9 +219,9 @@ export default function ScheduleScreen({ onBrowse }: { onBrowse: () => void }) {
 
   return (
     <section className="results schedule-page" aria-labelledby="schedule-heading">
-      <PageHeader id="schedule-heading" title="Upcoming releases" count={items.length > 0 && countOf(items.length, "title")} />
+      <PageHeader id="schedule-heading" title={t("Upcoming releases")} count={items.length > 0 && countOf(items.length, "title")} />
       <p className="schedule-intro">
-        Upcoming episodes from your Watchlist. Dates only, no air times.
+        {t("Upcoming episodes from your Watchlist. Dates only, no air times.")}
       </p>
       {items.length ? (
         <ul className="library-list schedule-list">
@@ -229,12 +230,12 @@ export default function ScheduleScreen({ onBrowse }: { onBrowse: () => void }) {
       ) : (
         <EmptyState
           icon="calendar"
-          title={watchlist.length ? "No supported anime in your Watchlist" : "Your Watchlist is empty"}
+          title={watchlist.length ? t("No supported anime in your Watchlist") : t("Your Watchlist is empty")}
           actions={<BrowseButton onClick={onBrowse} />}
         >
           {watchlist.length
-            ? "Only titles from providers with release schedule support appear here."
-            : "Save anime from a provider with schedule support to see upcoming episodes."}
+            ? t("Only titles from providers with release schedule support appear here.")
+            : t("Save anime from a provider with schedule support to see upcoming episodes.")}
         </EmptyState>
       )}
     </section>

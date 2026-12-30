@@ -7,6 +7,7 @@ import { sleepVolume, type SleepState } from "../../lib/sleep-mode";
 import { Icon } from "../../ui/Icon";
 import { YouTubeEmbed } from "./YouTubeEmbed";
 import { IS_LINUX_DESKTOP } from "../../lib/platform";
+import { t } from "../../lib/i18n";
 
 type PlayerJsMessage = {
   context?: unknown;
@@ -326,7 +327,7 @@ function PlayerJsEmbed({
   if (!isAllowedEmbeddedPlayerTarget(target)) {
     return (
       <div className="player-error" role="alert">
-        This embedded player host is not allowed. Select another source.
+        {t("This embedded player host is not allowed. Select another source.")}
       </div>
     );
   }
@@ -334,14 +335,14 @@ function PlayerJsEmbed({
   if (loadFailed) {
     return (
       <div className="player-error" role="alert">
-        <p>The embedded player could not be loaded. Check the connection or try again.</p>
+        <p>{t("The embedded player could not be loaded. Check the connection or try again.")}</p>
         <div className="player-error-actions">
           <button className="btn player-error-retry" type="button" onClick={retryFrame}>
-            Try again
+            {t("Try again")}
           </button>
           {onChooseServer && (
             <button className="btn player-error-retry" type="button" onClick={onChooseServer}>
-              Try another server
+              {t("Try another server")}
             </button>
           )}
         </div>
@@ -369,11 +370,11 @@ function PlayerJsEmbed({
       />
       {silent && (
         <div className="player-embed-notice" role="status">
-          <span>Nothing playing? This server may have removed the file.</span>
+          <span>{t("Nothing playing? This server may have removed the file.")}</span>
           <button className="btn" type="button" onClick={() => onFailedRef.current?.()}>
-            Try another server
+            {t("Try another server")}
           </button>
-          <button className="btn" type="button" onClick={() => setSilent(false)} aria-label="Dismiss">
+          <button className="btn" type="button" onClick={() => setSilent(false)} aria-label={t("Dismiss")}>
             <Icon name="close" size={16} />
           </button>
         </div>

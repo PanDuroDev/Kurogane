@@ -4,6 +4,7 @@ import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 import { parseSupportedAbis, selectCompatibleApk } from "./android-updater-abi.js";
 import { errorText } from "./text.ts";
+import { said, t } from "./i18n.ts";
 
 const RELEASE_API = "https://api.github.com/repos/PanDuroDev/Kurogane/releases/latest";
 const ANDROID = /Android/i.test(navigator.userAgent);
@@ -63,18 +64,18 @@ export const isSignatureError = (message: string) => /signature|\b(?:un)?signed\
 export function updateErrorText(cause: unknown): string {
   const message = (cause instanceof Error ? cause.message : String(cause ?? "")).trim();
   if (isSignatureError(message)) {
-    return "This update isn't signed by Kurogane, so it was not installed.";
+    return t("This update isn't signed by Kurogane, so it was not installed.");
   }
   if (/\b(?:403|429)\b|rate limit/i.test(message)) {
-    return "GitHub is limiting requests from this network. Try again later.";
+    return t("GitHub is limiting requests from this network. Try again later.");
   }
-  if (/timed? ?out|aborted/i.test(message)) return "GitHub took too long to answer. Try again.";
+  if (/timed? ?out|aborted/i.test(message)) return t("GitHub took too long to answer. Try again.");
   if (/error sending request|failed to fetch|load failed|network ?error|\bdns\b|connect error|connection (?:refused|reset|closed|failed)/i.test(message)) {
-    return "Couldn't reach GitHub. Check your connection and try again.";
+    return t("Couldn't reach GitHub. Check your connection and try again.");
   }
-  if (/valid release JSON|HTTP [45]\d\d/i.test(message)) return "GitHub couldn't answer the update check. Try again later.";
-  if (/authentication failed|cancell?ed/i.test(message)) return "The installation was cancelled.";
-  return message || "Something went wrong with the update.";
+  if (/valid release JSON|HTTP [45]\d\d/i.test(message)) return t("GitHub couldn't answer the update check. Try again later.");
+  if (/authentication failed|cancell?ed/i.test(message)) return t("The installation was cancelled.");
+  return message ? said(message) : t("Something went wrong with the update.");
 }
 
 export async function findUpdate(): Promise<PendingUpdate | null> {

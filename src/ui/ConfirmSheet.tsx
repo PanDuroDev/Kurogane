@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { exits } from "../lib/motion";
 import { BACK_DISMISSAL_PRIORITY, registerBackDismissal } from "../lib/navigation-history";
 import { keepTabInside } from "./focus";
+import { t } from "../lib/i18n";
 
 /**
  * A phone's question before something is removed: a sheet at the bottom of the
@@ -65,7 +66,7 @@ export function ConfirmSheet({ question, note, action, onConfirm, onCancel }: {
           </div>
           <button type="button" className="confirm-sheet-action" onClick={onConfirm}>{action}</button>
         </div>
-        <button ref={cancelButton} type="button" className="confirm-sheet-cancel" onClick={onCancel}>Cancel</button>
+        <button ref={cancelButton} type="button" className="confirm-sheet-cancel" onClick={onCancel}>{t("Cancel")}</button>
       </div>
     </div>,
     document.body,
