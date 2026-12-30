@@ -1,5 +1,6 @@
 import { useCallback, useContext, useState, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { ContextMenu, contextMenuPoint, type ContextMenuPoint } from "../../ui/ContextMenu";
+import { ConfirmSheet } from "../../ui/ConfirmSheet";
+import { cardMenuPoint, ContextMenu, type ContextMenuPoint } from "../../ui/ContextMenu";
 import { Icon } from "../../ui/Icon";
 import MusicArt from "./MusicArt";
 import {
@@ -51,9 +52,6 @@ export function playOrToggle(items: PlayableItem[], index: number, playingId: st
   else playQueue(items, index);
 }
 
-const REMOVE_LABEL = t("Remove from this device");
-const REMOVE_QUESTION = t("Delete from this device?");
-
 function ItemMenu({ item, at, onClose, onRemove }: {
   item: PlayableItem;
   at: ContextMenuPoint;
@@ -65,32 +63,10 @@ function ItemMenu({ item, at, onClose, onRemove }: {
   const { state: download } = useDownload(itemId(item));
   const track = item.kind === "track" ? item.track : null;
   const busy = download === "waiting" || download === "downloading";
-  // Removing asks first, in the menu itself: Delete or Cancel, which goes back.
-  const [step, setStep] = useState<"menu" | "confirm" | "back">("menu");
-  if (step === "confirm" && onRemove) {
-    return (
-      <ContextMenu
-        x={at.x}
-        y={at.y}
-        label={t("Delete {title}?", { title: itemTitle(item) })}
-        title={itemTitle(item)}
-        note={REMOVE_QUESTION}
-        focusItem="Delete"
-        onClose={onClose}
-        items={[
-          { label: t("Delete"), icon: "delete", destructive: true, onSelect: onRemove },
-          { label: t("Cancel"), icon: "close", keepOpen: true, onSelect: () => setStep("back") },
-        ]}
-      />
-    );
-  }
   return (
     <ContextMenu
-      x={at.x}
-      y={at.y}
+      {...at}
       label={t("Options for {title}", { title: itemTitle(item) })}
-      title={itemTitle(item)}
-      focusItem={step === "back" ? REMOVE_LABEL : undefined}
       onClose={onClose}
       items={[
         { label: t("Play"), icon: "play", onSelect: () => playQueue([item]) },
@@ -103,7 +79,7 @@ function ItemMenu({ item, at, onClose, onRemove }: {
         ...(track && download === "saved" && !onRemove
           ? [{ label: t("Remove download"), icon: "delete" as const, destructive: true, onSelect: () => { void removeDownload(track.id); } }]
           : []),
-        ...(onRemove ? [{ label: REMOVE_LABEL, icon: "delete" as const, keepOpen: true, onSelect: () => setStep("confirm") }] : []),
+        ...(onRemove ? [{ label: t("Remove from this device"), icon: "delete" as const, destructive: true, onSelect: onRemove }] : []),
       ]}
     />
   );
@@ -111,21 +87,35 @@ function ItemMenu({ item, at, onClose, onRemove }: {
 
 function useItemMenu() {
   const [menu, setMenu] = useState<{ item: PlayableItem; at: ContextMenuPoint; opener: HTMLElement; onRemove?: () => void } | null>(null);
+  // Removing a file asks first.
+  const [asking, setAsking] = useState<typeof menu>(null);
   const open = useCallback((item: PlayableItem, event: ReactMouseEvent, onRemove?: () => void) => {
     event.preventDefault();
     event.stopPropagation();
-    setMenu({ item, at: contextMenuPoint(event), opener: event.currentTarget as HTMLElement, onRemove });
+    const opener = event.currentTarget as HTMLElement;
+    setMenu({ item, at: cardMenuPoint(event, opener.closest<HTMLElement>(".music-row") ?? opener), opener, onRemove });
   }, []);
-  const close = useCallback(() => {
-    const opener = menu?.opener;
-    setMenu(null);
-    // Focus was in the menu, which is gone: back to what opened it, if it's still there.
+  // Focus was in what has gone: back to what opened it, if it's still there.
+  const giveBackFocus = useCallback((opener?: HTMLElement) => {
     setTimeout(() => {
       const focused = document.activeElement;
       if (opener?.isConnected && (!focused || focused === document.body)) opener.focus();
     });
-  }, [menu]);
-  const element = menu ? <ItemMenu key={itemId(menu.item)} item={menu.item} at={menu.at} onRemove={menu.onRemove} onClose={close} /> : null;
+  }, []);
+  const close = useCallback(() => {
+    setMenu(null);
+    giveBackFocus(menu?.opener);
+  }, [menu, giveBackFocus]);
+  const answer = (remove: boolean) => {
+    setAsking(null);
+    if (remove) asking?.onRemove?.();
+    giveBackFocus(asking?.opener);
+  };
+  const element = menu ? (
+    <ItemMenu key={itemId(menu.item)} item={menu.item} at={menu.at} onRemove={menu.onRemove && (() => setAsking(menu))} onClose={close} />
+  ) : asking && (
+    <ConfirmSheet question={t("Delete from this device?")} note={itemTitle(asking.item)} action={t("Delete")} onConfirm={() => answer(true)} onCancel={() => answer(false)} />
+  );
   return { open, element };
 }
 

@@ -56,6 +56,8 @@ function leaveGhost(node: HTMLElement, kind: ExitKind) {
   queueMicrotask(() => {
     // Still there: the ref changed or development mode re-ran it.
     if (node.isConnected || !parent?.isConnected) return;
+    // A menu's next step has taken its place: there is nothing to put away.
+    if (kind === "context" && parent.querySelector(":scope > .card-menu-layer:not(.is-ghost)")) return;
     const ghost = node.cloneNode(true) as HTMLElement;
     for (const element of [ghost, ...Array.from(ghost.querySelectorAll("[id]"))]) element.removeAttribute("id");
     ghost.classList.add("is-ghost");
@@ -67,6 +69,13 @@ function leaveGhost(node: HTMLElement, kind: ExitKind) {
       // The layer's blur is on ::before; fading the layer itself would drop it at once.
       leave(ghost, EXIT_FRAMES.fade, "::before");
       if (ghost.firstElementChild) leave(ghost.firstElementChild, EXIT_FRAMES.menu);
+      // The card over the blur goes back to its own place.
+      const card = node.querySelector(":scope > .card-menu-card");
+      if (card) {
+        // The one that was shown: a clone would lose its drawn pictures.
+        ghost.querySelector(":scope > .card-menu-card")?.replaceWith(card);
+        leave(card, { translate: "var(--home)", scale: "1" });
+      }
     } else {
       leave(ghost, EXIT_FRAMES[kind]);
       if (kind === "dialog" && ghost.firstElementChild) leave(ghost.firstElementChild, { transform: "scale(.96)" });

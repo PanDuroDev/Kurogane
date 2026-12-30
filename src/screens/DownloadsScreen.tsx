@@ -21,7 +21,6 @@ import { listLocalTracks, removeLocalTrack, subscribeLocalTracks } from "../lib/
 import { formatBytes } from "../lib/update";
 import { PlayAll, Section, trackItems, TrackRows } from "../components/music/MusicLists";
 import { errorText } from "../lib/text";
-import { usePhoneWidth } from "../lib/phone-width";
 import { Button } from "../ui/Button";
 import { ConfirmSheet } from "../ui/ConfirmSheet";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
@@ -125,14 +124,9 @@ function Jobs({ jobs }: { jobs: Job[] }) {
   );
 }
 
-/**
- * An episode row's Remove, which asks first: it turns into "Delete from this
- * device?" with Delete and Cancel. Focus goes to Delete; Cancel or Escape
- * puts it back on Remove. On phones the question comes up as a sheet.
- */
+/** An episode row's Remove, which asks first. Cancel or Escape puts the focus back on it. */
 function RemoveEpisode({ label, onRemove }: { label: string; onRemove: () => void }) {
   const [asking, setAsking] = useState(false);
-  const phone = usePhoneWidth();
   const remove = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   useEffect(() => {
@@ -143,29 +137,13 @@ function RemoveEpisode({ label, onRemove }: { label: string; onRemove: () => voi
     returning.current = true;
     setAsking(false);
   };
-  if (!asking || phone) {
-    return (
-      <>
-        <button ref={remove} type="button" className="music-control is-small" aria-label={t("Remove {label}", { label })} title={t("Remove")} onClick={() => setAsking(true)}>
-          <Icon name="delete" size={16} />
-        </button>
-        {asking && <ConfirmSheet question={t("Delete from this device?")} note={label} action={t("Delete")} onConfirm={onRemove} onCancel={cancel} />}
-      </>
-    );
-  }
   return (
-    <div
-      className="downloads-confirm"
-      role="group"
-      aria-label={t("Delete {label} from this device?", { label })}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancel(); }
-      }}
-    >
-      <span className="downloads-confirm-question" aria-hidden="true">{t("Delete from this device?")}</span>
-      <Button variant="pill" autoFocus onClick={onRemove}>{t("Delete")}</Button>
-      <Button variant="pill" onClick={cancel}>{t("Cancel")}</Button>
-    </div>
+    <>
+      <button ref={remove} type="button" className="music-control is-small" aria-label={t("Remove {label}", { label })} title={t("Remove")} onClick={() => setAsking(true)}>
+        <Icon name="delete" size={16} />
+      </button>
+      {asking && <ConfirmSheet question={t("Delete from this device?")} note={label} action={t("Delete")} onConfirm={onRemove} onCancel={cancel} />}
+    </>
   );
 }
 

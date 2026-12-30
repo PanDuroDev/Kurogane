@@ -785,15 +785,18 @@ html body .account-menu-popover button[role="menuitem"]:focus-visible {
 }
 html body .account-menu-popover button[role="menuitem"]:is(:hover, :focus-visible) svg { color: #fff; }
 
-/* Card menu: opens where the card was pressed. The layer catches the press
+/* Card menu: opens beside the card it is about. The layer catches the press
    that closes it so that press never reaches the page underneath. */
 .card-menu-layer {
   position: fixed;
   inset: 0;
   z-index: 1200;
+  /* Read by the menu (ui/ContextMenu.tsx): the card stays under it. */
+  padding-top: env(safe-area-inset-top, 0px);
 }
 html body .card-context-menu {
   position: fixed;
+  z-index: 1;
   display: grid;
   width: max-content;
   min-width: 200px;
@@ -850,6 +853,31 @@ html body .card-context-menu > button.is-destructive:is(:hover, :focus-visible, 
   html body .card-context-menu > button { min-height: 44px; padding: 8px 12px; font-size: var(--font-size-callout); border-radius: 9px; }
   html body .account-menu-popover button[role="menuitem"] { min-height: 44px; font-size: var(--font-size-callout); }
 }
+/* On phones a card's menu is always at the bottom, with the card over it. */
+html body .card-menu-layer.is-docked .card-context-menu {
+  inset-inline: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  width: auto;
+  max-width: 420px;
+  margin-inline: auto;
+  padding: 6px;
+  border-radius: 22px;
+}
+html body .card-menu-layer.is-docked .card-context-menu > button { min-height: 48px; padding-inline: 14px; border-radius: 16px; font-size: var(--font-size-callout); }
+.card-menu-layer.is-docked .card-context-title { padding: 8px 14px 10px; }
+/* The card itself, sharp over the blur. */
+.card-menu-card {
+  position: fixed;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* A row, and a card with its name under the picture, have no surface of their own. */
+.card-menu-card:is(.is-row, :has(.rail.is-wide)) {
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  box-shadow: 0 0 0 6px var(--panel), 0 12px 32px rgba(0, 0, 0, .35);
+}
+.card-menu-layer.is-next::before { animation: none; }
 /* A phone on its side fits the whole menu, Sign in included. */
 @media (max-height: 480px) {
   html body .account-menu-popover button[role="menuitem"] { min-height: 38px; }

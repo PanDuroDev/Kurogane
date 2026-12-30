@@ -3,7 +3,7 @@ import { episodeCatalogThumbnail } from "../../lib/api";
 import type { Episode, FillerStatus, Progress } from "../../lib/api";
 import { Img } from "../Img";
 import { Icon } from "../../ui/Icon";
-import { ContextMenu, contextMenuPoint, type ContextMenuPoint } from "../../ui/ContextMenu";
+import { cardMenuPoint, ContextMenu, type ContextMenuPoint } from "../../ui/ContextMenu";
 import EpisodeDownloadMenu, { useDownloadItems } from "./EpisodeDownloadMenu";
 import { isEpisodeCompleted } from "../../lib/episode-progress.js";
 import { englishOnlyProvider, hasArabic } from "../../lib/english-text";
@@ -155,11 +155,10 @@ function EpisodeArtwork({
 }
 
 /** The right-click or long-press menu, as on Home's cards. */
-function EpisodeMenu({ item, movie, animeUrl, animeName, watched, at, onPlay, onToggleWatched, onClose }: {
+function EpisodeMenu({ item, movie, animeUrl, watched, at, onPlay, onToggleWatched, onClose }: {
   item: Episode;
   movie: boolean;
   animeUrl: string;
-  animeName: string;
   watched: boolean;
   at: ContextMenuPoint;
   onPlay: () => void;
@@ -168,13 +167,11 @@ function EpisodeMenu({ item, movie, animeUrl, animeName, watched, at, onPlay, on
 }) {
   const [choosing, setChoosing] = useState(false);
   const downloadItems = useDownloadItems(item.url, () => setChoosing(true));
-  const title = movie ? animeName : t("{anime} · Episode {number}", { anime: animeName, number: item.number });
-  if (choosing) return <EpisodeDownloadMenu url={item.url} titleUrl={animeUrl} title={title} {...at} onClose={onClose} />;
+  if (choosing) return <EpisodeDownloadMenu url={item.url} titleUrl={animeUrl} at={at} onClose={onClose} />;
   return (
     <ContextMenu
       {...at}
       label={movie ? t("Actions for the movie") : t("Actions for episode {number}", { number: item.number })}
-      title={title}
       onClose={onClose}
       items={[
         { label: t("Play"), icon: "play", onSelect: onPlay },
@@ -236,7 +233,7 @@ export default function EpisodeCard({
       className={`ep-card${current ? " is-current" : ""}${watched ? " is-watched" : ""} is-${layout}`}
       onContextMenu={(event) => {
         event.preventDefault();
-        setMenuAt(contextMenuPoint(event));
+        setMenuAt(cardMenuPoint(event));
       }}
     >
       <button
@@ -294,7 +291,6 @@ export default function EpisodeCard({
           item={item}
           movie={movie}
           animeUrl={animeUrl}
-          animeName={animeName}
           watched={watched}
           at={menuAt}
           onPlay={play}

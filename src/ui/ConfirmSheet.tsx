@@ -6,8 +6,8 @@ import { keepTabInside } from "./focus";
 import { t } from "../lib/i18n";
 
 /**
- * A phone's question before something is removed: a sheet at the bottom of the
- * screen with the question, the action in red and Cancel under it. Escape,
+ * The question before something is removed, with Cancel and the action in red:
+ * at the bottom of a phone's screen, in the middle of a computer's. Escape,
  * Android's Back and a press outside it all cancel.
  */
 export function ConfirmSheet({ question, note, action, onConfirm, onCancel }: {
@@ -59,14 +59,12 @@ export function ConfirmSheet({ question, note, action, onConfirm, onCancel }: {
         aria-labelledby={`${id}-question`}
         aria-describedby={note ? `${id}-note` : undefined}
       >
-        <div className="confirm-sheet-card">
-          <div className="confirm-sheet-text">
-            <p id={`${id}-question`} className="confirm-sheet-question">{question}</p>
-            {note && <p id={`${id}-note`} className="confirm-sheet-note">{note}</p>}
-          </div>
+        <p id={`${id}-question`} className="confirm-sheet-question">{question}</p>
+        {note && <p id={`${id}-note`} className="confirm-sheet-note" dir="auto">{note}</p>}
+        <div className="confirm-sheet-buttons">
+          <button ref={cancelButton} type="button" className="confirm-sheet-cancel" onClick={onCancel}>{t("Cancel")}</button>
           <button type="button" className="confirm-sheet-action" onClick={onConfirm}>{action}</button>
         </div>
-        <button ref={cancelButton} type="button" className="confirm-sheet-cancel" onClick={onCancel}>{t("Cancel")}</button>
       </div>
     </div>,
     document.body,

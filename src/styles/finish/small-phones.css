@@ -27,7 +27,7 @@
   html body .app .watch-nav.watch-nav > button.ghost { min-width: 38px; min-height: 40px; height: 40px; }
   html body .app .watch-bar.watch-bar .back.back { width: 40px; min-width: 40px; height: 40px; min-height: 40px; }
   html body .account-gate .account-submit { min-height: 42px; }
-  .confirm-sheet :is(.confirm-sheet-action, .confirm-sheet-cancel) { min-height: 48px; }
+  .confirm-sheet-buttons button { min-height: 46px; }
 
   /* The two spotlight buttons share the row by their words, not in halves. */
   html body .home-spotlight .home-spotlight-actions button {
@@ -42,7 +42,7 @@
   html body .settings-page .theme-options { flex-wrap: nowrap; justify-content: space-between; gap: 10px; }
   html body .settings-page .theme-option { flex: 0 1 auto; }
 
-  .selection-bar-button { padding-inline: 10px; }
+  .selection-bar-button { padding-inline: 12px; }
 }
 
 /* 320 and under: old phones, a zoomed-in display, the outer screen of a foldable. */
@@ -66,7 +66,8 @@
   .browse-page .browse-sort-controls { flex-wrap: nowrap; }
   .browse-page .browse-sort-select { flex: 1 1 0; min-width: 0; }
   .browse-page .browse-sort-select .browse-select-control { flex: 1 1 0; min-width: 0; max-width: none; }
-  .selection-bar { inset-inline: 8px; gap: 2px; }
+  .app[data-shell="phone"] > .selection-bar { inset-inline: 8px; gap: 2px; }
+  .selection-bar-button > svg { display: none; }
   .selection-bar-button { padding-inline: 8px; font-size: var(--font-size-sm); }
 }
 

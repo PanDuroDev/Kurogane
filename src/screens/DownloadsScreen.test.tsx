@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import type { Anime } from "../lib/api";
 import type { EpisodeDownloads } from "../lib/episode-downloads";
 import type { MusicTrack } from "../lib/music-api";
-import { render, screen, userEvent } from "../test/test-utils";
+import { render, screen, userEvent, waitFor } from "../test/test-utils";
 import DownloadsScreen from "./DownloadsScreen";
 
 const store = vi.hoisted(() => ({
@@ -98,16 +98,17 @@ it("says what can be kept when there is nothing yet", async () => {
   expect(onBrowse).toHaveBeenCalled();
 });
 
-it("asks in the row before removing an episode, and Cancel keeps it", async () => {
+it("asks before removing an episode, and Cancel keeps it", async () => {
   store.state = { ...store.state, saved: [saved(1)] };
   show();
   await userEvent.click(screen.getByRole("button", { name: "Remove One Piece · Episode 1" }));
-  const question = screen.getByRole("group", { name: "Delete One Piece · Episode 1 from this device?" });
-  expect(question.textContent).toContain("Delete from this device?");
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Delete" }));
+  const question = screen.getByRole("alertdialog", { name: "Delete from this device?" });
+  expect(question.textContent).toContain("One Piece · Episode 1");
+  // The harmless answer first.
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(store.removeEpisode).not.toHaveBeenCalled();
-  expect(screen.queryByRole("group", { name: /^Delete / })).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove One Piece · Episode 1" }));
 });
 
@@ -120,27 +121,27 @@ it("puts an episode's question away with Escape, and deletes it from the keyboar
   expect(store.removeEpisode).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove One Piece · Episode 1" }));
   await userEvent.keyboard("{Enter}");
-  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("{Tab}{Enter}");
   expect(store.removeEpisode).toHaveBeenCalledWith(store.state.saved[0]);
 });
 
-it("asks in the menu before deleting a song you added", async () => {
+it("asks the same way before deleting a song you added", async () => {
   library.local = [{ id: "local:1", source: "local", title: "My song", artist: "Me", album: null, artwork: null, durationSeconds: 60, fullLength: true, explicit: false }];
   show();
   const more = await screen.findByRole("button", { name: "More options for My song" });
   await userEvent.click(more);
   await userEvent.click(screen.getByRole("menuitem", { name: "Remove from this device" }));
   expect(library.removeLocalTrack).not.toHaveBeenCalled();
-  const menu = screen.getByRole("menu", { name: "Delete My song?" });
-  expect(menu.textContent).toContain("Delete from this device?");
-  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Delete" }));
-
-  await userEvent.click(screen.getByRole("menuitem", { name: "Cancel" }));
-  expect(library.removeLocalTrack).not.toHaveBeenCalled();
-  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Remove from this device" }));
-
-  await userEvent.click(screen.getByRole("menuitem", { name: "Remove from this device" }));
-  await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-  expect(library.removeLocalTrack).toHaveBeenCalledWith("local:1");
   expect(screen.queryByRole("menu")).toBeNull();
+  expect(screen.getByRole("alertdialog", { name: "Delete from this device?" }).textContent).toContain("My song");
+
+  await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(library.removeLocalTrack).not.toHaveBeenCalled();
+  await waitFor(() => expect(document.activeElement).toBe(more));
+
+  await userEvent.click(more);
+  await userEvent.click(screen.getByRole("menuitem", { name: "Remove from this device" }));
+  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+  expect(library.removeLocalTrack).toHaveBeenCalledWith("local:1");
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });

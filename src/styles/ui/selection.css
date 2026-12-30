@@ -18,29 +18,12 @@
   gap: 6px;
   min-width: 0;
 }
-.selection-count,
-.selection-question {
-  color: var(--muted);
-  font-size: var(--font-size-sm);
+.selection-count {
+  color: var(--text);
+  font-size: var(--font-size-md);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.selection-count { padding-inline: 4px; }
-.selection-question {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-  padding-inline-end: 4px;
-  color: var(--text);
-  text-align: end;
-}
-.selection-note { color: var(--muted); font-size: var(--font-size-xs, 12px); }
-.music-pill.is-danger:not(:disabled) { color: var(--danger, #ff453a); }
-.selection-confirm .music-pill.is-danger {
-  background: var(--danger, #ff453a);
-  color: #fff;
-}
-.selection-confirm .music-pill.is-danger:hover { background: color-mix(in srgb, var(--danger, #ff453a) 86%, #000); }
-
 /* Laid over an item while choosing: the whole item answers, a circle shows it. */
 .card-select { position: relative; min-width: 0; }
 .music-tile,
@@ -57,7 +40,9 @@
   cursor: pointer;
 }
 .select-overlay:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.select-overlay.is-checked { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+/* A chosen card has a ring; a chosen row is tinted. */
+.select-overlay.is-checked { box-shadow: inset 0 0 0 3px var(--accent), inset 0 0 0 4px rgba(0, 0, 0, .35); }
+:is(.library-row, .music-rows > li) > .select-overlay.is-checked { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: none; }
 .select-check {
   position: absolute;
   /* The end corner: a card keeps its own button in the start one. */
@@ -65,8 +50,8 @@
   inset-inline-end: 8px;
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
   border: 1.5px solid rgba(255, 255, 255, .92);
   border-radius: 50%;
   background: rgba(0, 0, 0, .32);
@@ -86,6 +71,8 @@
 .music-rows > li > .select-overlay .select-check {
   inset-block-start: 50%;
   inset-inline-end: 14px;
+  width: 24px;
+  height: 24px;
   transform: translateY(-50%);
   border-color: color-mix(in srgb, var(--text) 40%, transparent);
   background: transparent;
@@ -105,39 +92,60 @@
 .grid.is-selecting .card-select .card-favorite,
 .grid.is-selecting .card-select .catalog-watchlist { visibility: hidden; }
 
-/* ---------- Phones: a menu, a bar for the chosen items and a question sheet ---------- */
+/* ---------- The bar for the chosen items, and the question before removing ---------- */
 
 /* The controls stay on the title's line, which gives way to them. */
 .app[data-shell="phone"] .library-head-side { flex: 0 0 auto; flex-wrap: nowrap; }
 .app[data-shell="phone"] .selection-tools { flex: 0 0 auto; flex-wrap: nowrap; }
 
-/* The bar takes the tab bar's place, so nothing else moves. */
 .selection-bar {
   position: fixed;
-  inset-inline: 12px;
-  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-  z-index: 41;
+  inset-inline: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 91;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   box-sizing: border-box;
-  min-height: var(--bottom-nav-height);
-  padding: calc(var(--bottom-nav-gap) - 1px);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--bottom-nav-radius);
-  background: var(--panel);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
+  width: min(100% - 32px, 480px);
+  min-height: 56px;
+  margin-inline: auto;
+  padding: 7px;
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--panel) 72%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(30px);
+  backdrop-filter: saturate(180%) blur(30px);
+  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 22%, transparent), 0 10px 32px rgba(0, 0, 0, .34);
   animation: selection-bar-in var(--motion-menu) var(--ease-out);
+}
+/* In the middle of the page, not of the window with its sidebar. */
+.app[data-shell="desktop"] > .selection-bar { inset-inline-start: calc(var(--sidebar-width) + 16px); }
+.app[data-shell="rail"] > .selection-bar { inset-inline-start: calc(var(--rail-width) + 16px); }
+/* Over the small music player, where there is one. */
+.app[data-music="on"]:not([data-shell="phone"]) > .selection-bar { bottom: calc(var(--music-mini-height) + 34px); }
+.app:not([data-shell="phone"]):has(> .selection-bar) #main-content { padding-bottom: 96px; }
+/* On phones it takes the tab bar's place, so nothing else moves. */
+.app[data-shell="phone"] > .selection-bar {
+  inset-inline: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 41;
+  width: auto;
+  min-height: var(--bottom-nav-height);
+  padding: 9px;
+  border-radius: var(--bottom-nav-radius);
 }
 @keyframes selection-bar-in { from { opacity: 0; translate: 0 16px; } }
 .selection-bar .selection-count { white-space: nowrap; }
 .selection-bar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   justify-self: start;
-  min-height: calc(var(--bottom-nav-height) - 2 * var(--bottom-nav-gap));
-  padding: 0 18px;
+  min-height: 42px;
+  padding: 0 16px;
   border: 0;
-  border-radius: var(--bottom-nav-item-radius);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--accent-text, var(--accent));
   font: inherit;
@@ -146,13 +154,19 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.selection-bar-button.is-danger { justify-self: end; color: var(--destructive); }
-.selection-bar-button:disabled { color: var(--muted); opacity: .6; cursor: default; }
-.selection-bar-button:not(:disabled):active { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.app[data-shell="phone"] .selection-bar-button { min-height: 46px; }
+.selection-bar-button:not(:disabled):is(:hover, :active) { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.selection-bar-button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.selection-bar-button.is-danger { justify-content: center; justify-self: end; min-width: 68px; }
+/* What removes things is red, in the bar and in the question alike. */
+.selection-bar-button.is-danger,
+.confirm-sheet-action { background: #d70015; color: #fff; }
+:is(.selection-bar-button.is-danger:not(:disabled), .confirm-sheet-action):is(:hover, :active) { background: #b80012; }
+.selection-bar-button:disabled { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--muted); cursor: default; }
 .app:has(> .selection-bar) .bottom-nav { visibility: hidden; }
 /* The bar counts what is chosen, so the title gets the count's room. */
 .app:has(> .selection-bar) .library-count { display: none; }
-/* Nothing shows between the question sheet's two cards. */
+/* The question is asked alone. */
 body:has(> .confirm-layer) :is(.selection-bar, .bottom-nav) { visibility: hidden; }
 /* The small player stays above the bar while the page scrolls. */
 html body .app[data-shell="phone"]:has(> .selection-bar) { --bottom-bars-drop: 0px; }
@@ -162,44 +176,50 @@ html body .app[data-shell="phone"]:has(> .selection-bar) { --bottom-bars-drop: 0
   inset: 0;
   z-index: 1200;
   display: grid;
-  align-items: end;
-  justify-items: center;
-  padding: 12px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  place-items: center;
+  padding: 16px;
   border-radius: var(--window-overlay-radius, 0px);
-  background: rgba(0, 0, 0, .45);
+  background: rgba(0, 0, 0, .5);
   animation: card-menu-layer-in var(--motion-fast) ease-out;
 }
 .confirm-sheet {
   display: grid;
-  gap: 8px;
-  width: min(100%, 420px);
+  gap: 6px;
+  box-sizing: border-box;
+  width: min(100%, 380px);
   max-height: 100%;
+  padding: 24px 16px 16px;
   overflow-y: auto;
-  animation: confirm-sheet-in var(--motion-menu) var(--ease-sheet);
+  border-radius: 24px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 18%, transparent), 0 24px 60px rgba(0, 0, 0, .4);
+  text-align: center;
+  animation: card-menu-in var(--motion-menu) var(--ease-sheet);
 }
-@keyframes confirm-sheet-in { from { translate: 0 100%; } }
-.confirm-sheet-card,
-.confirm-sheet-cancel { border-radius: 16px; background: var(--panel); }
-.confirm-sheet-card { overflow: hidden; }
-.confirm-sheet-text { display: grid; gap: 4px; padding: 16px 20px 14px; text-align: center; }
-.confirm-sheet-text p { margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
-.confirm-sheet-question { color: var(--text); font-size: var(--font-size-md); font-weight: 600; line-height: 1.35; }
-.confirm-sheet-note { color: var(--muted); font-size: var(--font-size-xs); line-height: 1.4; }
-.confirm-sheet-action,
-.confirm-sheet-cancel {
-  width: 100%;
-  min-height: 52px;
-  padding: 0 16px;
+.confirm-sheet p { margin: 0; padding-inline: 8px; overflow-wrap: anywhere; text-wrap: balance; }
+.confirm-sheet-question { color: var(--text); font-size: var(--font-size-lg); font-weight: 600; line-height: 1.35; }
+.confirm-sheet .confirm-sheet-note { color: var(--muted); font-size: var(--font-size-sm); line-height: 1.45; text-align: center; }
+.confirm-sheet-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-block-start: 16px; }
+.confirm-sheet-buttons button {
+  min-height: 44px;
+  padding: 0 14px;
   border: 0;
-  color: var(--text);
+  border-radius: var(--radius-pill);
   font: inherit;
   font-size: var(--font-size-md);
   font-weight: 600;
   cursor: pointer;
 }
-.confirm-sheet-action { border-block-start: 1px solid var(--line); background: transparent; color: var(--destructive); }
-.confirm-sheet :is(button):active { background: color-mix(in srgb, var(--text) 10%, var(--panel)); }
-.confirm-sheet :is(button):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -3px; }
+.confirm-sheet-cancel { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+.confirm-sheet-cancel:is(:hover, :active) { background: color-mix(in srgb, var(--text) 16%, transparent); }
+.confirm-sheet-buttons button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+/* On phones it comes up from the bottom, in the thumb's reach. */
+@media (max-width: 720px) {
+  .confirm-layer { align-items: end; padding: 12px 10px calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .confirm-sheet { width: min(100%, 420px); animation-name: confirm-sheet-in; }
+  .confirm-sheet-buttons button { min-height: 50px; }
+}
+@keyframes confirm-sheet-in { from { translate: 0 100%; } }
 
 @media (prefers-reduced-motion: reduce) {
   .selection-bar,

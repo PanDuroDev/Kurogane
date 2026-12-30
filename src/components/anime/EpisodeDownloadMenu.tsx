@@ -11,7 +11,7 @@ import {
 import { episodeNumber } from "../../lib/episode-url";
 import { movieEpisode } from "../../lib/title-video";
 import { providerIdFromUrl } from "../../lib/media-identity";
-import { ContextMenu, type ContextMenuItem } from "../../ui/ContextMenu";
+import { ContextMenu, type ContextMenuItem, type ContextMenuPoint } from "../../ui/ContextMenu";
 import { qualityItems } from "./EpisodeDownloadButton";
 import { knownProvider } from "../../lib/provider-definitions";
 import { errorText } from "../../lib/text";
@@ -47,12 +47,10 @@ export function useDownloadItems(url: string, onChoose: () => void): ContextMenu
 }
 
 /** Asks a card's episode for its qualities, where the card's menu was. */
-export default function EpisodeDownloadMenu({ url, titleUrl, title, x, y, onClose }: {
+export default function EpisodeDownloadMenu({ url, titleUrl, at, onClose }: {
   url: string;
   titleUrl: string;
-  title: string;
-  x: number;
-  y: number;
+  at: ContextMenuPoint;
   onClose: () => void;
 }) {
   const [choices, setChoices] = useState<{ anime: Anime; episode: Episode; options: EpisodeDownloadOption[] } | null>(null);
@@ -68,10 +66,9 @@ export default function EpisodeDownloadMenu({ url, titleUrl, title, x, y, onClos
 
   return (
     <ContextMenu
-      x={x}
-      y={y}
+      {...at}
       label={t("Download quality")}
-      title={title}
+      title={t("Download quality")}
       note={error || (choices ? undefined : t("Loading qualities…"))}
       items={choices ? qualityItems(choices.options, (res) => void downloadEpisode(choices.anime, choices.episode, res)) : []}
       onClose={onClose}

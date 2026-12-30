@@ -882,7 +882,7 @@ it("opens Library as a page on phones, and its lists lead back to it", async () 
   expect(within(library).getAllByRole("button").map((button) => button.textContent))
     .toEqual(["ScheduleUpcoming", "History0 episodes", "Favorites0 titles", "Watchlist0 titles", "Downloads"]);
 
-  await user.click(within(library).getByRole("button", { name: "History" }));
+  await user.click(within(library).getByRole("button", { name: /^History/ }));
   expect(await screen.findByRole("heading", { name: "Watch history" })).toBeTruthy();
   expect(window.location.pathname).toBe("/history");
   expect(tabs().getByRole("button", { name: "Library" }).getAttribute("aria-current")).toBe("page");

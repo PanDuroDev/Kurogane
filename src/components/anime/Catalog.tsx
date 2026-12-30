@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { SelectOverlay, type Selection } from "../../ui/Selection";
-import { ContextMenu, contextMenuPoint, type ContextMenuPoint } from "../../ui/ContextMenu";
+import { cardMenuPoint, ContextMenu, type ContextMenuPoint } from "../../ui/ContextMenu";
 import EpisodeDownloadMenu, { useDownloadItems } from "./EpisodeDownloadMenu";
 import { EmptyState } from "../../ui/EmptyState";
 import { notify } from "../../lib/toasts";
@@ -182,8 +182,7 @@ function CardContextMenu({
   item,
   anime,
   isWatching = false,
-  x,
-  y,
+  at,
   onRemove,
   onClose,
 }: {
@@ -191,8 +190,7 @@ function CardContextMenu({
   anime: PersonalLibraryAnime;
   /** A Continue watching card: it opens an episode or a movie, and `anime` is its title. */
   isWatching?: boolean;
-  x: number;
-  y: number;
+  at: ContextMenuPoint;
   /** Takes the card off Continue watching. */
   onRemove?: () => void;
   onClose: () => void;
@@ -208,15 +206,12 @@ function CardContextMenu({
     // Elsewhere an episode's title is found from its address; Akwam answers the address itself.
     const titleUrl = isWatching ? anime.url
       : knownProvider(providerIdFromUrl(item.url))?.episodeUrlNamesTitle ? animeUrlForEpisode(item.url) : item.url;
-    const title = item.episode ? t("{name} · Episode {episode}", { name: item.name, episode: item.episode }) : item.name;
-    return <EpisodeDownloadMenu url={item.url} titleUrl={titleUrl} title={title} x={x} y={y} onClose={onClose} />;
+    return <EpisodeDownloadMenu url={item.url} titleUrl={titleUrl} at={at} onClose={onClose} />;
   }
   return (
     <ContextMenu
-      x={x}
-      y={y}
+      {...at}
       label={t("Actions for {name}", { name: anime.name })}
-      title={anime.name}
       onClose={onClose}
       items={[
         {
@@ -304,7 +299,7 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
         onContextMenu={(event) => {
           if (!menuAnime && !needsResolution) return;
           event.preventDefault();
-          const point = contextMenuPoint(event);
+          const point = cardMenuPoint(event);
           if (menuAnime) setMenu(point);
           else void resolveMenuAnime().then((resolved) => { if (resolved) setMenu(point); });
         }}
@@ -334,7 +329,7 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
         <FavoriteButton anime={savedAnime} className={shelf ? "rail-favorite" : "card-favorite"} />
       )}
       {menuAnime && menu && (
-        <CardContextMenu item={item} anime={menuAnime} isWatching={Boolean(watched)} x={menu.x} y={menu.y} onRemove={onRemove} onClose={closeMenu} />
+        <CardContextMenu item={item} anime={menuAnime} isWatching={Boolean(watched)} at={menu} onRemove={onRemove} onClose={closeMenu} />
       )}
       {onRemove && (
         <button

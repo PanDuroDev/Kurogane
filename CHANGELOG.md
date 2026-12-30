@@ -13,6 +13,9 @@
   - On computers the player has play and the 10-second jumps in the middle, settings at the top right, and one line at the bottom.
   - The sidebar can be small, with an icon over each name, or open. Use the button by the logo, or drag its edge; the app remembers its size. On phones, the Library shows Downloads first and the lists as tiles.
 - **Pages use the whole width.** The margins at the sides are about half of what they were, on computers and phones, and Settings and the account page fill a wide window with columns.
+- **A title's page is easier to read.** Its score, length, season and status are on one line, with the genres under them, and a long description opens with "Show more". The same line is on the watch page and the first page's large artwork.
+- **Menus of cards have one place.** On phones the menu is always at the bottom of the screen; on computers it opens beside the card, not where you pressed. The card stays sharp with its menu while the rest of the page blurs.
+- **Choosing items to remove looks the same everywhere:** a bar at the bottom with Select all, the number chosen and Remove, a ring around the chosen cards, and one question before anything is removed, also for downloads and songs you added.
 - **Theater mode** has its light back: the glow around the video was hidden there. The room is dark, and the frame has the video's own shape.
 - **Lyrics:** a record whose lines are all squeezed into a few seconds is no longer used, as happened with "Broken Angel" by Arash. The app takes the times from another record of the same song.
 - **CNo is gone.** Its site was shut down by its host, so the app no longer lists it or searches it for English titles. CNo titles you saved stay in your lists and can be removed; opening one says CNo is no longer available.
