@@ -18,7 +18,6 @@
 //!
 //! The provider is on by default; `ANIME3RB_ENABLE_PRESSPLAYZ_PROVIDER=0` hides it.
 
-use crate::providers::cno::{shown_episodes, EpisodeEntry, SeasonEntry};
 use crate::providers::shared::{
     episode_items, home_of, movie_item, movies_and_series, offers_by_host, tmdb_player, TmdbVideo, VIDFAST, VIDMARIO,
 };
@@ -189,6 +188,61 @@ fn names(list: &Value) -> Vec<String> {
         .collect()
 }
 
+/// A season as the page lists it.
+struct SeasonEntry {
+    number: u32,
+    name: String,
+    episodes: u32,
+}
+
+/// The latest episode shown.
+struct EpisodeEntry {
+    season: u32,
+    episode: u32,
+}
+
+/// The numbers of the episodes that have been shown, for each season in order.
+///
+/// TMDB, whose numbers the site shows, counts long anime through (One Piece's
+/// second season opens with episode 62), and knows no "season 2, episode 1" there. It only gives how many a
+/// season has, and that way of counting shows in the latest episode, whose
+/// number is past the count of its own season and of those before it.
+fn shown_episodes<'a>(
+    season_list: &'a [SeasonEntry],
+    last_episode: Option<&EpisodeEntry>,
+) -> Vec<(&'a SeasonEntry, std::ops::RangeInclusive<u32>)> {
+    // Season 0 is TMDB "Specials"; the app's season route only accepts
+    // positive numbers, so keep specials out instead of exposing a link
+    // that cannot be opened.
+    let mut seasons: Vec<&SeasonEntry> =
+        season_list.iter().filter(|season| season.number > 0 && season.episodes > 0).collect();
+    seasons.sort_by_key(|season| season.number);
+    let last = last_episode.filter(|last| last.season > 0);
+    let counted_through = last.is_some_and(|last| {
+        let own = seasons.iter().find(|season| season.number == last.season).map_or(0, |season| season.episodes);
+        let earlier: u32 = seasons.iter().filter(|season| season.number < last.season).map(|season| season.episodes).sum();
+        own > 0 && earlier > 0 && last.episode > own.max(earlier)
+    });
+    let mut before = 0;
+    seasons
+        .into_iter()
+        .filter_map(|season| {
+            let first = if counted_through { before + 1 } else { 1 };
+            before += season.episodes;
+            let mut end = first + season.episodes - 1;
+            if let Some(last) = last {
+                if season.number > last.season {
+                    return None;
+                }
+                if season.number == last.season {
+                    end = end.min(last.episode);
+                }
+            }
+            (first <= end).then_some((season, first..=end))
+        })
+        .collect()
+}
+
 fn series_episodes(page: &Page, series: &Value) -> Vec<Season> {
     let listed: Vec<SeasonEntry> = series["seasons"]
         .as_array()
@@ -205,7 +259,7 @@ fn series_episodes(page: &Page, series: &Value) -> Vec<Season> {
     let last = &series["last_episode_to_air"];
     let last = number(&last["season_number"])
         .zip(number(&last["episode_number"]))
-        .map(|(season, episode)| EpisodeEntry { season, episode, title: String::new() });
+        .map(|(season, episode)| EpisodeEntry { season, episode });
     shown_episodes(&listed, last.as_ref())
         .into_iter()
         .map(|(season, numbers)| {

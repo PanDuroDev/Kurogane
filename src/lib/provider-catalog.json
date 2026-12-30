@@ -13,17 +13,6 @@
       "mediaHosts": ["anime3rb.com", "*.anime3rb.com", "vid3rb.com", "*.vid3rb.com"]
     },
     {
-      "id": "cno",
-      "name": "CNo",
-      "category": "Movies and series",
-      "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": true, "servers": true, "embeds": true },
-      "catalogTypes": ["movies", "series"],
-      "downloads": "none",
-      "hosts": ["cno.to"],
-      "aliasHosts": [],
-      "mediaHosts": ["cno.to", "v.lumenbox.top"]
-    },
-    {
       "id": "topcinema",
       "name": "TopCinema",
       "category": "Movies and series",
@@ -32,6 +21,10 @@
       "downloads": "servers",
       "hosts": ["topcineema.co"],
       "aliasHosts": [
+        "topcineema.info",
+        "www.topcineema.info",
+        "topcineema.guru",
+        "www.topcineema.guru",
         "web.topcineema.com",
         "www.topcineema.co",
         "topcineema.net",
@@ -73,7 +66,7 @@
       "catalogTypes": ["latest", "top", "series"],
       "downloads": "servers",
       "hosts": ["wyn.ahwaktv.net"],
-      "aliasHosts": [],
+      "aliasHosts": ["tye.ahwaktv.net", "yam.ahwaktv.net", "ahwaktv.net", "www.ahwaktv.net"],
       "mediaHosts": []
     },
     {
@@ -166,20 +159,12 @@
         "iplayerhls.com"
       ]
     },
-    "cinesrc": {
-      "providers": ["cno"],
-      "hosts": ["cinesrc.st"]
-    },
     "vidfast": {
-      "providers": ["cno", "pressplayz"],
+      "providers": ["pressplayz"],
       "hosts": ["vidfast.vc"]
     },
-    "ani": {
-      "providers": ["cno"],
-      "hosts": ["ani.pm"]
-    },
     "vidmario": {
-      "providers": ["cno", "pressplayz"],
+      "providers": ["pressplayz"],
       "hosts": ["player.vidmario.net"]
     },
     "youtube": {

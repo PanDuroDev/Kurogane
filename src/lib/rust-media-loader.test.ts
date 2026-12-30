@@ -2,13 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import { LoaderContextType, type FragmentLoaderContext, type LoaderConfiguration, type LoaderContext, type PlaylistLoaderContext } from "hls.js";
 import {
-  CnoFragmentLoader,
-  CnoMediaLoader,
-  CnoPlaylistLoader,
+  StreamMediaLoader,
   StreamFragmentLoader,
   StreamPlaylistLoader,
-  needsCnoMediaProxy,
-} from "./cno-media-loader";
+} from "./rust-media-loader";
 
 const CONFIG = {} as LoaderConfiguration;
 
@@ -18,7 +15,7 @@ function bufferOf(value: string) {
 
 function context(overrides: Partial<LoaderContext>): LoaderContext {
   return {
-    url: "https://v.lumenbox.top/hls/master.m3u8",
+    url: "https://cdn.example/hls/master.m3u8",
     responseType: "",
     type: LoaderContextType.MANIFEST,
     ...overrides,
@@ -33,16 +30,6 @@ function callbacks() {
     onProgress: vi.fn(),
   };
 }
-
-describe("needsCnoMediaProxy", () => {
-  it("matches only CNo hosts and their subdomains", () => {
-    expect(needsCnoMediaProxy("https://cno.to/api/s/21/movie/1?v=3")).toBe(true);
-    expect(needsCnoMediaProxy("https://v.lumenbox.top/hls/master.m3u8")).toBe(true);
-    expect(needsCnoMediaProxy("https://evilcno.to/hls/master.m3u8")).toBe(false);
-    expect(needsCnoMediaProxy("https://anime3rb.com/stream.m3u8")).toBe(false);
-    expect(needsCnoMediaProxy("not a url")).toBe(false);
-  });
-});
 
 describe("StreamMediaLoader", () => {
   it("loads resolved embed streams through stream_media", async () => {
@@ -71,17 +58,17 @@ describe("StreamMediaLoader", () => {
   });
 });
 
-describe("CnoMediaLoader", () => {
+describe("StreamMediaLoader requests", () => {
   it("decodes playlist responses as text", async () => {
     vi.mocked(invoke).mockResolvedValue(bufferOf("#EXTM3U\n"));
     const handlers = callbacks();
-    const loader = new CnoMediaLoader();
+    const loader = new StreamMediaLoader();
 
     loader.load(context({ type: LoaderContextType.MANIFEST }), CONFIG, handlers);
     await vi.waitFor(() => expect(handlers.onSuccess).toHaveBeenCalled());
 
-    expect(invoke).toHaveBeenCalledWith("cno_media", {
-      url: "https://v.lumenbox.top/hls/master.m3u8",
+    expect(invoke).toHaveBeenCalledWith("stream_media", {
+      url: "https://cdn.example/hls/master.m3u8",
       range: null,
     });
     expect(handlers.onSuccess.mock.calls[0][0].data).toBe("#EXTM3U\n");
@@ -92,7 +79,7 @@ describe("CnoMediaLoader", () => {
     const fragment = new Uint8Array([1, 2, 3]).buffer;
     vi.mocked(invoke).mockResolvedValue(fragment);
     const handlers = callbacks();
-    const loader = new CnoFragmentLoader();
+    const loader = new StreamFragmentLoader();
 
     loader.load(
       context({
@@ -106,8 +93,8 @@ describe("CnoMediaLoader", () => {
     );
     await vi.waitFor(() => expect(handlers.onSuccess).toHaveBeenCalled());
 
-    expect(invoke).toHaveBeenCalledWith("cno_media", {
-      url: "https://v.lumenbox.top/hls/master.m3u8",
+    expect(invoke).toHaveBeenCalledWith("stream_media", {
+      url: "https://cdn.example/hls/master.m3u8",
       range: "bytes=0-1023",
     });
     expect(handlers.onSuccess.mock.calls[0][0].data).toBe(fragment);
@@ -116,14 +103,14 @@ describe("CnoMediaLoader", () => {
   it("omits the range when hls.js only marks a zero offset", async () => {
     vi.mocked(invoke).mockResolvedValue(new ArrayBuffer(8));
     const handlers = callbacks();
-    new CnoFragmentLoader().load(
+    new StreamFragmentLoader().load(
       context({ type: LoaderContextType.MEDIA_FRAGMENT, rangeStart: 0, rangeEnd: 0 }) as FragmentLoaderContext,
       CONFIG,
       handlers,
     );
     await vi.waitFor(() => expect(handlers.onSuccess).toHaveBeenCalled());
-    expect(invoke).toHaveBeenCalledWith("cno_media", {
-      url: "https://v.lumenbox.top/hls/master.m3u8",
+    expect(invoke).toHaveBeenCalledWith("stream_media", {
+      url: "https://cdn.example/hls/master.m3u8",
       range: null,
     });
   });
@@ -131,7 +118,7 @@ describe("CnoMediaLoader", () => {
   it("always decodes playlist class responses as text", async () => {
     vi.mocked(invoke).mockResolvedValue(bufferOf("#EXTM3U\n"));
     const handlers = callbacks();
-    const loader = new CnoPlaylistLoader();
+    const loader = new StreamPlaylistLoader();
 
     loader.load(context({ responseType: "arraybuffer" }) as PlaylistLoaderContext, CONFIG, handlers);
     await vi.waitFor(() => expect(handlers.onSuccess).toHaveBeenCalled());
@@ -139,16 +126,16 @@ describe("CnoMediaLoader", () => {
   });
 
   it("reports proxy failures through onError", async () => {
-    vi.mocked(invoke).mockRejectedValue("CNo media request failed with HTTP 403");
+    vi.mocked(invoke).mockRejectedValue("Stream request failed with HTTP 403");
     const handlers = callbacks();
-    const loader = new CnoMediaLoader();
+    const loader = new StreamMediaLoader();
 
     loader.load(context({}), CONFIG, handlers);
     await vi.waitFor(() => expect(handlers.onError).toHaveBeenCalled());
 
     expect(handlers.onError.mock.calls[0][0]).toEqual({
       code: 0,
-      text: "CNo media request failed with HTTP 403",
+      text: "Stream request failed with HTTP 403",
     });
     expect(handlers.onSuccess).not.toHaveBeenCalled();
   });

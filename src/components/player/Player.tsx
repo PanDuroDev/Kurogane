@@ -47,7 +47,6 @@ import {
 import { usePlayerMediaLifecycle } from "../../lib/use-player-media-lifecycle";
 import { EmbeddedPlayer } from "./EmbeddedPlayer";
 import { resolvePlaybackTarget } from "../../lib/embedded-player";
-import { CineSrcVideo } from "./CineSrcVideo";
 import { YouTubeVideo, youTubeControlsStay } from "./YouTubeVideo";
 import { IS_LINUX_DESKTOP } from "../../lib/platform";
 
@@ -1949,20 +1948,6 @@ export default function Player({
             setSettingsPage("server");
             setMenu(true);
           } : undefined}
-        />
-      ) : inAppPlayer && current?.target?.type === "embed" && current.target.provider === "cinesrc" ? (
-        <CineSrcVideo
-          key={`${url}:${source}:${sourceRetryKey}`}
-          ref={video}
-          url={current.src}
-          title={isMediaOnly ? animeName : `${animeName}, episode ${episode.number}`}
-          poster={data?.poster}
-          hasSubtitles={Boolean(current.subtitles?.length)}
-          lines={externalSubtitle ? loadedTranscriptCues : []}
-          onToggle={() => {
-            if (!latestLocked.current && pointerType.current !== "touch") toggle();
-          }}
-          onTrouble={() => setOwnControls(current.src)}
         />
       ) : inAppPlayer && current?.target?.type === "embed" ? (
         <YouTubeVideo

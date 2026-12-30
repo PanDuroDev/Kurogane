@@ -15,9 +15,8 @@ export function writeAppControlsPreference(enabled: boolean): void {
 
 /**
  * The players that offer to be controlled from the page around them, without
- * controls of their own. Not vidfast.vc, which obeys only sites it knows, nor
- * ani.pm, whose rules ask that nothing covers its player.
+ * controls of their own. Not vidfast.vc, which obeys only sites it knows.
  */
 export function takesAppControls(target: EmbeddedPlaybackTarget): boolean {
-  return (target.provider === "youtube" || target.provider === "cinesrc") && isAllowedEmbeddedPlayerTarget(target);
+  return target.provider === "youtube" && isAllowedEmbeddedPlayerTarget(target);
 }

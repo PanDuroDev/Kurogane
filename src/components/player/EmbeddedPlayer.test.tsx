@@ -188,15 +188,11 @@ describe("EmbeddedPlayer", () => {
     expect(onProgress).toHaveBeenLastCalledWith(91, 600);
   });
 
-  it.each(["vidfast", "cinesrc"] as const)(
-    "leaves %s unsandboxed because it refuses sandboxed frames",
-    (provider) => {
-      const url = provider === "vidfast" ? "https://vidfast.vc/movie/1" : "https://cinesrc.st/embed/movie/1";
-      renderPlayer({ target: { type: "embed", provider, url } });
-      const frame = screen.getByTitle("Example, episode 1") as HTMLIFrameElement;
-      expect(frame.getAttribute("sandbox")).toBeNull();
-    },
-  );
+  it("leaves VidFast unsandboxed because it refuses sandboxed frames", () => {
+    renderPlayer({ target: { type: "embed", provider: "vidfast", url: "https://vidfast.vc/movie/1" } });
+    const frame = screen.getByTitle("Example, episode 1") as HTMLIFrameElement;
+    expect(frame.getAttribute("sandbox")).toBeNull();
+  });
 
   it("clearly rejects a host that is not on the allowlist", () => {
     renderPlayer({

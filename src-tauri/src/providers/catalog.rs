@@ -107,7 +107,7 @@ mod tests {
     fn players_of_one_provider_are_not_open_to_the_others() {
         assert_eq!(embed_group("voe.sx"), Some("filehost"));
         assert_eq!(embed_group("www.youtube-nocookie.com"), Some("youtube"));
-        for host in ["cinesrc.st", "vidfast.vc", "player.vidmario.net", "attacker.voe.sx", "unknown.example"] {
+        for host in ["vidfast.vc", "player.vidmario.net", "attacker.voe.sx", "unknown.example"] {
             assert_eq!(embed_group(host), None, "{host}");
         }
     }

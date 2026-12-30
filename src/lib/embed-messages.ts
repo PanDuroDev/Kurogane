@@ -2,7 +2,7 @@ import type { EmbeddedPlaybackTarget } from "./embedded-player";
 import { isRecord } from "./values.ts";
 
 /*
- * What CNo's and PressPlayZ's embedded players say of themselves. None of them speaks Player.js,
+ * What PressPlayZ's embedded players say of themselves. None of them speaks Player.js,
  * and each has its own words for the same few things.
  */
 
@@ -12,11 +12,6 @@ export type EmbedMessage =
 
 /** The players that say so in their own words; the others speak Player.js. */
 const READERS: Record<string, (message: Record<string, unknown>) => EmbedMessage | null> = {
-  cinesrc: (message) => {
-    const event = typeof message.type === "string" && message.type.startsWith("cinesrc:") ? message.type.slice(8) : "";
-    // An error is not the end: it goes on to another of its own servers.
-    return event === "loadedmetadata" ? { type: "ready" } : common(event, message);
-  },
   vidfast: (message) => {
     if (message.type !== "PLAYER_EVENT" || !isRecord(message.data)) return null;
     const { event, stage, fatal } = message.data;
@@ -29,12 +24,6 @@ const READERS: Record<string, (message: Record<string, unknown>) => EmbedMessage
     // start further on would be lost then.
     if (message.type !== "PLAYER_EVENT" || !isRecord(message.data) || !(Number(message.data.duration) > 0)) return null;
     return common(message.data.event, message.data);
-  },
-  ani: (message) => {
-    if (message.ns !== "anipm.player") return null;
-    if (message.event === "loaded" || message.event === "ready") return { type: "ready" };
-    if (message.event === "error") return { type: "error" };
-    return common(message.event, isRecord(message.data) ? message.data : {});
   },
 };
 
@@ -64,21 +53,13 @@ export function embedAddress(target: EmbeddedPlaybackTarget, startAt: number): s
   const url = new URL(target.url);
   const from = startAt >= 1 ? String(Math.floor(startAt)) : "";
   // The next episode is the app's to open: inside the frame it would be saved as this one.
-  if (target.provider === "cinesrc") {
-    url.searchParams.set("autonext", "false");
-    if (from) {
-      url.searchParams.set("t", from);
-      url.searchParams.set("continueprompt", "false");
-    }
-  } else if (target.provider === "vidfast") {
+  if (target.provider === "vidfast") {
     url.searchParams.delete("autoNext");
     url.searchParams.delete("nextButton");
     if (from) url.searchParams.set("startAt", from);
   } else if (target.provider === "vidmario") {
     url.searchParams.set("autonext", "false");
     url.searchParams.set("showNextEpisode", "false");
-  } else if (from) {
-    url.searchParams.set("start", from);
   }
   return url.toString();
 }

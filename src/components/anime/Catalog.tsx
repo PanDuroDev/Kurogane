@@ -13,7 +13,7 @@ import { getPreference } from "../../lib/preferences";
 import { filterFromRememberedVerdicts, filterLabeledAdultItems } from "../../lib/content-visibility";
 import { canonicalAnimeUrlFromEpisode } from "../../lib/continue-watching";
 import { animeUrlForEpisode } from "../../lib/episode-url";
-import { knownProvider } from "../../lib/provider-definitions";
+import { knownProvider, retiredProviderNotice } from "../../lib/provider-definitions";
 import { DEFAULT_PROVIDER_ID } from "../../lib/provider-selection";
 import { animeSlugFromUrl } from "../../lib/routes";
 import { usePersonalLibrary } from "../../lib/use-personal-library";
@@ -310,6 +310,7 @@ function AnimeCard({ item, open, library, shelf = false, watched, onRemove, chil
         className={shelf ? "rail-card" : "card"}
         type="button"
         disabled={!isOpenableProvider(item.providerId ?? mediaIdentityFromUrl(item.url).providerId)}
+        title={retiredProviderNotice(item.providerId, item.url) ?? undefined}
         onClick={() => { closeMenu(); open(); }}
       >
         <Poster art={<Img src={item.image} />} badge={item.episode ? `EP ${item.episode}` : null} name={item.name} percent={percent} />

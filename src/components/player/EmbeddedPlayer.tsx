@@ -218,7 +218,7 @@ function PlayerJsEmbed({
     loadTimer.current = window.setTimeout(handleFrameFailure, LOAD_LIMIT_MS);
     // Shared file hosts (TopCinema, ArabSeed servers) post Player.js messages
     // from an opaque sandbox.
-    // Vidfast, CineSrc, ani.pm and VidMario refuse sandboxed frames / controls, so they run
+    // VidFast and VidMario refuse sandboxed frames / controls, so they run
     // unsandboxed in their own origin. The Rust navigation guard stops them
     // from navigating the app window itself.
     const expectedOrigin = sandboxed ? "null" : new URL(target.url).origin;

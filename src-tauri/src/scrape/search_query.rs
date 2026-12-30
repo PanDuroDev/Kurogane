@@ -60,7 +60,7 @@ pub(super) fn arabic_spelling_variant(query: &str) -> Option<String> {
 /// in "العمالقه" → "العمالقة"; a word-initial ا that carries hamza, as in
 /// "اكاديمية" → "أكاديمية"). Folding alone cannot reach a catalogue that
 /// stores only the formal spelling.
-pub(super) fn arabic_spelling_variants(query: &str) -> Vec<String> {
+pub(crate) fn arabic_spelling_variants(query: &str) -> Vec<String> {
     let mut variants = Vec::new();
     let mut push = |candidate: String| {
         if candidate != query && !variants.contains(&candidate) {
@@ -134,52 +134,6 @@ fn words(text: &str) -> Vec<&str> {
     text.split(' ').filter(|word| !word.is_empty()).collect()
 }
 
-/// The words of a query without what sites keep beside a title: its type
-/// ("فيلم"), its season or episode and, at the end, its year, which comes back
-/// apart. `None` when nothing of the kind is there, or nothing else is.
-pub(crate) fn title_only(query: &str) -> Option<(String, Option<u32>)> {
-    const TYPES: &[&str] = &["فيلم", "مسلسل", "انمي", "movie", "film", "series", "anime", "مترجم", "مترجمه", "مدبلج", "مدبلجه"];
-    const PARTS: &[&str] = &["season", "episode", "الموسم", "موسم", "الحلقه", "حلقه"];
-    let text = clean(query);
-    let all: Vec<&str> = text.split(' ').filter(|word| !word.is_empty()).collect();
-    let folded: Vec<String> = all.iter().map(|word| match_text(word)).collect();
-    let is_number = |word: &str| !word.is_empty() && word.chars().all(|digit| digit.is_ascii_digit());
-    let mut kept = Vec::new();
-    let mut index = 0;
-    while index < all.len() {
-        let word = folded[index].as_str();
-        let next = folded.get(index + 1).map(String::as_str);
-        let ordinal = next.is_some_and(|next| {
-            // "الثاني", "الثانيه"; never a word of the title, which would follow the season's number.
-            ["الاول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر", "الاخير"]
-                .iter()
-                .any(|ordinal| next == *ordinal || next.strip_suffix('ه') == Some(*ordinal))
-        });
-        if PARTS.contains(&word) && (ordinal || next.is_some_and(is_number)) {
-            index += 2;
-            continue;
-        }
-        let short = word.strip_prefix('s').is_some_and(|rest| {
-            let mut parts = rest.splitn(2, 'e');
-            parts.next().is_some_and(is_number) && parts.next().is_none_or(is_number)
-        });
-        if !short && !TYPES.contains(&word) {
-            kept.push(index);
-        }
-        index += 1;
-    }
-    let year = kept
-        .last()
-        .filter(|_| kept.len() > 1)
-        .and_then(|last| folded[*last].parse::<u32>().ok())
-        .filter(|year| (1900..=2100).contains(year));
-    if year.is_some() {
-        kept.pop();
-    }
-    (!kept.is_empty() && kept.len() < all.len())
-        .then(|| (kept.iter().map(|index| all[*index]).collect::<Vec<_>>().join(" "), year))
-}
-
 /// How well a title answers a query: the whole query as a phrase, then how
 /// many of its words the title contains.
 fn relevance(query: &str, name: &str) -> (bool, usize) {
@@ -220,19 +174,6 @@ fn without_year(name: &str) -> &str {
         .and_then(|name| name.rsplit_once(" ("))
         .filter(|(_, year)| year.len() == 4 && year.chars().all(|digit| digit.is_ascii_digit()))
         .map_or(name, |(title, _)| title)
-}
-
-/// Whether a result found for an English title (the fallback for an Arabic
-/// query) is that title at all: it must share a distinctive word with it.
-/// Some sites answer any search with their nearest guesses, so "Al Hayba"
-/// brought back unrelated anime.
-pub(super) fn matches_title(title: &str, name: &str) -> bool {
-    let (title, name) = (match_text(title), match_text(name));
-    let name_words = words(&name);
-    words(&title)
-        .into_iter()
-        .filter(|word| word.chars().count() >= 3 && !FILLER_WORDS.contains(word))
-        .any(|word| name_words.contains(&word))
 }
 
 /// Whether a title has every telling word of a query, the last one perhaps
@@ -402,35 +343,6 @@ mod tests {
     }
 
     #[test]
-    fn a_title_is_found_among_its_type_season_and_year() {
-        let title = title_only;
-        let some = |title: &str, year| Some((title.to_owned(), year));
-        assert_eq!(title("فيلم العراب"), some("العراب", None));
-        assert_eq!(title("صراع العروش الموسم 2"), some("صراع العروش", None));
-        assert_eq!(title("صراع العروش الموسم الثانية الحلقة 3"), some("صراع العروش", None));
-        assert_eq!(title("breaking bad season 2"), some("breaking bad", None));
-        assert_eq!(title("Breaking Bad S02E05"), some("Breaking Bad", None));
-        assert_eq!(title("Dune 2021"), some("Dune", Some(2021)));
-        // Nothing beside a title, or nothing but it.
-        assert_eq!(title("Dune"), None);
-        assert_eq!(title("1917"), None);
-        assert_eq!(title("season"), None);
-        assert_eq!(title("movie"), None);
-        assert_eq!(title("Ocean's 11"), None);
-    }
-
-    #[test]
-    fn english_fallback_keeps_only_results_naming_the_title() {
-        assert!(matches_title("The Dark Knight", "فيلم The Dark Knight 2008 مترجم"));
-        assert!(matches_title("Attack on Titan", "انمي Attack on Titan الموسم الرابع"));
-        assert!(matches_title("Naruto Shippuden", "Naruto"));
-        assert!(!matches_title("Al Hayba", "Shingeki no Kyojin: The Final Season"));
-        assert!(!matches_title("Al Hayba: The Movie", "Free! Movie 4: The Final Stroke"));
-        // Filler words alone are no match.
-        assert!(!matches_title("The Dark Knight", "The Office"));
-    }
-
-    #[test]
     fn latin_titles_lose_their_accents() {
         assert_eq!(plain_latin("Naruto Shippūden"), "Naruto Shippuden");
         assert_eq!(plain_latin("Pokémon"), "Pokemon");
@@ -443,7 +355,7 @@ mod live_tests {
     #[ignore = "requires live providers"]
     async fn live_arabic_queries_fall_back_to_english_titles() {
         for (provider, query) in [("arabseed", "ناروتو"), ("topcinema", "فارس الظلام"), ("arabseed", "فارس الظلام"), ("akwam", "اكاديمية")] {
-            let found = crate::scrape::search(query.to_owned(), Some(provider.to_owned()), None).await.expect("search runs");
+            let found = crate::scrape::search(query.to_owned(), Some(provider.to_owned())).await.expect("search runs");
             eprintln!("{provider} [{query}] -> {} {:?}", found.len(), found.iter().take(3).map(|card| card.name.clone()).collect::<Vec<_>>());
         }
     }
@@ -466,12 +378,12 @@ mod live_tests {
             Some(list) => list.split('|').collect(),
             None => queries.to_vec(),
         };
-        let providers = std::env::var("SEARCH_PROVIDERS").unwrap_or_else(|_| "anime3rb,cno,topcinema,akwam,arabseed".into());
+        let providers = std::env::var("SEARCH_PROVIDERS").unwrap_or_else(|_| "anime3rb,topcinema,akwam,arabseed".into());
         for provider in providers.split(',') {
             let adapter = crate::providers::resolve(Some(provider)).expect("provider");
             for &query in &queries {
                 let raw = adapter.search(super::clean(query)).await;
-                let full = crate::scrape::search(query.to_owned(), Some(provider.to_owned()), None).await;
+                let full = crate::scrape::search(query.to_owned(), Some(provider.to_owned())).await;
                 let show = |result: &Result<Vec<crate::scrape::Card>, String>| match result {
                     Ok(cards) => format!("{} {:?}", cards.len(), cards.iter().take(5).map(|card| card.name.clone()).collect::<Vec<_>>()),
                     Err(error) => format!("ERR {}", error.chars().take(90).collect::<String>()),

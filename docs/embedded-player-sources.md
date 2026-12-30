@@ -71,7 +71,7 @@ origin and that exact frame. It starts where the episode was left, saves
 progress and moves on to the next episode. A video whose channel only allows it
 on YouTube's site gets a button that opens it there.
 
-CineSrc, VidFast, ani.pm and VidMario do not start in a sandbox, so their
+VidFast and VidMario do not start in a sandbox, so their
 frames have none. They come from the code of the providers named in `embeds`,
 never from a link on a page. The navigation guard keeps them from moving the app's
 window. VidMario (`player.vidmario.net`) documents its events and `SET_TIME`, which

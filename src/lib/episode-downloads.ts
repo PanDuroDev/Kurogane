@@ -8,7 +8,7 @@ import { mediaIdentityFromUrl, providerIdFromUrl, sameMediaIdentity } from "./me
 import { unframe } from "./music-api";
 import { currentProviderUrl, knownProvider } from "./provider-definitions";
 import { DEFAULT_PROVIDER_ID } from "./provider-selection";
-import { keptStreamUrl } from "./cno-media-loader";
+import { keptStreamUrl } from "./rust-media-loader";
 import { IS_IOS } from "./platform";
 import { DOWNLOADS_MOVED_EVENT, episodeRecords as transaction } from "./profile-downloads";
 import { errorText } from "./text.ts";

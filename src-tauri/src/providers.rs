@@ -8,7 +8,6 @@ use std::pin::Pin;
 use std::sync::OnceLock;
 use tauri::AppHandle;
 
-pub mod cno;
 pub(crate) mod akwam;
 pub(crate) mod arabseed;
 pub(crate) mod catalog;
@@ -495,7 +494,6 @@ struct OptionalProvider {
 /// It is also the order of provider-catalog.json. See [`ProviderAdapter`] for
 /// how to add one.
 const OPTIONAL_PROVIDERS: &[OptionalProvider] = &[
-    OptionalProvider { id: "cno", flag: cno::ENABLE_FLAG, adapter: || Box::new(cno::CnoAdapter) },
     OptionalProvider { id: "topcinema", flag: topcinema::ENABLE_FLAG, adapter: || Box::new(topcinema::TopCinemaAdapter) },
     OptionalProvider { id: "akwam", flag: akwam::ENABLE_FLAG, adapter: || Box::new(akwam::AkwamAdapter) },
     OptionalProvider { id: "arabseed", flag: arabseed::ENABLE_FLAG, adapter: || Box::new(arabseed::ArabSeedAdapter) },
@@ -616,8 +614,8 @@ mod contract_tests {
     fn disabled_optional_providers_are_unavailable_not_unknown() {
         let registry = build_registry(|_| false);
         assert_eq!(
-            registry.get("cno").err().as_deref(),
-            Some("Provider unavailable: 'cno'")
+            registry.get("topcinema").err().as_deref(),
+            Some("Provider unavailable: 'topcinema'")
         );
         assert_eq!(
             registry.get("not-a-provider").err().as_deref(),
@@ -921,7 +919,7 @@ mod contract_tests {
     #[test]
     fn posters_route_to_the_provider_that_owns_their_host() {
         let all = build_registry(|_| true);
-        assert_eq!(all.image_provider("image.tmdb.org"), Some(cno::CNO_PROVIDER_ID));
+        assert_eq!(all.image_provider("image.tmdb.org"), Some(youtube::YOUTUBE_PROVIDER_ID));
         assert_eq!(all.image_provider("topcineema.co"), Some(topcinema::TOPCINEMA_PROVIDER_ID));
         // A poster saved before the site moved.
         assert_eq!(all.image_provider("topcineema.com"), Some(topcinema::TOPCINEMA_PROVIDER_ID));
