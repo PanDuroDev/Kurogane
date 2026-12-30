@@ -1,0 +1,486 @@
+/* ---------- Where things sit ----------
+   Artwork first, then the title and what to do with it, then the list.
+   Loaded last: only places and sizes, on top of every page's own look. */
+
+/* ── The whole width ────────────────────────────────────────────────── */
+/* The scroll bar's own strip is already empty beside the page. */
+.app.app[data-tauri-windows="true"]:not([data-shell="phone"]) #main-content { padding-inline-end: 4px; }
+/* Shelves run to both edges of the page. */
+html body .app[data-tauri-windows="true"]:not([data-shell="phone"]) .rail-scroll { margin-inline-end: -4px; padding-inline-end: 4px; }
+.app[data-tauri-windows="true"]:not([data-shell="phone"]) .music-shelf { --shelf-bleed-end: 4px; }
+/* Settings and the account: as many columns as there is room for. */
+html body .settings-page.settings-page { width: 100%; max-width: none; }
+@media (min-width: 1000px) {
+  html body .settings-page.settings-page { display: block; columns: 500px; column-gap: 20px; orphans: 1; widows: 1; }
+  /* Few sections there: two columns fill the page. */
+  html body .settings-page.account-manage { columns: 500px 2; }
+  .settings-page > * { margin-block-end: 24px; }
+  .settings-page > .settings-intro { column-span: all; }
+  /* In one piece, so that a menu opened inside it stays whole. */
+  .settings-page > :not(.settings-intro) { display: inline-block; width: 100%; vertical-align: top; }
+}
+
+/* ── First page: the spotlight ──────────────────────────────────────── */
+html body .home-page .home-spotlight {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  min-height: min(48vh, 480px);
+  padding: 40px;
+}
+html body .home-page .home-spotlight.is-loading { min-height: min(48vh, 480px); }
+/* The picture fills the end of the box and fades into the words. */
+.home-page .home-spotlight .home-spotlight-poster {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: -1;
+  width: 58%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 62%);
+  mask-image: linear-gradient(to right, transparent, #000 62%);
+}
+.home-page .home-spotlight.has-banner .home-spotlight-poster { display: none; }
+.home-page .home-spotlight .home-spotlight-poster img { object-position: 50% 28%; }
+.home-page .home-spotlight .home-spotlight-copy { max-width: 520px; }
+html body .home-page .home-spotlight .home-spotlight-actions { flex-wrap: nowrap; }
+html body .home-page .home-spotlight .home-spotlight-actions > .primary { flex: 0 1 220px; justify-content: center; }
+html body .home-page .home-spotlight .home-spotlight-actions > .ghost {
+  flex: 0 0 44px;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--radius-card);
+}
+html body .home-page .home-spotlight .home-spotlight-actions > .primary { min-height: 44px; }
+
+.home-spotlight-dots {
+  position: absolute;
+  inset-inline-end: 28px;
+  bottom: 28px;
+  display: flex;
+}
+html body .home-spotlight-dots > button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+html body .home-spotlight-dots > button::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, .5);
+  transition: width var(--motion-fast) ease;
+}
+html body .home-spotlight-dots > button[aria-current]::before { width: 18px; background: #fff; }
+
+@media (max-width: 600px) {
+  /* The page reaches the screen's edges, so a picture can too. */
+  html body .app[data-shell="phone"] #main-content:has(> .home-page, > .watch-page) {
+    margin-inline: calc(-1 * var(--app-gutter));
+    padding-inline: var(--app-gutter);
+  }
+  /* The artwork starts at the top of the screen, under the search field. */
+  .home-page { display: flex; flex-direction: column; }
+  html body .home-page > .catalog-page-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  html body .home-page .home-spotlight,
+  html body .home-page .home-spotlight.is-loading {
+    order: -1;
+    justify-items: center;
+    min-height: 60vh;
+    min-height: 60svh;
+    margin: calc(-1 * var(--bar-height) - env(safe-area-inset-top, 0px) - 4px) calc(-1 * var(--app-gutter)) 0;
+    padding: 0 20px 12px;
+    border-radius: 0;
+    box-shadow: none;
+    text-align: center;
+  }
+  .home-page .home-spotlight .home-spotlight-poster {
+    display: block;
+    inset: 0;
+    width: 100%;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .home-page .home-spotlight .home-spotlight-poster::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(to bottom, rgba(0, 0, 0, .55), transparent 22%),
+      linear-gradient(to top, var(--bg) 0, color-mix(in srgb, var(--bg) 78%, transparent) 26%, transparent 62%);
+  }
+  .home-page .home-spotlight .home-spotlight-copy { justify-items: center; width: 100%; }
+  .home-page .home-spotlight :is(.home-spotlight-eyebrow, .home-spotlight-synopsis) { display: none; }
+  .home-page .home-spotlight h2 { width: 100%; text-align: center; }
+  .home-page .home-spotlight .home-spotlight-facts { justify-content: center; }
+  html body .home-page .home-spotlight .home-spotlight-actions { width: 100%; }
+  html body .home-page .home-spotlight .home-spotlight-actions > .primary { flex: 1 1 auto; }
+  .home-spotlight-dots { position: static; }
+  :root[data-theme="light"] .home-page .home-spotlight .home-spotlight-poster::after {
+    background:
+      linear-gradient(to bottom, color-mix(in srgb, var(--bg) 85%, transparent), transparent 24%),
+      linear-gradient(to top, var(--bg) 0, color-mix(in srgb, var(--bg) 78%, transparent) 26%, transparent 62%);
+  }
+  /* The gradient ends in the page's colour, so the words follow the theme. */
+  :root[data-theme="light"] .home-page .home-spotlight :is(h2, .home-spotlight-facts span) { color: var(--text); }
+  :root[data-theme="light"] .home-page .home-spotlight :is(.home-spotlight-facts span, .ghost) { background: color-mix(in srgb, var(--text) 12%, transparent); }
+  :root[data-theme="light"] .home-page .home-spotlight .ghost { color: var(--text); }
+  :root[data-theme="light"] .home-spotlight-dots > button::before { background: color-mix(in srgb, var(--text) 40%, transparent); }
+  :root[data-theme="light"] .home-spotlight-dots > button[aria-current]::before { background: var(--text); }
+}
+@media (max-height: 480px) and (min-width: 601px) {
+  html body .home-page .home-spotlight { min-height: 220px; padding: 20px; }
+}
+
+/* ── Continue watching: wide pictures, the title under them ─────────── */
+.rail.is-wide .rail-item { flex-basis: 264px; width: 264px; }
+html body .rail.is-wide .rail-card .poster {
+  display: grid;
+  aspect-ratio: auto;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html body .rail.is-wide .rail-card .poster::before,
+html body .rail.is-wide .rail-card .poster::after { display: none; }
+html body .rail.is-wide .poster > :is(img, .image-placeholder, .image-fallback) {
+  position: relative;
+  grid-area: 1 / 1;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-card);
+}
+.rail.is-wide .poster > img { object-position: 50% 25%; }
+.rail.is-wide .poster > .pbar { position: relative; grid-area: 1 / 1; align-self: end; margin: 0 10px 8px; overflow: hidden; border-radius: var(--radius-pill); }
+.rail.is-wide .poster-caption { position: static; grid-area: 2 / 1; min-width: 0; flex-direction: column-reverse; gap: 2px; padding: 9px 2px 0; }
+html body .rail.is-wide .rail-card .poster-caption .card-name {
+  width: 100%;
+  color: var(--text);
+  text-shadow: none;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+  overflow: hidden;
+}
+html body .home-page .rail.is-wide .poster-caption .badge {
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+@media (max-width: 600px) {
+  .rail.is-wide .rail-item { flex-basis: 61vw; width: 61vw; }
+}
+
+/* ── Title page: the title beside its episodes ──────────────────────── */
+.anime-page .ep-card.is-sidebar .ep-thumb { flex-basis: 124px; }
+
+/* Play on a line of its own, and the lists under it: a picture over a word. */
+html body .anime-page .anime-head.is-spotlight .anime-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html body .anime-page .anime-head.is-spotlight .anime-actions > .primary { grid-column: 1 / -1; min-height: 46px; }
+html body .anime-page .anime-head.anime-head.anime-head .anime-actions > :is(.watchlist-toggle, .anime-favorite):not(#__overlay) {
+  flex-direction: column;
+  gap: 5px;
+  min-height: 60px;
+  border-radius: var(--radius-card);
+  font-size: var(--font-size-sm);
+}
+html body .anime-page .anime-head.anime-head.anime-head .anime-actions > :is(.watchlist-toggle, .anime-favorite) > svg { width: 20px; height: 20px; }
+
+/* One video and no list beside it: the box is wide, its buttons are not. */
+@media (min-width: 601px) {
+  html body .anime-page:not(:has(> .episodes:not(.is-single))) .anime-head.is-spotlight .anime-actions { max-width: 460px; }
+}
+@container anime-content (min-width: 900px) {
+  .anime-page > .episodes:not(.is-single) { margin: 0; }
+}
+@media (min-width: 1100px) and (min-height: 481px) {
+  .anime-page:has(> .episodes:not(.is-single)) {
+    display: grid;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    column-gap: 28px;
+  }
+  .anime-page:has(> .episodes:not(.is-single)) > * { grid-column: 1 / -1; min-width: 0; }
+  .anime-page:has(> .episodes:not(.is-single)) > .anime-head { grid-column: 1; margin: 0; }
+  /* As tall as the title beside it; the list scrolls inside. */
+  html body .anime-page > .episodes:not(.is-single) {
+    display: flex;
+    flex-direction: column;
+    grid-column: 2;
+    min-height: 640px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    contain: size;
+  }
+  .anime-page > .episodes:not(.is-single) > .ep-grid {
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+  html body .anime-page:has(> .episodes:not(.is-single)) > .anime-head.is-spotlight {
+    grid-template-columns: minmax(120px, 34%) minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto auto auto;
+    grid-template-areas:
+      "poster title"
+      "poster meta"
+      "actions actions"
+      "desc desc"
+      "facts facts";
+    align-content: start;
+    min-height: 640px;
+  }
+  html body .anime-page:has(> .episodes:not(.is-single)) > .anime-head.is-spotlight h1 { font-size: clamp(22px, 2vw, 30px); }
+  .anime-page:has(> .episodes:not(.is-single)) > .anime-head.is-spotlight .anime-extra-meta .anime-extra-meta-item { flex-basis: 30%; }
+  .anime-page:has(> .episodes:not(.is-single)) > .anime-head.is-spotlight .desc { -webkit-line-clamp: 8; line-clamp: 8; }
+}
+@media (max-width: 600px) {
+  html body .anime-page .anime-head.is-spotlight {
+    grid-template-areas:
+      "poster title"
+      "poster meta"
+      "actions actions"
+      "desc desc"
+      "facts facts";
+  }
+}
+
+/* ── Watch page: the video first, then what it is and where to go ───── */
+html body .watch-page { padding-top: 0; }
+.watch-main { position: relative; }
+html body .app .watch-main > .watch-back.back {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, .42);
+  color: #fff;
+  transition: opacity .18s ease;
+}
+html body .app .watch-main > .watch-back.back svg { transform: rotate(180deg); fill: currentColor; }
+/* It comes and goes with the video's own controls. */
+.watch-main:has(> .player.hide) > .watch-back:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.watch-main:has(> .player:is(.theater, .is-native-fullscreen, :fullscreen)) > .watch-back { display: none !important; }
+html[data-anime3rb-cinema="true"] :is(.watch-back, .watch-nav) { display: none !important; }
+/* Another site's player has its own title in that corner. */
+html body .app .watch-main:has(> .player.is-embedded) > .watch-back.back { position: static; margin-bottom: 8px; background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+
+html body .watch-main > .watch-bar { min-height: 0; margin: 14px 0 12px; padding: 0 2px; background: none; box-shadow: none; }
+.watch-main > .watch-bar .watch-title h1 { font-size: 22px; }
+.watch-main > .watch-bar .watch-title > span { font-size: var(--font-size-sm); }
+html body .app .watch-main > .watch-nav.watch-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+html body .app .watch-page .watch-main > .watch-nav.watch-nav > button:is(.ghost, .primary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+}
+html body .app .watch-main > .watch-nav.watch-nav > button + button::before { display: none; }
+html body .app .watch-page .watch-main > .watch-nav.watch-nav > .ghost { background: color-mix(in srgb, var(--text) 10%, transparent); }
+html body .watch-main > .watch-nav .watch-nav-label { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+
+html body .watch-layout { row-gap: 16px; }
+html body .watch-layout > .watch-details { align-self: start; margin: 0; }
+@container watch-content (min-width: 880px) {
+  .watch-layout:not(.is-single) { grid-template-rows: auto 1fr; }
+  .watch-layout:not(.is-single) > .watch-side { grid-column: 2; grid-row: 1 / span 2; }
+}
+/* In one column the episodes come before the story. */
+@container watch-content (max-width: 879px) {
+  .watch-layout > .watch-side { order: 1; }
+  .watch-layout > .watch-details { order: 2; }
+}
+/* Phones: the video runs from edge to edge at the very top. */
+@media (max-width: 600px) {
+  html body .app[data-shell="phone"] .watch-page { margin-top: -10px; }
+  html body .app .watch-page .watch-main > .player:not(.theater, .is-native-fullscreen, :fullscreen),
+  html body .app .watch-page .watch-main > .player:not(.theater, .is-native-fullscreen, :fullscreen) > :not(button) {
+    border-radius: 0;
+  }
+  html body .app .watch-page .watch-main > .player:not(.theater, .is-native-fullscreen, :fullscreen) {
+    width: auto;
+    margin-inline: calc(-1 * var(--app-gutter));
+    border-radius: 0;
+  }
+  .watch-main > .watch-player-skeleton { width: auto; margin-inline: calc(-1 * var(--app-gutter)); border-radius: 0; }
+  html body .app .watch-main > .watch-back.back { top: 6px; left: calc(6px - var(--app-gutter)); width: 44px; min-width: 44px; height: 44px; min-height: 44px; background: none; }
+}
+
+/* ── Player with a mouse: play in the middle, one line at the bottom ── */
+@media (hover: hover) and (pointer: fine) and (min-width: 601px) {
+  .player:not(.is-embedded) .controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    align-items: center;
+    background:
+      linear-gradient(to top, rgba(0, 0, 0, .5) 0, rgba(0, 0, 0, .2) 54px, transparent 90px),
+      linear-gradient(to bottom, rgba(0, 0, 0, .45), transparent 84px);
+  }
+  .player .controls > .pills { grid-column: 1 / -1; }
+  .player:not(.is-embedded) .controls .scrub > .time { display: block; }
+  .player:not(.is-embedded) .controls .row > .clock { display: none; }
+  .player .controls :is(.play-toggle) { display: none; }
+  .player:not(.is-embedded) .controls .player-tools { position: absolute; top: 10px; right: 10px; }
+  .player:not(.is-embedded) .controls .settings { position: relative; }
+  .player:not(.is-embedded) .controls .panel { top: calc(100% + 4px); right: 0; bottom: auto; max-height: min(70dvh, 440px); transform-origin: top right; }
+
+  .player.is-playing:not(.hide):not(.is-buffering):not(.is-locked) .center { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%); }
+  .player .center { z-index: 4; width: 68px; height: 68px; }
+  .player.has-open-menu .center { z-index: 2; }
+  .player .controls :is(.seek-back, .seek-forward) {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 48px;
+    height: 48px;
+    margin: -24px 0 0 -24px;
+    background: rgba(30, 30, 32, .45);
+  }
+  .player .controls :is(.seek-back, .seek-forward) svg { width: 26px; height: 26px; }
+  .player .controls .seek-back { transform: translateX(-92px); }
+  .player .controls .seek-forward { transform: translateX(92px); }
+}
+
+/* ── Library: Downloads first, then the lists as tiles ──────────────── */
+.library-page > .library-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  overflow: visible;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.library-links > .library-row { border: 0; border-radius: var(--radius-surface); background: color-mix(in srgb, var(--text) 6%, transparent); box-shadow: inset 0 0 0 .5px var(--line); }
+.library-links > .library-row::before, .library-links > .library-row::after { display: none; }
+.library-links > .library-row:last-child { grid-column: 1 / -1; order: -1; }
+html body .library-links > .library-row:not(:last-child) .library-row-button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  align-content: space-between;
+  gap: 4px;
+  min-height: 104px;
+  padding: 14px;
+}
+.library-links > .library-row:not(:last-child) .library-row-button > svg { justify-self: start; }
+.library-links > .library-row:not(:last-child) .library-links-end > svg { display: none; }
+.library-links > .library-row:not(:last-child) .library-links-end { min-height: 1.3em; }
+
+/* ── Navigation: a narrow column, a picture over each name,
+   until it is opened or dragged wider ──────────── */
+html body .app[data-shell="desktop"][data-sidebar="small"] .app-shell > .app-sidebar { padding-inline: 8px; }
+.app[data-shell="desktop"][data-sidebar="small"] .app-shell > .app-sidebar .sidebar-group-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+html body .app[data-shell="desktop"][data-sidebar="small"] .app-shell > .app-sidebar .sidebar-groups { gap: 9px; }
+.app[data-shell="desktop"][data-sidebar="small"] .app-shell > .app-sidebar .sidebar-group + .sidebar-group { padding-top: 9px; box-shadow: inset 0 .5px 0 var(--line); }
+html body .app[data-shell="desktop"][data-sidebar="small"] .app-shell > .app-sidebar .sidebar-link {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 54px;
+  padding: 5px 2px;
+  border-radius: var(--radius-card);
+  font-size: var(--font-size-2xs);
+  text-align: center;
+}
+html body .app[data-shell="desktop"][data-sidebar="small"] .app-shell > .app-sidebar .sidebar-link svg { width: 21px; height: 21px; }
+
+.app[data-shell="desktop"] .app-shell { transition: grid-template-columns 260ms var(--ease-out); }
+.app[data-sidebar-dragging] .app-shell { transition: none; }
+.app[data-sidebar-dragging] { cursor: col-resize; user-select: none; }
+.app[data-shell="desktop"] .app-shell > .app-sidebar { overflow-x: hidden; }
+.app[data-shell="desktop"] .app-shell > .app-sidebar .sidebar-link-label { white-space: nowrap; }
+.sidebar-edge {
+  position: fixed;
+  top: var(--topbar-height);
+  bottom: 0;
+  left: calc(var(--sidebar-width) - 5px);
+  z-index: 30;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: 0;
+}
+.sidebar-edge::after {
+  content: "";
+  position: absolute;
+  inset: 0 4px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease;
+}
+.sidebar-edge:is(:hover, :focus-visible)::after,
+.app[data-sidebar-dragging] .sidebar-edge::after { opacity: .8; }
+html body .sidebar-toggle {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+}
+html body .sidebar-toggle:hover { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
+html body .sidebar-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (hover: none), (pointer: coarse) {
+  html body .sidebar-toggle { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .app[data-shell="desktop"] .app-shell { transition: none; } }

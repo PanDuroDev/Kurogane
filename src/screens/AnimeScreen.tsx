@@ -334,7 +334,7 @@ export default function AnimeScreen({
                 progress={seen.get(item.url)}
                 onPlay={onSelectEpisode}
                 onToggleWatched={(watched) => markWatched(item, watched)}
-                layout="grid"
+                layout="sidebar"
               />
             ))}
           </div>

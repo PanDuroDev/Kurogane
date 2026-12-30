@@ -36,7 +36,7 @@ assert.match(
 );
 assert.match(
   layoutCss,
-  /\.app\[data-shell="rail"\]\[data-tauri-desktop="true"\] \.app-sidebar\s*\{[^}]*grid-row:\s*2;[^}]*top:\s*var\(--rail-header-height\)/s,
+  /\.app\[data-shell="rail"\]\[data-tauri-desktop="true"\] \.app-shell > \.app-sidebar\s*\{[^}]*grid-row:\s*2;[^}]*top:\s*var\(--rail-header-height\)/s,
   "the sidebar starts below the toolbar",
 );
 // One pinned copy of the traffic lights serves every window size, so they

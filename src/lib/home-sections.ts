@@ -125,3 +125,12 @@ export function spotlightPick(items: readonly Card[], now = new Date()): Card | 
   const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
   return pool[day % pool.length];
 }
+
+/** The spotlight's titles: the day's pick, then the ones after it. */
+export function spotlightPicks(items: readonly Card[], count = 4, now = new Date()): Card[] {
+  const first = spotlightPick(items, now);
+  if (!first) return [];
+  const pool = items.filter((item) => item.url && item.name).slice(0, 8);
+  const start = pool.indexOf(first);
+  return [...pool.slice(start), ...pool.slice(0, start)].slice(0, count);
+}

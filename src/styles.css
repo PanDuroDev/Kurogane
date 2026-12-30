@@ -37,4 +37,5 @@
 @import "./styles/ui/messages.css";
 @import "./styles/ui/chips.css";
 @import "./styles/finish/small-phones.css"; /* after every size it steps down */
+@import "./styles/finish/arrangement.css"; /* where things sit; after every size and look */
 @import "./styles/ui/icon-buttons.css";

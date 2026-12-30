@@ -5,7 +5,7 @@ import {
   discoverPlans,
   genreValueForLabel,
   shelfItems,
-  spotlightPick,
+  spotlightPicks,
   type DiscoverPlan,
   type DiscoverSection,
 } from "../lib/home-sections";
@@ -235,7 +235,7 @@ function Shelves({ section, provider, open, resume, browseTo }: {
   const recentlyAdded = shown?.rails.find((rail) => rail.title === "Recently added")?.items ?? [];
   const newest = section === "anime" ? recentlyAdded : shown?.rails[0]?.items ?? [];
   if (spotlightReady && newest.length) spotlightItems.current ??= newest;
-  const spotlight = spotlightReady ? spotlightPick(spotlightItems.current ?? []) : null;
+  const spotlight = spotlightReady ? spotlightPicks(spotlightItems.current ?? []) : [];
   const shelf = (entry: DiscoverSection | undefined) => entry && (
     <DiscoverShelf key={entry.key} entry={entry} provider={provider} open={openCard} browseTo={browseTo} />
   );
@@ -249,13 +249,14 @@ function Shelves({ section, provider, open, resume, browseTo }: {
 
   return (
     <>
-      {spotlight
-        ? <HomeSpotlight item={spotlight} onOpen={(item) => open(item.url)} />
+      {spotlight.length > 0
+        ? <HomeSpotlight items={spotlight} onOpen={(item) => open(item.url)} />
         : !spotlightReady && state.status !== "error" && <div className="home-spotlight is-loading" aria-hidden="true" />}
       {/* Local Continue watching stays independent from remote catalog request state. */}
       {watching.length > 0 && (
         <Rail
           title="Continue watching"
+          wide
           items={watching}
           progress={seen}
           open={(item) => {

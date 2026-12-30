@@ -1,8 +1,7 @@
 /* ---------- Shell-level responsive integration ---------- */
 
-/* Content rules below still assume the historical 14px phone/tablet gutter. */
 @media (max-width: 760px) {
-  .app { --app-gutter: 14px; }
+  .app { --app-gutter: 10px; }
 }
 
 /* ---------- Small screens ---------- */
@@ -19,7 +18,7 @@
   .watch-title h1 { font-size: var(--font-size-lg); }
   .watch-nav { order: 2; flex: 0 0 auto; margin-inline-start: auto; }
   .watch-nav .ghost { padding: 7px 9px; font-size: var(--font-size-xs); }
-  .watch-main { min-width: 0; margin-inline: -14px; }
+  .watch-main { min-width: 0; margin-inline: calc(-1 * var(--app-gutter)); }
   .watch-main .player { width: 100%; }
   .watch-layout { grid-template-columns: 1fr; }
   .row { flex-wrap: wrap; row-gap: 4px; }

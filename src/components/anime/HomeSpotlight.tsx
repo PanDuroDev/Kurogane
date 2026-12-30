@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { animeMetadata, type AnimeMetadata, type Card } from "../../lib/api";
 import { englishOr } from "../../lib/english-text";
 import { usePersonalLibrary } from "../../lib/use-personal-library";
@@ -16,8 +16,12 @@ const STATUS_LABELS: Record<string, string> = {
 /**
  * The large featured title at the top of Home, like the spotlight banner in
  * anime streaming apps: wide artwork, title, a short synopsis and actions.
+ * With more than one title, dots or a sideways swipe go between them.
  */
-export function HomeSpotlight({ item, onOpen }: { item: Card; onOpen: (item: Card) => void }) {
+export function HomeSpotlight({ items, onOpen }: { items: Card[]; onOpen: (item: Card) => void }) {
+  const [index, setIndex] = useState(0);
+  const swipeFrom = useRef<{ x: number; y: number } | null>(null);
+  const item = items[index] ?? items[0];
   const [metadata, setMetadata] = useState<AnimeMetadata | null>(null);
   const library = usePersonalLibrary();
   const saved = watchlistAnimeForCard(item);
@@ -41,7 +45,16 @@ export function HomeSpotlight({ item, onOpen }: { item: Card; onOpen: (item: Car
   ].filter((fact): fact is string => Boolean(fact));
 
   return (
-    <section className={`home-spotlight${banner ? " has-banner" : ""}`} aria-labelledby="home-spotlight-title">
+    <section className={`home-spotlight${banner ? " has-banner" : ""}`} aria-labelledby="home-spotlight-title"
+      onTouchStart={(event) => { swipeFrom.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
+      onTouchEnd={(event) => {
+        const from = swipeFrom.current;
+        swipeFrom.current = null;
+        if (!from) return;
+        const x = event.changedTouches[0].clientX - from.x;
+        if (Math.abs(x) < 48 || Math.abs(x) < Math.abs(event.changedTouches[0].clientY - from.y)) return;
+        setIndex((index + (x < 0 ? 1 : items.length - 1)) % items.length);
+      }}>
       <div className="home-spotlight-art" aria-hidden="true">
         {banner
           ? <img src={banner} alt="" referrerPolicy="no-referrer" />
@@ -68,14 +81,23 @@ export function HomeSpotlight({ item, onOpen }: { item: Card; onOpen: (item: Car
               className="ghost"
               type="button"
               aria-pressed={inWatchlist}
+              aria-label={inWatchlist ? "In Watchlist" : "Add to Watchlist"}
+              title={inWatchlist ? "In Watchlist" : "Add to Watchlist"}
               onClick={() => (inWatchlist ? library.remove("watchlist", saved) : library.add("watchlist", saved))}
             >
-              <Icon name={inWatchlist ? "check" : "plus"} size={16} />
-              {inWatchlist ? "In Watchlist" : "Add to Watchlist"}
+              <Icon name={inWatchlist ? "check" : "plus"} size={20} />
             </button>
           )}
         </div>
       </div>
+      {items.length > 1 && (
+        <div className="home-spotlight-dots" role="group" aria-label="Spotlight titles">
+          {items.map((entry, at) => (
+            <button key={entry.url} type="button" aria-label={entry.name} aria-current={at === index ? "true" : undefined}
+              onClick={() => setIndex(at)} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

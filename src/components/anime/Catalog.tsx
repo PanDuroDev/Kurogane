@@ -414,8 +414,11 @@ export const Rail = memo(function Rail({
   progress,
   onRemove,
   onSeeAll,
+  wide = false,
 }: {
   title: string;
+  /** Wide pictures with the title under them. */
+  wide?: boolean;
   items: Card[];
   open: (item: Card) => void;
   /** Given for Continue watching: where each card was left. */
@@ -442,7 +445,7 @@ export const Rail = memo(function Rail({
   if (visibleItems.length === 0) return null;
 
   return (
-    <section className="rail">
+    <section className={wide ? "rail is-wide" : "rail"}>
       <div className="section-head rail-head">
         <h2 dir="auto" title={title}>{title}</h2>
         {onSeeAll && (

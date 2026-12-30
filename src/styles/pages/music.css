@@ -1048,9 +1048,12 @@ html:has(.now-playing) #main-content { scrollbar-width: none; }
 .music-page .rail-arrow:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
 
 .music-shelf {
-  margin: -12px -16px -20px;
-  padding: 12px 16px 24px;
-  scroll-padding-inline: 16px;
+  /* Up to the edge of the page, never past it. */
+  --shelf-bleed: min(16px, var(--app-gutter));
+  --shelf-bleed-end: var(--shelf-bleed);
+  margin: -12px calc(-1 * var(--shelf-bleed-end)) -20px calc(-1 * var(--shelf-bleed));
+  padding: 12px var(--shelf-bleed-end) 24px var(--shelf-bleed);
+  scroll-padding-inline: var(--shelf-bleed);
   scrollbar-width: none;
 }
 .music-shelf::-webkit-scrollbar { display: none; }

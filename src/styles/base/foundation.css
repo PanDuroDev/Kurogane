@@ -107,7 +107,7 @@
   --rail-width: 64px;
   --topbar-height: 52px;
   --bottom-nav-height: 56px;
-  --app-gutter: 24px;
+  --app-gutter: 12px;
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, .32);
   --shadow-dialog: 0 12px 32px rgba(0, 0, 0, .40);
   /* Motion: shared durations and curves, so every movement feels alike.

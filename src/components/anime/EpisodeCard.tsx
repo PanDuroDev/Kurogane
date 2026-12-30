@@ -196,7 +196,7 @@ export default function EpisodeCard({
   progress,
   onPlay,
   onToggleWatched,
-  layout = "grid",
+  layout = "sidebar",
   movie = false,
   thumbnailRoot,
 }: {
@@ -210,8 +210,8 @@ export default function EpisodeCard({
   progress?: Progress;
   onPlay: (number: number, seasonNumber?: number) => void;
   onToggleWatched?: (watched: boolean) => void;
-  /** `single`: one wide row, for a title with one video. */
-  layout?: "grid" | "sidebar" | "single";
+  /** `sidebar`: a row in a list; `single`: one wide row, for a title with one video. */
+  layout?: "sidebar" | "single";
   /** The video is a whole film, not a numbered episode. */
   movie?: boolean;
   thumbnailRoot?: Element | null;

@@ -29,7 +29,7 @@
 }
 
 .app[data-shell="phone"] {
-  --app-gutter: 14px;
+  --app-gutter: 10px;
 }
 
 /* ---------- Persistent sidebar and compact rail ---------- */
@@ -85,12 +85,12 @@
   color: var(--selection-text);
 }
 
-.app[data-shell="rail"] .sidebar-groups {
+.app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-groups {
   gap: var(--space-4);
 }
 
-.app[data-shell="rail"] .sidebar-group-label,
-.app[data-shell="rail"] .sidebar-link-label {
+.app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-group-label,
+.app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-link-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -102,7 +102,7 @@
   border: 0;
 }
 
-.app[data-shell="rail"] .sidebar-link {
+.app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-link {
   justify-content: center;
 }
 
@@ -157,7 +157,7 @@
   padding-inline: var(--window-chrome-space) var(--app-gutter);
 }
 
-.app[data-shell="rail"][data-tauri-desktop="true"] .app-sidebar {
+.app[data-shell="rail"][data-tauri-desktop="true"] .app-shell > .app-sidebar {
   grid-column: 1;
   grid-row: 2;
   top: var(--rail-header-height);

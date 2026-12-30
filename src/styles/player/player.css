@@ -64,15 +64,19 @@
 
 .player.theater {
   position: fixed;
-  inset: 12.5%;
+  inset: 0;
   z-index: 50;
+  width: min(75vw, 133.33vh);
+  height: min(42.1875vw, 75vh);
+  margin: auto;
   aspect-ratio: auto;
   border-radius: 0;
   overflow: hidden;
   background: transparent;
 }
 
-/* The player and video share the centered 75% cinema frame. */
+/* The player and video share the centered frame: three quarters of the screen,
+   in the video's own shape. The light behind it has the same place and size. */
 .player.theater video {
   position: relative;
   inset: auto;
@@ -82,13 +86,16 @@
 }
 
 html[data-anime3rb-cinema="true"] .ambient-glow {
-  /* Cinema mode fills the screen and frames the glow itself. */
+  /* The light comes from behind the frame, into a dark room. */
   clip-path: none;
-  inset: 12.5%;
-  width: 75vw;
-  height: 75vh;
-  height: 75dvh;
+  inset: 0;
+  width: min(75vw, 133.33vh);
+  height: min(42.1875vw, 75vh);
+  margin: auto;
+  filter: blur(90px) saturate(1.9);
+  opacity: .85;
 }
+html[data-anime3rb-cinema="true"] .app { background: #000; }
 
 html[data-anime3rb-cinema="true"],
 html[data-anime3rb-cinema="true"] body {
@@ -112,7 +119,7 @@ html[data-anime3rb-cinema="true"] .app {
 /* Hide everything around the watch page. main sits inside the shell
    (.app-shell > .app-main > main), so hiding every non-main child of .app
    used to hide the player too and leave a blank grey screen. */
-html[data-anime3rb-cinema="true"] .app > :not(.app-shell),
+html[data-anime3rb-cinema="true"] .app > :not(.app-shell, .ambient-glow),
 html[data-anime3rb-cinema="true"] .app-shell > :not(.app-main),
 html[data-anime3rb-cinema="true"] .app-main > :not(main) {
   display: none !important;
@@ -181,11 +188,11 @@ html[data-anime3rb-cinema="true"] .watch-details {
 }
 
 /* On a light page the same glow only looks like grey dirt under the text. */
-:root[data-theme="light"] .ambient-glow { opacity: .12; }
+:root[data-theme="light"]:not([data-anime3rb-cinema]) .ambient-glow { opacity: .12; }
 
 /* Phones: the canvas is already blurred (Player.tsx), so the browser only
    scales a 32x18 image. No full-screen filter or clip to redo per frame. */
-.ambient-glow[data-lite="true"] {
+html .ambient-glow.ambient-glow[data-lite="true"] {
   filter: none;
   clip-path: none;
 }

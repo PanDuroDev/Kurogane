@@ -5,6 +5,15 @@
 - **Providers that fail say why:** the site doesn't answer, shows a browser check, or has moved. A dropped connection or a server error gets one more try.
 - **Anime and Movies & TV** still show the shelves that loaded when one of a provider's sections fails.
 - **Ahwak TV works again.** The site moved to a new address; the app now follows it when it moves, and your saved titles and history stay as they were. A removed title says so, and search finds a title typed with ه for ة among other words.
+- **A new arrangement for the pages:**
+  - The first page opens with large artwork and up to four titles, which you change with the dots or a swipe. Continue watching has wide cards.
+  - On a wide window, a title's page shows its episodes beside it, in a list that scrolls on its own.
+  - On the watch page the video is first, then its name, Previous and Next, and the episodes.
+  - On computers the player has play and the 10-second jumps in the middle, settings at the top right, and one line at the bottom.
+  - The sidebar can be small, with an icon over each name, or open. Use the button by the logo, or drag its edge; the app remembers its size. On phones, the Library shows Downloads first and the lists as tiles.
+- **Pages use the whole width.** The margins at the sides are about half of what they were, on computers and phones, and Settings and the account page fill a wide window with columns.
+- **Theater mode** has its light back: the glow around the video was hidden there. The room is dark, and the frame has the video's own shape.
+- **Lyrics:** a record whose lines are all squeezed into a few seconds is no longer used, as happened with "Broken Angel" by Arash. The app takes the times from another record of the same song.
 - **For developers:** what each provider is and can do is now in one file, and [a guide](docs/adding-a-provider.md) has the steps for adding one.
 
 ## 2.0.0 — 2026-12-22

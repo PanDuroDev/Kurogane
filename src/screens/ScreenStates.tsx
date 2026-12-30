@@ -15,7 +15,7 @@ export function AnimeSkeleton() {
       <section className="episodes">
         <div className="section-head"><span className="skeleton-heading" /></div>
         <div className="ep-grid">
-          {Array.from({ length: 8 }, (_, index) => <div className="episode-grid-skeleton" key={index} />)}
+          {Array.from({ length: 8 }, (_, index) => <div className="episode-skeleton" key={index}><i /><span /></div>)}
         </div>
       </section>
     </div>
@@ -25,11 +25,12 @@ export function AnimeSkeleton() {
 export function WatchSkeleton({ onBack }: { onBack: () => void }) {
   return (
     <div className="watch-page" role="status" aria-label="Loading episode">
-      <div className="watch-bar">
-        <BackButton onClick={onBack} /><span className="skeleton-heading" />
-      </div>
       <div className="watch-layout">
-        <div className="watch-player-skeleton" />
+        <div className="watch-main">
+          <BackButton className="watch-back" onClick={onBack} />
+          <div className="watch-player-skeleton" />
+          <div className="watch-bar"><span className="skeleton-heading" /></div>
+        </div>
         <aside className="watch-side">
           <div className="section-head"><span className="skeleton-heading" /></div>
           <div className="side-list">

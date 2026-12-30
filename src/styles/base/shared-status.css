@@ -64,7 +64,6 @@
 .skeleton-action,
 .episode-skeleton i,
 .episode-skeleton span,
-.episode-grid-skeleton,
 .watch-player-skeleton,
 .schedule-loading-lines span {
   background: linear-gradient(105deg, var(--soft) 8%, var(--skeleton-highlight) 18%, var(--soft) 33%);
@@ -95,7 +94,6 @@
   .skeleton-action,
   .episode-skeleton i,
   .episode-skeleton span,
-  .episode-grid-skeleton,
   .watch-player-skeleton,
   .schedule-loading-lines span {
     animation: none;

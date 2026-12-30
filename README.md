@@ -74,9 +74,9 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 ### Anime and Movies & TV
 - Two first pages: **Anime**, and **Movies & TV** for films and series, Turkish and Arabic ones included. Each
   remembers the provider you chose.
-- **Spotlight**: a featured title that changes daily, with wide artwork, year, status, score,
-  synopsis, **Watch now** and **Add to Watchlist**.
-- **Continue watching**: one card per title, resuming the latest episode you watched.
+- **Spotlight**: up to four featured titles, starting with a different one each day, with large artwork, year,
+  status, score, **Watch now** and **Add to Watchlist**. Go between them with the dots, or with a swipe.
+- **Continue watching**: one wide card per title, resuming the latest episode you watched.
 - **Shelves**, as far as the provider has them: Latest episodes, Recently added, Top rated, New releases,
   Movies and genre collections such as Action, Romance and Comedy.
 - **Personal shelves**: Your Watchlist, Your Favorites and *Because you watched…*, which suggests
@@ -99,7 +99,8 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 ### Title page
 - A Spotlight-style header with the cover, genres, synopsis, Play, Watchlist and Favorites.
 - Year, season, studio, status and score from Kitsu.
-- An episode grid with search, 12 episodes a page, episode stills, the time left, watched markers and filler labels.
+- On a wide window the title and its episodes are side by side, and the episodes scroll on their own.
+- An episode list with search, 12 episodes a page, episode stills, the time left, watched markers and filler labels.
 - Right-click an episode (long-press on phones) to play it, mark it as watched or unwatched, or download it where
   the provider allows it.
 - Films and single-episode titles have one section instead, with play, the time left, watched and download.
@@ -108,12 +109,14 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 ### Player
 - HLS and MP4 playback, with several servers and qualities per episode, including Auto quality.
 - Subtitle and audio track selection, and a transcript panel when the source provides one.
-- On computers, playback, volume and the time are in one row at the left, with settings and full screen at the right.
+- On the watch page the video comes first, then the title with **Previous** and **Next**, and the episodes.
+- On computers, play and the 10-second jumps are in the middle of the video, settings at the top right, and the time,
+  volume and full screen in one line at the bottom.
 - Playback speed from 0.5× to 2×, theater mode (desktop), fullscreen and picture-in-picture.
 - **Skip openings, endings, recaps and previews**, optionally automatic, plus a **Next** button once
   the story is over. Both buttons can be turned off.
 - **Auto Next** (off by default) moves to the next episode when one ends.
-- **Cinematic light**: a glow from the video around the player.
+- **Cinematic light**: a glow from the video around the player, in theater mode too.
 - **Sleep mode** (off by default) dims the video and slowly lowers its volume. After a few episodes it asks if you
   are still awake, and without an answer it stops and closes the app.
 - Hover previews on the seek bar, and an app-styled right-click menu on the video.
@@ -218,6 +221,8 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 
 ### Desktop and phones
 - A frameless window with macOS-style traffic-light buttons, draggable from the top bar and sidebar.
+- A sidebar you can resize: a button by the logo makes it small, with an icon over each name, or opens it, and its edge
+  can be dragged. The app remembers its size.
 - In a window too narrow for the sidebar, a button after the window buttons opens it as a side menu from
   the left, attached to the window's edge, with the window buttons still visible above it.
 - On phones, the bottom bar sinks into the bottom edge as you scroll down and comes back as you scroll up.

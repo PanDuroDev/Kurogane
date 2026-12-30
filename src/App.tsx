@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { exit, onBackButtonPress } from "@tauri-apps/api/app";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -11,6 +11,8 @@ import MusicSearchBox from "./components/music/MusicSearchBox";
 import SearchBox from "./components/anime/SearchBox";
 import { cleanSearchText } from "./lib/search-text";
 import { IS_DESKTOP } from "./lib/ambient";
+import { SidebarEdge } from "./components/SidebarEdge";
+import { readSidebarSize, sidebarPixels, writeSidebarSize, type SidebarSize } from "./lib/sidebar-size";
 import { IS_IOS, IS_MACOS } from "./lib/platform";
 import { animeUrlForEpisode as animeUrlFor, episodeNumber } from "./lib/episode-url";
 import {
@@ -557,6 +559,11 @@ export default function App() {
   }, []);
   const accountStatus = getAccountsStatus();
   const currentAccount = accountStatus.corrupt ? null : accountStatus.current;
+  const [sidebarSize, setSidebarSize] = useState(readSidebarSize);
+  const resizeSidebar = useCallback((size: SidebarSize) => {
+    setSidebarSize(size);
+    writeSidebarSize(size);
+  }, []);
   const [navigationMenuOpen, setNavigationMenuOpen] = useState(false);
   const navigationMenuOpenRef = useRef(false);
   // Keeps the drawer on screen for its closing slide; it is hidden from
@@ -1496,6 +1503,8 @@ export default function App() {
       <div
         className="app"
         data-shell={shellMode}
+        data-sidebar={sidebarSize.open ? "open" : "small"}
+        style={{ "--sidebar-width": `${sidebarPixels(sidebarSize)}px` } as CSSProperties}
         data-tauri-desktop={IS_DESKTOP ? "true" : "false"}
         data-tauri-windows={
           IS_DESKTOP && isTauri() && /Windows/i.test(navigator.userAgent) ? "true" : "false"
@@ -1542,16 +1551,26 @@ export default function App() {
               </nav>
             </aside>
           )}
+          {shellMode === "desktop" && <SidebarEdge size={sidebarSize} onSize={resizeSidebar} />}
 
           <div className="app-main">
             {/* "deep": the whole bar moves the window, except its buttons and fields. */}
             {topbarVisible && <header className="topbar" data-tauri-drag-region="deep">
               <div className="topbar-start">
                 {IS_DESKTOP && !nativeWindowControls && <WindowControls />}
-                {/* Only where neither the sidebar nor the tab bar is there. First in
-                    the bar, before the name, where a left-to-right reader starts and
+                {shellMode === "desktop" && (
+                  <button className="sidebar-toggle" type="button"
+                    aria-label={sidebarSize.open ? "Collapse sidebar" : "Expand sidebar"}
+                    title={sidebarSize.open ? "Collapse sidebar" : "Expand sidebar"}
+                    aria-expanded={sidebarSize.open}
+                    onClick={() => resizeSidebar({ ...sidebarSize, open: !sidebarSize.open })}>
+                    <Icon name="sidebar" size={20} />
+                  </button>
+                )}
+                {/* Where there is no room for the whole sidebar: beside its icons,
+                    or in place of it. First in the bar, before the name, where a left-to-right reader starts and
                     where the menu it opens slides in from. */}
-                {shellMode === "tablet" && (phonePlace === null || phonePlace === "tab") && !gate && (
+                {(shellMode === "tablet" || shellMode === "rail") && (phonePlace === null || phonePlace === "tab") && !gate && (
                   <button ref={navigationMenuToggleRef} className="navigation-menu-toggle" type="button"
                     aria-label={navigationMenuOpen ? "Close navigation" : "Open navigation"}
                     aria-expanded={navigationMenuOpen} aria-controls="app-navigation"
