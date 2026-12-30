@@ -249,7 +249,7 @@ assert.match(
 );
 assert.match(
   finishCss,
-  /html body \.searchbox\s*\{[^}]*padding:\s*0 12px 0 4px;[^}]*border-radius:\s*var\(--radius-media\);/s,
+  /html body \.searchbox\s*\{[^}]*padding-block:\s*0;[^}]*padding-inline:\s*4px 12px;[^}]*border-radius:\s*var\(--radius-media\);/s,
   "the search bar keeps its rounded shape with an inset submit button",
 );
 assert.match(

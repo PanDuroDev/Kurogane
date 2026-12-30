@@ -1073,7 +1073,7 @@ html .ambient-glow.ambient-glow[data-lite="true"] {
 
 .player .toggle-switch.is-on .toggle-switch-thumb {
   background: var(--accent-contrast);
-  transform: translateX(calc(17px * var(--flow, 1)));
+  transform: translateX(calc(17px * var(--flow)));
 }
 
 @media (prefers-reduced-motion: reduce) {
