@@ -7,8 +7,8 @@
  */
 export type ProviderCatalog = {
   providers: readonly { id: string; mediaHosts: readonly string[] }[];
-  /** `provider`: only that provider's own code hands out these players. */
-  embeds: Readonly<Record<string, { provider?: string; hosts: readonly string[] }>>;
+  /** `providers`: only these providers' own code hands out these players. */
+  embeds: Readonly<Record<string, { providers?: readonly string[]; hosts: readonly string[] }>>;
 };
 
 export type CspPolicy = Readonly<Record<string, string>>;

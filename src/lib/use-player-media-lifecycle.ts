@@ -18,7 +18,7 @@ import {
   classifyPlaybackSource,
   hasPlaybackRequestOverrides,
 } from "./playback-source";
-import { resolvePlaybackTarget } from "./embedded-player";
+import { resolvePlaybackTarget, type EmbeddedPlaybackTarget } from "./embedded-player";
 import { episode as fetchEpisode, progressEntryFor, progressFor, saveProgress } from "./api";
 import { FLUSH_PROGRESS_EVENT, getAccountStorage, getCurrentAccountId } from "./accounts";
 import type { EpisodeData, Progress, ThumbnailData } from "./api";
@@ -45,7 +45,6 @@ import {
   recordSourceFailure,
   shouldRefreshSources,
 } from "./source-refresh-policy";
-import { isAllowedEmbeddedPlayerTarget } from "./embedded-player";
 import { YouTubeMedia } from "./youtube-media";
 
 /** Shown while falling back; cleared once the next source is ready. */
@@ -69,8 +68,8 @@ type PlayerMediaLifecycleOptions = {
   progressName?: string;
   progressIdentity?: ProgressIdentityFields;
   providerId?: string;
-  /** The app's own controls work YouTube's episodes (YouTubeVideo), not YouTube's. */
-  youtubeInApp?: boolean;
+  /** Whether the app's own controls work this embedded player (lib/app-controls.ts), not its own. */
+  appControls?: (target: EmbeddedPlaybackTarget) => boolean;
   onProgressSaved: () => void;
 };
 
@@ -138,8 +137,8 @@ export function buildPlayerHlsLevels(
 export type PlayerMediaLifecycle = {
   data: EpisodeData | null;
   current: EpisodeData["sources"][number] | undefined;
-  /** `video` is a YouTube player that answers like a <video> (lib/youtube-media.ts). */
-  inAppYouTube: boolean;
+  /** `video` is another site's player that answers like a <video> (lib/youtube-media.ts). */
+  inAppPlayer: boolean;
   error: string;
   reloadEpisode: () => void;
   playbackMessage: string;
@@ -188,7 +187,7 @@ export function usePlayerMediaLifecycle({
   progressName,
   progressIdentity,
   providerId,
-  youtubeInApp = false,
+  appControls = () => false,
   onProgressSaved,
 }: PlayerMediaLifecycleOptions): PlayerMediaLifecycle {
   const accountIdRef = useRef(getCurrentAccountId());
@@ -281,8 +280,10 @@ export function usePlayerMediaLifecycle({
   const playingRef = useRef(playing);
   playingRef.current = playing;
   const current = data?.sources[source];
-  const inAppYouTube = youtubeInApp && current?.target?.type === "embed" &&
-    current.target.provider === "youtube" && isAllowedEmbeddedPlayerTarget(current.target);
+  const inAppPlayer = current?.target?.type === "embed" &&
+    resolvePlaybackTarget(current) !== null && appControls(current.target);
+  const appControlsRef = useRef(appControls);
+  appControlsRef.current = appControls;
 
   const sleep = useSleep();
   // What is heard: the user's own volume, or less while Sleep mode lowers it.
@@ -538,12 +539,21 @@ export function usePlayerMediaLifecycle({
         const preferenceProviderId = providerIdRef.current || ANIME3RB_PROVIDER_ID;
         const preferenceContentId = progressIdentityRef.current?.mediaId ?? progressIdentityRef.current?.mediaUrl ?? url;
         const preferredServerId = readPreferredPlaybackServer(preferenceProviderId, preferenceContentId);
-        const order = preferredSourceOrderForServer(
+        let order = preferredSourceOrderForServer(
           result.sources,
           preferredServerId,
           /Android/i.test(navigator.userAgent || ""),
           preferenceProviderId,
         );
+        // Unless the user chose a server: those that take the app's controls,
+        // when they are on, before the others with controls of their own.
+        const ownControls = (index: number) => {
+          const target = result.sources[index]?.target;
+          return target?.type === "embed" && !appControlsRef.current(target);
+        };
+        if (!preferredServerId && result.sources.some(({ target }) => target?.type === "embed" && appControlsRef.current(target))) {
+          order = [...order.filter((index) => !ownControls(index)), ...order.filter(ownControls)];
+        }
         sourceOrderRef.current = order;
         const best = order[0] ?? 0;
         activeSourceRef.current = best;
@@ -856,7 +866,7 @@ export function usePlayerMediaLifecycle({
     setHlsSubtitleTracks([]);
 
     const playbackTarget = resolvePlaybackTarget(current);
-    if (current.target?.type === "embed" && !inAppYouTube) {
+    if (current.target?.type === "embed" && !inAppPlayer) {
       embedHandoffRef.current = { url, position: null, playing: false };
       activeSourceRef.current = source;
       activeSourceUrlRef.current = current.src;
@@ -877,7 +887,7 @@ export function usePlayerMediaLifecycle({
       setPlaybackMessage("");
       return;
     }
-    if (!inAppYouTube && playbackTarget?.type !== "direct") {
+    if (!inAppPlayer && playbackTarget?.type !== "direct") {
       setBuffering(false);
       setPlaybackMessage("This video source is invalid. Select another source.");
       return;
@@ -925,7 +935,7 @@ export function usePlayerMediaLifecycle({
 
     setHlsLevels([]);
     setHlsLevel(-1);
-    const kind = inAppYouTube ? "youtube" : classifyPlaybackSource(sourceData);
+    const kind = inAppPlayer ? "embed" : classifyPlaybackSource(sourceData);
     const hasRequestOverrides = hasPlaybackRequestOverrides(sourceData);
     if (kind === "dash") {
       setBuffering(false);
@@ -1085,7 +1095,7 @@ export function usePlayerMediaLifecycle({
         hlsRef.current = null;
       }
     };
-  }, [current, source, url, sourceRetryKey, inAppYouTube, requestPlay, clearStalledTimer, video, failSource]);
+  }, [current, source, url, sourceRetryKey, inAppPlayer, requestPlay, clearStalledTimer, video, failSource]);
 
   useEffect(() => {
     const node = video.current;
@@ -1336,7 +1346,7 @@ export function usePlayerMediaLifecycle({
       document.removeEventListener("visibilitychange", onVisibility);
       clearStalledTimer();
     };
-  }, [url, source, sourceRetryKey, inAppYouTube, save, failSource, clearStalledTimer, video]);
+  }, [url, source, sourceRetryKey, inAppPlayer, save, failSource, clearStalledTimer, video]);
 
   const toggle = useCallback(() => {
     const node = video.current;
@@ -1464,7 +1474,7 @@ export function usePlayerMediaLifecycle({
     };
     move();
     if (step < steps) fadeTimer.current = window.setInterval(move, SLEEP_FADE_STEP_MS);
-  }, [url, source, sourceRetryKey, inAppYouTube, volume, output, muted, video, stopFade, writeVolume]);
+  }, [url, source, sourceRetryKey, inAppPlayer, volume, output, muted, video, stopFade, writeVolume]);
 
   useEffect(() => () => {
     stopFade();
@@ -1493,7 +1503,7 @@ export function usePlayerMediaLifecycle({
   return {
     data,
     current,
-    inAppYouTube,
+    inAppPlayer,
     error,
     reloadEpisode,
     playbackMessage,

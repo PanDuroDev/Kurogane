@@ -170,7 +170,7 @@ assert.ok(
 // The picture stays sharp while paused and loading. A filter or clip-path on
 // the video would also keep phones from handing it to their hardware overlay.
 for (const [, selector, body] of playerCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-  if (!/\.player\S* video|\.player-youtube/.test(selector)) continue;
+  if (!/\.player\S* video|\.player-framed/.test(selector)) continue;
   assert.ok(!/(^|[\s;])(filter|clip-path)\s*:/.test(body), `${selector.trim()} must not blur or clip the video.`);
 }
 

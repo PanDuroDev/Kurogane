@@ -18,6 +18,7 @@ pub(crate) mod shared;
 pub(crate) mod site;
 pub(crate) mod topcinema;
 pub(crate) mod wyn;
+pub(crate) mod pressplayz;
 pub(crate) mod qesset;
 pub(crate) mod youtube;
 
@@ -497,6 +498,7 @@ const OPTIONAL_PROVIDERS: &[OptionalProvider] = &[
     OptionalProvider { id: "akwam", flag: akwam::ENABLE_FLAG, adapter: || Box::new(akwam::AkwamAdapter) },
     OptionalProvider { id: "arabseed", flag: arabseed::ENABLE_FLAG, adapter: || Box::new(arabseed::ArabSeedAdapter) },
     OptionalProvider { id: "wyn", flag: wyn::ENABLE_FLAG, adapter: || Box::new(wyn::WynAdapter) },
+    OptionalProvider { id: "pressplayz", flag: pressplayz::ENABLE_FLAG, adapter: || Box::new(pressplayz::PressPlayZAdapter) },
     OptionalProvider { id: "qesset", flag: qesset::ENABLE_FLAG, adapter: || Box::new(qesset::QessetAdapter) },
     OptionalProvider { id: "youtube", flag: youtube::ENABLE_FLAG, adapter: || Box::new(youtube::YouTubeAdapter) },
 ];
@@ -917,7 +919,8 @@ mod contract_tests {
     #[test]
     fn posters_route_to_the_provider_that_owns_their_host() {
         let all = build_registry(|_| true);
-        assert_eq!(all.image_provider("image.tmdb.org"), Some(youtube::YOUTUBE_PROVIDER_ID));
+        // PressPlayZ and YouTube both show TMDB posters: the first in Settings order fetches them.
+        assert_eq!(all.image_provider("image.tmdb.org"), Some(pressplayz::PRESSPLAYZ_PROVIDER_ID));
         assert_eq!(all.image_provider("topcineema.co"), Some(topcinema::TOPCINEMA_PROVIDER_ID));
         // A poster saved before the site moved.
         assert_eq!(all.image_provider("topcineema.com"), Some(topcinema::TOPCINEMA_PROVIDER_ID));
