@@ -36,8 +36,8 @@ describe("embedded player allowlist", () => {
 
   it("no longer accepts the players only CNo handed out", () => {
     for (const [provider, url] of [
-      ["vidfast", "https://vidfast.vc/movie/969681?autoPlay=true"],
       ["cinesrc", "https://cinesrc.st/embed/movie/969681?autoplay=true"],
+      ["ani", "https://ani.pm/embed/ani/1/1/sub?autonext=0"],
     ] as const) {
       expect(isAllowedEmbeddedPlayerTarget({ type: "embed", provider, url })).toBe(false);
     }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **PressPlayZ, a new provider** for movies and series. It has search, and the 20 most popular of each to browse.
+- **VidMario, a new server** in PressPlayZ. It goes on from where you stopped.
 - **Providers that fail say why:** the site doesn't answer, shows a browser check, or has moved. A dropped connection or a server error gets one more try.
 - **Anime and Movies & TV** still show the shelves that loaded when one of a provider's sections fails.
 - **Shahiid Anime**, a new provider: anime with Arabic subtitles or dubbing, with search, seasons, films and genres.

@@ -30,19 +30,18 @@ where Settings should list it. Rust and the webview both read this file.
 
 If it uses players that are not in `embeds` yet, review each exact host (see
 [embedded-player-sources.md](embedded-player-sources.md)) and add it to
-`filehost`. Players that only this provider's own code hands out get a group with
-`"provider": "<id>"`. After changing `embeds` or `mediaHosts`, run:
+`filehost`. Players that only some providers' own code hands out get a group with
+`"providers": ["<id>"]`. After changing `embeds` or `mediaHosts`, run:
 
 ```
 npm run providers:csp
 ```
 
-It writes both security policies in `src-tauri/tauri.conf.json`. New player and
-media hosts also go in `scripts/test-csp.mjs`, which fails until they match.
-Players that don't speak Player.js need a reader in `src/lib/embed-messages.ts`,
-or their progress and the end of an episode go unnoticed. A player that offers
-to be controlled from outside can take the app's controls
-(`src/lib/app-controls.ts`).
+It writes both security policies in `src-tauri/tauri.conf.json`. Tests fail
+until they match. Players that don't speak Player.js need a reader in
+`src/lib/embed-messages.ts`, or their progress and the end of an episode go
+unnoticed. A player that offers to be controlled from outside can take the app's
+controls (`src/lib/app-controls.ts`).
 
 ## 2. Read the site in Rust
 

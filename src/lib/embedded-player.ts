@@ -1,7 +1,7 @@
 import type { PlaybackTarget, Source } from "./api";
 import catalog from "./provider-catalog.json" with { type: "json" };
 
-/** The players a frame may open, by group: `embeds` in the catalogue, which Rust and the CSP follow too. */
+/** The players' hosts by group, from `embeds` in provider-catalog.json, which Rust reads too. */
 export const EMBEDDED_PLAYER_HOSTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   Object.entries(catalog.embeds).map(([group, { hosts }]) => [group, hosts]),
 );

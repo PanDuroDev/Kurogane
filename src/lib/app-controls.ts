@@ -22,7 +22,8 @@ export function keepsOwnControls(address: string): void {
 
 /**
  * The players that offer to be controlled from the page around them. Which file
- * hosts do is known only by asking each (lib/player-js-media.ts).
+ * hosts do is known only by asking each (lib/player-js-media.ts). Not
+ * vidfast.vc, which obeys only sites it knows.
  */
 export function takesAppControls(target: EmbeddedPlaybackTarget): boolean {
   if (!isAllowedEmbeddedPlayerTarget(target)) return false;
