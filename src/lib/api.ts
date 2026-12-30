@@ -8,11 +8,10 @@ import type { AudioTrack, MediaKind, PlaybackItem, ProviderEntry, ProviderHealth
 import { downloadedEpisode } from "./episode-downloads";
 import { cachedRequest, heldRequest, primeRequest } from "./request-cache";
 import { providerIdFromUrl } from "./media-identity";
-import { providerDefinition, setRegisteredProviderIds } from "./provider-definitions";
+import { providerDefinition, retiredProviderNotice, setRegisteredProviderIds } from "./provider-definitions";
 import {
   DEFAULT_PROVIDER_ID,
   getSelectedProvider,
-  isSearchProviderEnabled,
   resolveProvider,
   setSelectedProvider,
 } from "./provider-selection";
@@ -224,11 +223,10 @@ export const home = (provider?: string) => {
 export const search = (query: string, provider?: string) => {
   const providerId = resolveProvider(provider);
   const text = cleanSearchText(query);
-  const cnoFallbackEnabled = isSearchProviderEnabled("cno");
   return cachedRequest(
-    `${providerId}:search:${text.toLowerCase()}:cno-${cnoFallbackEnabled}`,
+    `${providerId}:search:${text.toLowerCase()}`,
     5 * 60 * 1000,
-    () => invoke<Card[]>("search", { query: text, provider: providerId, cnoFallbackEnabled })
+    () => invoke<Card[]>("search", { query: text, provider: providerId })
   );
 };
 export const browseFilters = (provider?: string) => {
@@ -314,6 +312,8 @@ function providerForUrl(url: string, provider?: string): string {
 }
 
 export function anime(url: string, provider?: string): Promise<Anime> {
+  const gone = retiredProviderNotice(provider, url);
+  if (gone) return Promise.reject(new Error(gone));
   const providerId = providerForUrl(url, provider);
   return cachedRequest(`${providerId}:anime:${url}`, 15 * 60 * 1000, () =>
     invoke<Anime>("anime", { url, provider: providerId })
@@ -389,6 +389,8 @@ export function fillerClassifications(
 export const episode = async (url: string, provider?: string): Promise<EpisodeData> => {
   const kept = await downloadedEpisode(url);
   if (kept) return kept;
+  const gone = retiredProviderNotice(provider, url);
+  if (gone) throw new Error(gone);
   const providerId = providerForUrl(url, provider);
   const data = await invoke<EpisodeData>("episode", { url, provider: providerId });
   // Enforce the product policy even if a native response contains Premium entries.

@@ -769,11 +769,19 @@ async fn fetch_search(query: &str) -> Result<Vec<Card>, String> {
 /// what the pages bring.
 const SEARCH_PAGES: u32 = 3;
 
+/// Akwam also tells hamza forms apart: "أحلام" and "احلام" find different
+/// titles, both with results, so the command's retry for an empty answer never
+/// asks the other one. The first page of the other spelling is read too.
 fn search_paths(query: &str) -> Vec<String> {
     let first = format!("/search?q={}", urlencoding::encode(query));
     let pages = if query.split_whitespace().nth(1).is_some() { SEARCH_PAGES } else { 1 };
+    let other_spelling = crate::scrape::search_query::arabic_spelling_variants(query)
+        .into_iter()
+        .next()
+        .map(|variant| format!("/search?q={}", urlencoding::encode(&variant)));
     std::iter::once(first.clone())
         .chain((2..=pages).map(|page| format!("{first}&page={page}")))
+        .chain(other_spelling)
         .collect()
 }
 
@@ -1076,6 +1084,14 @@ mod tests {
     #[test]
     fn a_search_of_several_words_reads_the_next_pages_too() {
         assert_eq!(search_paths("batman"), ["/search?q=batman"]);
+        let both = |query: &str, other: &str| {
+            vec![
+                format!("/search?q={}", urlencoding::encode(query)),
+                format!("/search?q={}", urlencoding::encode(other)),
+            ]
+        };
+        assert_eq!(search_paths("احلام"), both("احلام", "أحلام"));
+        assert_eq!(search_paths("أحلام"), both("أحلام", "احلام"));
         assert_eq!(
             search_paths("one piece"),
             ["/search?q=one%20piece", "/search?q=one%20piece&page=2", "/search?q=one%20piece&page=3"]

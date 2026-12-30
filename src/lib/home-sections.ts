@@ -51,7 +51,7 @@ export function findSortValue(options: readonly BrowseSortOption[], hints: reado
   return null;
 }
 
-/** "Action", also from CNo's "Action (movies)". */
+/** "Action", also from a label such as "Action (movies)". */
 const englishGenre = (option: BrowseFilterOption) => browseFilterLabel(option).replace(/ \((?:movies|series)\)$/, "");
 
 /** The sections to request, given the provider's filters and sort options. */

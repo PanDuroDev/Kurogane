@@ -109,29 +109,6 @@ const anime3rb: ProviderAddresses = {
   },
 };
 
-const cno: ProviderAddresses = {
-  identityFromUrl(url) {
-    const work = url.pathname.match(/^\/(movie|tv)\/([0-9]{1,12})\/?$/i);
-    const episode = url.pathname.match(/^\/tv\/([0-9]{1,12})\/([0-9]{1,6})\/([0-9]{1,6})\/?$/i);
-    const kind = (work?.[1] ?? (episode ? "tv" : null))?.toLowerCase();
-    const id = work?.[2] ?? episode?.[1];
-    if (!kind || !id) return null;
-    const mediaId = `cno:${kind}:${id}`;
-    const season = episode ? Number(episode[2]) : null;
-    const number = episode ? Number(episode[3]) : null;
-    return {
-      mediaId,
-      ...(season && number && Number.isSafeInteger(season) && Number.isSafeInteger(number)
-        ? { playbackItemId: `${mediaId}:season:${season}:episode:${number}` }
-        : {}),
-    };
-  },
-  urlFromMediaId(mediaId) {
-    const match = mediaId.match(/^cno:(movie|tv):([0-9]{1,12})$/);
-    return match ? `https://cno.to/${match[1]}/${match[2]}` : null;
-  },
-};
-
 /** Root paths on TopCinema that are listings, not posts. */
 const TOPCINEMA_RESERVED = new Set([
   "movies", "series", "recent", "genre", "category", "page", "wp-content", "wp-json", "feed", "search", "tag", "author",
@@ -300,8 +277,38 @@ const youtube: ProviderAddresses = {
 
 /** By provider id. A test fails when the catalogue names a provider that isn't here, or the reverse. */
 export const PROVIDER_ADDRESSES: Readonly<Record<string, ProviderAddresses>> = {
-  anime3rb, cno, topcinema, akwam, arabseed, wyn, qesset, youtube,
+  anime3rb, topcinema, akwam, arabseed, wyn, qesset, youtube,
 };
+
+/**
+ * Providers the app had once. Saved items from them still load and can be
+ * removed; opening one says why it cannot play instead of failing.
+ */
+const RETIRED_PROVIDERS: Readonly<Record<string, { name: string; hosts: readonly string[]; section: ProviderSection }>> = {
+  // The site was shut down by its host (December 2026).
+  cno: { name: "CNo", hosts: ["cno.to"], section: "movies" },
+};
+
+const retiredProvider = (id: string | null | undefined) => {
+  const key = id?.trim().toLowerCase() ?? "";
+  return Object.prototype.hasOwnProperty.call(RETIRED_PROVIDERS, key) ? RETIRED_PROVIDERS[key] : undefined;
+};
+
+/** Why a saved item cannot open, when its provider (by id, or by its page's host) is gone. */
+export function retiredProviderNotice(providerId?: string | null, url?: string | null): string | null {
+  let retired = retiredProvider(providerId);
+  if (!retired && url) {
+    let host = "";
+    try {
+      host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
+    } catch {
+      return null;
+    }
+    retired = Object.values(RETIRED_PROVIDERS)
+      .find(({ hosts }) => hosts.some((base) => host === base || host.endsWith("." + base)));
+  }
+  return retired ? `${retired.name} is no longer available: the site was shut down, so this title can't be opened.` : null;
+}
 
 /** A provider's facts and its addresses, together. */
 export const defineProvider = (facts: ProviderFacts, addresses: ProviderAddresses): ProviderDefinition =>
@@ -320,6 +327,8 @@ export function knownProvider(id: string | null | undefined): ProviderDefinition
  * with one this build does not know, are from when the app had only anime.
  */
 export function providerSection(id: string | null | undefined): ProviderSection {
+  const retired = retiredProvider(id);
+  if (retired) return retired.section;
   const category = knownProvider(id)?.category;
   return category === undefined || category === "Anime" ? "anime" : "movies";
 }

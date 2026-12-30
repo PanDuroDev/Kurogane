@@ -165,19 +165,6 @@ pub(super) fn rank_results(query: &str, cards: &mut [super::Card]) {
     });
 }
 
-/// Whether a result found for an English title (the fallback for an Arabic
-/// query) is that title at all: it must share a distinctive word with it.
-/// Some sites answer any search with their nearest guesses, so "Al Hayba"
-/// brought back unrelated anime.
-pub(super) fn matches_title(title: &str, name: &str) -> bool {
-    let (title, name) = (match_text(title), match_text(name));
-    let name_words = words(&name);
-    words(&title)
-        .into_iter()
-        .filter(|word| word.chars().count() >= 3 && !FILLER_WORDS.contains(word))
-        .any(|word| name_words.contains(&word))
-}
-
 /// Whether a title has every telling word of a query, the last one perhaps
 /// still being typed. For a provider that searches a list of its own.
 pub(crate) fn title_has_words(query: &str, name: &str) -> bool {
@@ -338,17 +325,6 @@ mod tests {
     }
 
     #[test]
-    fn english_fallback_keeps_only_results_naming_the_title() {
-        assert!(matches_title("The Dark Knight", "فيلم The Dark Knight 2008 مترجم"));
-        assert!(matches_title("Attack on Titan", "انمي Attack on Titan الموسم الرابع"));
-        assert!(matches_title("Naruto Shippuden", "Naruto"));
-        assert!(!matches_title("Al Hayba", "Shingeki no Kyojin: The Final Season"));
-        assert!(!matches_title("Al Hayba: The Movie", "Free! Movie 4: The Final Stroke"));
-        // Filler words alone are no match.
-        assert!(!matches_title("The Dark Knight", "The Office"));
-    }
-
-    #[test]
     fn latin_titles_lose_their_accents() {
         assert_eq!(plain_latin("Naruto Shippūden"), "Naruto Shippuden");
         assert_eq!(plain_latin("Pokémon"), "Pokemon");
@@ -361,7 +337,7 @@ mod live_tests {
     #[ignore = "requires live providers"]
     async fn live_arabic_queries_fall_back_to_english_titles() {
         for (provider, query) in [("arabseed", "ناروتو"), ("topcinema", "فارس الظلام"), ("arabseed", "فارس الظلام"), ("akwam", "اكاديمية")] {
-            let found = crate::scrape::search(query.to_owned(), Some(provider.to_owned()), None).await.expect("search runs");
+            let found = crate::scrape::search(query.to_owned(), Some(provider.to_owned())).await.expect("search runs");
             eprintln!("{provider} [{query}] -> {} {:?}", found.len(), found.iter().take(3).map(|card| card.name.clone()).collect::<Vec<_>>());
         }
     }
@@ -384,12 +360,12 @@ mod live_tests {
             Some(list) => list.split('|').collect(),
             None => queries.to_vec(),
         };
-        let providers = std::env::var("SEARCH_PROVIDERS").unwrap_or_else(|_| "anime3rb,cno,topcinema,akwam,arabseed".into());
+        let providers = std::env::var("SEARCH_PROVIDERS").unwrap_or_else(|_| "anime3rb,topcinema,akwam,arabseed".into());
         for provider in providers.split(',') {
             let adapter = crate::providers::resolve(Some(provider)).expect("provider");
             for &query in &queries {
                 let raw = adapter.search(super::clean(query)).await;
-                let full = crate::scrape::search(query.to_owned(), Some(provider.to_owned()), None).await;
+                let full = crate::scrape::search(query.to_owned(), Some(provider.to_owned())).await;
                 let show = |result: &Result<Vec<crate::scrape::Card>, String>| match result {
                     Ok(cards) => format!("{} {:?}", cards.len(), cards.iter().take(5).map(|card| card.name.clone()).collect::<Vec<_>>()),
                     Err(error) => format!("ERR {}", error.chars().take(90).collect::<String>()),

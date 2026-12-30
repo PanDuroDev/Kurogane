@@ -4,7 +4,6 @@
  */
 
 export const ANIME3RB_PROVIDER_ID = "anime3rb";
-export const CNO_PROVIDER_ID = "cno";
 export const TOPCINEMA_PROVIDER_ID = "topcinema";
 
 export type Capability =

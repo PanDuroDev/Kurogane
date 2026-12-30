@@ -14,6 +14,7 @@
 - **Pages use the whole width.** The margins at the sides are about half of what they were, on computers and phones, and Settings and the account page fill a wide window with columns.
 - **Theater mode** has its light back: the glow around the video was hidden there. The room is dark, and the frame has the video's own shape.
 - **Lyrics:** a record whose lines are all squeezed into a few seconds is no longer used, as happened with "Broken Angel" by Arash. The app takes the times from another record of the same song.
+- **CNo is gone.** Its site was shut down by its host, so the app no longer lists it or searches it for English titles. CNo titles you saved stay in your lists and can be removed; opening one says CNo is no longer available.
 - **For developers:** what each provider is and can do is now in one file, and [a guide](docs/adding-a-provider.md) has the steps for adding one.
 
 ## 2.0.0 — 2026-12-22

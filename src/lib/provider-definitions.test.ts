@@ -4,7 +4,6 @@ import { currentProviderUrl, PROVIDER_DEFINITIONS, providerDefinition, providerI
 /** One canonical title URL per provider; every provider must have one. */
 const SAMPLE_TITLE_URLS: Record<string, string> = {
   anime3rb: "https://anime3rb.com/titles/one-piece",
-  cno: "https://cno.to/movie/550",
   topcinema: "https://topcineema.co/series/fringe/",
   akwam: "https://akwam.ss/movie/11331/batman-knightfall-part-1-knightfall",
   arabseed: "https://myseed.tv/selary/%D9%85%D8%B3%D9%84%D8%B3%D9%84-fringe/",
@@ -36,11 +35,11 @@ describe("provider definitions", () => {
 
   it("ignore look-alike hosts, other ports and credentials", () => {
     for (const value of [
-      "http://cno.to/movie/550",
-      "https://cno.to:8443/movie/550",
-      "https://user@cno.to/movie/550",
-      "https://evil-cno.to/movie/550",
-      "https://cno.to.evil.test/movie/550",
+      "http://akwam.ss/movie/11331/x",
+      "https://akwam.ss:8443/movie/11331/x",
+      "https://user@akwam.ss/movie/11331/x",
+      "https://evil-akwam.ss/movie/11331/x",
+      "https://akwam.ss.evil.test/movie/11331/x",
     ]) {
       expect(providerIdentityFromUrl(new URL(value)), value).toBeNull();
     }
@@ -48,6 +47,8 @@ describe("provider definitions", () => {
 
   it("keep TopCinema titles the same whichever address the site is at", () => {
     expect(currentProviderUrl("https://web.topcineema.com/series/fringe/")).toBe("https://topcineema.co/series/fringe/");
+    expect(currentProviderUrl("https://topcineema.info/series/fringe/")).toBe("https://topcineema.co/series/fringe/");
+    expect(currentProviderUrl("https://topcineema.guru/fringe/")).toBe("https://topcineema.co/fringe/");
   });
 
   it("match Rust URL shapes for TopCinema, including reserved watch/list paths", () => {
@@ -131,8 +132,8 @@ describe("provider definitions", () => {
   });
 
   it("refuse work ids from another provider", () => {
-    expect(providerDefinition("cno")!.urlFromMediaId("topcinema:abc")).toBeNull();
-    expect(providerDefinition("topcinema")!.urlFromMediaId("cno:movie:1")).toBeNull();
+    expect(providerDefinition("akwam")!.urlFromMediaId("topcinema:abc")).toBeNull();
+    expect(providerDefinition("topcinema")!.urlFromMediaId("akwam:movie:1")).toBeNull();
     expect(providerDefinition("missing")).toBeUndefined();
   });
 });

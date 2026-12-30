@@ -1,6 +1,7 @@
 //! Ahwak TV (ahwaktv.net) provider adapter.
 //!
-//! The site changes its subdomain: `wyn`, `yam`, then `tye` by 2026-12-23.
+//! The site changes its subdomain: `wyn`, `yam`, then `tye` by 2026-12-23,
+//! and by 2026-12-30 every subdomain leads to the bare `ahwaktv.net`.
 //! Paths and ids stay the same, so links the app hands out and saves keep one
 //! host ([`HOST`]) and requests go to the address of today ([`LiveHost`]).
 //!
@@ -51,8 +52,9 @@ pub const WYN_PROVIDER_ID: &str = "wyn";
 /// The host of every link the app hands out and saves, whatever the address is today.
 const HOST: &str = "wyn.ahwaktv.net";
 const BASE: &str = "https://wyn.ahwaktv.net";
-/// The site's address when this version was written (2026-12-23).
-const FIRST_LIVE_HOST: &str = "tye.ahwaktv.net";
+/// The site's address when this version was written (2026-12-30). Starting
+/// there spares each launch a redirect and a look at the front page.
+const FIRST_LIVE_HOST: &str = "ahwaktv.net";
 /// Leads to the current address, also once an earlier one is switched off.
 const FRONT_DOOR: &str = "ahwaktv.net";
 pub(crate) const ENABLE_FLAG: &str = "ANIME3RB_ENABLE_WYN_PROVIDER";
@@ -479,6 +481,15 @@ fn loose_cards(document: &Document) -> Vec<Card> {
         .collect()
 }
 
+/// Whether the page says it has nothing to list, as an empty category or a page
+/// past the end does ("لا توجد اى ملفات بهذا التصنيف"), instead of a grid.
+fn says_nothing_here(document: &Document) -> bool {
+    document.select("p, div.alert, h3, h4").iter().any(|block| {
+        let text = block.text();
+        text.contains("لا توجد") && (text.contains("ملفات") || text.contains("نتائج"))
+    })
+}
+
 /// Cards from the first listing container the page uses. The theme keeps the
 /// id on browse pages and omits it on the home page's shelves.
 fn listing_cards(html: &str, flow: &'static str) -> Result<Vec<Card>, String> {
@@ -489,6 +500,9 @@ fn listing_cards(html: &str, flow: &'static str) -> Result<Vec<Card>, String> {
         .collect();
     if containers.is_empty() {
         let cards = dedupe(loose_cards(&document));
+        if cards.is_empty() && says_nothing_here(&document) {
+            return Ok(Vec::new());
+        }
         if cards.is_empty() {
             return Err(layout_changed(flow, "a pm-grid video list"));
         }
@@ -1414,6 +1428,19 @@ mod tests {
         let renamed = LISTING.replace("pm-ul-browse-videos", "video-list").replace("id=\"pm-grid\"", "id=\"grid\"");
         assert_eq!(cards(&renamed), cards(LISTING));
         assert!(listing_cards("<html><body><p>Hello</p></body></html>", "listing").is_err());
+    }
+
+    #[test]
+    fn an_empty_category_is_an_empty_list_not_a_new_layout() {
+        let empty = include_str!("../../tests/fixtures/wyn/empty-category.html");
+        assert_eq!(listing_cards(empty, "browse").expect("an empty category").len(), 0);
+    }
+
+    #[test]
+    fn a_launch_starts_at_the_address_of_today() {
+        let watch = at_host(&watch_url("3E1d157ef").expect("watch page"), FIRST_LIVE_HOST).expect("live page");
+        assert_eq!(watch.as_str(), "https://ahwaktv.net/watch.php?vid=3E1d157ef");
+        assert!(SITE.owns(&watch));
     }
 
     #[test]
