@@ -12,7 +12,7 @@ import {
 } from "./personal-library";
 import type { MediaIdentity } from "./media-identity";
 import { subscribeAccounts } from "./accounts";
-import { t } from "./i18n";
+import { t } from "./i18n.ts";
 
 export type PersonalLibraryAnime = MediaIdentity & {
   url: string;

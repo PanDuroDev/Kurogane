@@ -18,7 +18,9 @@ const definitionsSource = definitionsText.replace(catalogImport, () => `const ca
 const definitionsOutput = ts.transpileModule(definitionsSource, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const definitionsModuleUrl = `data:text/javascript;base64,${Buffer.from(definitionsOutput).toString("base64")}`;
+// Names of sections are words of the interface; English is their key.
+const wordsModuleUrl = `data:text/javascript,export const t = (text) => text;`;
+const definitionsModuleUrl = `data:text/javascript;base64,${Buffer.from(definitionsOutput.replaceAll('"./i18n.ts"', `"${wordsModuleUrl}"`)).toString("base64")}`;
 const identityOutput = ts
   .transpileModule(identitySource, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },

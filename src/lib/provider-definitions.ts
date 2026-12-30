@@ -11,7 +11,7 @@
 
 import catalog from "./provider-catalog.json" with { type: "json" };
 import type { Capabilities } from "./providers";
-import { t } from "./i18n";
+import { t } from "./i18n.ts";
 
 export type ProviderUrlIdentity = {
   mediaId: string;

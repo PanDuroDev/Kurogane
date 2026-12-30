@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { applyDocumentLocale, countOf, currentLocale, dateLocale, resetLocaleCache, said, t } from "./i18n";
+import { applyDocumentLocale, countOf, currentLocale, dateLocale, resetLocaleCache, said, t } from "./i18n.ts";
 import { DEVICE_PREFERENCES_STORAGE_KEY, setPreference } from "./preferences";
 
 function speak(locale: "en" | "ar") {

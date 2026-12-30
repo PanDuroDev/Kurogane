@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { t } from "./i18n";
+import { t } from "./i18n.ts";
 
 export type InstallerMode = "app" | "setup" | "uninstall";
 

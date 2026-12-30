@@ -3,7 +3,7 @@ import { formatTime as clock } from "./api";
 import { cachedRequest, expireRequest } from "./request-cache";
 import { cleanSearchText } from "./search-text";
 import { chartsFromYouTube, searchYouTube, wakeYouTube } from "./youtube-provider";
-import { t } from "./i18n";
+import { t } from "./i18n.ts";
 
 /** Where a song comes from. */
 export type MusicSource = "youtube" | "audius" | "animethemes" | "local";

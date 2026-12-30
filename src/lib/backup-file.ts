@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { t } from "./i18n";
+import { t } from "./i18n.ts";
 
 /**
  * The native pickers return paths only. Reading and writing goes through two

@@ -15,7 +15,7 @@ import { providerDefinition } from "./provider-definitions";
 import { titleMemory } from "./search-memory";
 import { cleanSearchText } from "./search-text";
 import { groupSearchResults, type SearchGroup } from "./search-grouping";
-import { said, t } from "./i18n";
+import { said, t } from "./i18n.ts";
 
 /** A provider's search on the results page may take this long. */
 export const SEARCH_TIMEOUT_MS = 20_000;

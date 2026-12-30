@@ -22,7 +22,7 @@ import {
   togglePlay,
   toggleShuffle,
 } from "./music-player";
-import { t } from "./i18n";
+import { t } from "./i18n.ts";
 import { REPEAT_LABELS } from "./repeat-labels";
 
 /*

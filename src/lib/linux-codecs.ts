@@ -1,5 +1,5 @@
 import { IS_LINUX_DESKTOP } from "./platform";
-import { said } from "./i18n";
+import { said } from "./i18n.ts";
 
 /**
  * On Linux the WebView (WebKitGTK) plays video through GStreamer, and H.264

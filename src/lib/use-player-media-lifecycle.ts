@@ -47,7 +47,7 @@ import {
 } from "./source-refresh-policy";
 import { isAllowedEmbeddedPlayerTarget } from "./embedded-player";
 import { YouTubeMedia } from "./youtube-media";
-import { t } from "./i18n";
+import { t } from "./i18n.ts";
 
 /** Shown while falling back; cleared once the next source is ready. */
 const SOURCE_FALLBACK_MESSAGE = t("This source failed. Trying another server or quality…");

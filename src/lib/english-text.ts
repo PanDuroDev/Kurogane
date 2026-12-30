@@ -1,4 +1,4 @@
-import { currentLocale, said, t } from "./i18n";
+import { currentLocale, said, t } from "./i18n.ts";
 import { providerDefinition } from "./provider-definitions";
 
 /**

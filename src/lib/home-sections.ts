@@ -7,7 +7,7 @@
 import { browseFilterLabel, browseOptionLabel } from "./browse-labels";
 import type { ProviderSection } from "./provider-definitions";
 import type { BrowseFilterOption, BrowseFilterOptions, BrowseSelection, BrowseSortOption, Card } from "./api";
-import { said, t } from "./i18n";
+import { said, t } from "./i18n.ts";
 
 export type DiscoverPlan = {
   key: string;

@@ -1,5 +1,5 @@
 import type { MusicHome, MusicSection } from "./music-api";
-import { t } from "./i18n";
+import { t } from "./i18n.ts";
 
 /* The order Listen Now shows its shelves in. The sources answer in their own
    order; this puts the songs first, the anime shelf right after them, and one

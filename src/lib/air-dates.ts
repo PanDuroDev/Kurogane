@@ -3,7 +3,7 @@ import { animeSchedule, type ScheduledEpisode } from "./api";
 import type { PersonalLibraryRecord } from "./personal-library";
 import { providerDefinition } from "./provider-definitions";
 import { useWatchlist } from "./use-personal-library";
-import { dateLocale, t } from "./i18n";
+import { dateLocale, t } from "./i18n.ts";
 
 /** Today as the schedule's dates are written. */
 export function localDateKey(): string {
