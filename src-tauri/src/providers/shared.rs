@@ -241,6 +241,18 @@ pub(crate) fn offers_by_host(sources: Vec<Source>) -> Vec<PlaybackOffer> {
 
 // --- Errors -----------------------------------------------------------------
 
+/// Part of the error for a site its web host has switched off. [`for_people`]
+/// matches on it.
+pub(crate) const SHUT_DOWN: &str = "has been shut down by its web host";
+
+/// Whether a refused page is Cloudflare's notice that it blocked the whole
+/// site (seen on cno.to, 2026-12-30). Unlike a browser check, it does not
+/// clear by waiting.
+pub(crate) fn host_shut_down(body: &str) -> bool {
+    let sample: String = body.chars().take(16 * 1024).collect::<String>().to_ascii_lowercase();
+    sample.contains("website access blocked") || sample.contains("restricted access to this website")
+}
+
 /// The status code in "… HTTP 503 Service Unavailable".
 fn http_status(error: &str) -> Option<u16> {
     let (_, rest) = error.split_once("HTTP ")?;
@@ -258,6 +270,9 @@ pub(crate) fn for_people(provider: &str, error: String) -> String {
     }
     if error.contains("circuit open") || error.contains("whether service has recovered") {
         return format!("{provider} keeps failing, so the app is giving it a short break. Try again in half a minute, or pick another provider.");
+    }
+    if error.contains(SHUT_DOWN) {
+        return format!("{provider} has been shut down by its web host, so it cannot be reached. Pick another provider.");
     }
     if error.contains("Cloudflare browser check") {
         return format!("{provider} is showing a browser check right now. Try again in a few minutes, or pick another provider.");
@@ -336,10 +351,25 @@ mod tests {
     }
 
     #[test]
+    fn a_site_switched_off_by_its_host_is_told_apart_from_a_refusal() {
+        let notice = include_str!("../../tests/fixtures/site/host-blocked.html");
+        assert!(host_shut_down(notice));
+        for other in [
+            "<html><head><title>Just a moment...</title></head><body>Checking your browser</body></html>",
+            "<html><body><h1>403 Forbidden</h1><hr><center>nginx</center></body></html>",
+            "{\"error\":\"forbidden\"}",
+        ] {
+            assert!(!host_shut_down(other), "{other}");
+        }
+    }
+
+    #[test]
     fn request_errors_say_what_to_do() {
         let said = |error: &str| for_people("Harbor", error.to_owned());
         assert!(said("Provider 'harbor' is temporarily unavailable (circuit open)").contains("half a minute"));
         assert!(said("Harbor is behind a Cloudflare browser check right now").contains("browser check"));
+        assert!(said("Harbor has been shut down by its web host (HTTP 403 Forbidden)").contains("Pick another provider"));
+        assert!(!said("Harbor has been shut down by its web host (HTTP 403 Forbidden)").contains("Try again"));
         assert!(said("Harbor request failed: error sending request for url (https://harbor.example/)").contains("could not be reached"));
         assert!(said("Harbor request failed with HTTP 404 Not Found").contains("no longer has this page"));
         assert!(said("HTTP 429 Too Many Requests").contains("too many requests"));

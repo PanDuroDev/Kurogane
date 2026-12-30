@@ -48,6 +48,8 @@ describe("provider definitions", () => {
 
   it("keep TopCinema titles the same whichever address the site is at", () => {
     expect(currentProviderUrl("https://web.topcineema.com/series/fringe/")).toBe("https://topcineema.co/series/fringe/");
+    expect(currentProviderUrl("https://topcineema.info/series/fringe/")).toBe("https://topcineema.co/series/fringe/");
+    expect(currentProviderUrl("https://topcineema.guru/fringe/")).toBe("https://topcineema.co/fringe/");
   });
 
   it("match Rust URL shapes for TopCinema, including reserved watch/list paths", () => {

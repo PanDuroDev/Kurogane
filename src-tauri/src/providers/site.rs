@@ -70,6 +70,19 @@ fn status_failure(name: &str, status: reqwest::StatusCode) -> RequestFailure {
     }
 }
 
+/// How much of a refused page is read to tell why it was refused.
+const REFUSAL_SAMPLE_BYTES: usize = 16 * 1024;
+
+/// Why a page was refused: the site switched off by its web host, which no
+/// wait or repeat will change, or an ordinary refusal.
+fn refusal(name: &str, status: reqwest::StatusCode, start: &str) -> RequestFailure {
+    if crate::providers::shared::host_shut_down(start) {
+        RequestFailure::outage(format!("{name} {} (HTTP {status})", crate::providers::shared::SHUT_DOWN))
+    } else {
+        status_failure(name, status)
+    }
+}
+
 /// Headers a browser sends when it opens a page. Ahwak TV answers `403` to
 /// its watch and server pages without them.
 fn navigation(request: reqwest::RequestBuilder, site: &'static str) -> reqwest::RequestBuilder {
@@ -139,6 +152,18 @@ impl Site {
             return Err(RequestFailure::outage(format!(
                 "{name} is behind a Cloudflare browser check right now"
             )));
+        }
+        if response.status() == reqwest::StatusCode::FORBIDDEN {
+            let status = response.status();
+            let mut response = response;
+            let mut start = Vec::new();
+            while start.len() < REFUSAL_SAMPLE_BYTES {
+                match response.chunk().await {
+                    Ok(Some(chunk)) => start.extend_from_slice(&chunk),
+                    _ => break,
+                }
+            }
+            return Err(refusal(name, status, &String::from_utf8_lossy(&start)));
         }
         if !response.status().is_success() {
             return Err(status_failure(name, response.status()));
@@ -335,6 +360,29 @@ mod tests {
 
     fn url(value: &str) -> reqwest::Url {
         reqwest::Url::parse(value).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_site_switched_off_by_its_host_says_so_once() {
+        let notice = include_str!("../../tests/fixtures/site/host-blocked.html");
+        let mut calls = 0;
+        let error = crate::provider_reliability::request_with_retry("example-shut", GET_ATTEMPTS, || {
+            calls += 1;
+            async move { Err::<(), _>(refusal("Example", reqwest::StatusCode::FORBIDDEN, notice)) }
+        })
+        .await
+        .unwrap_err();
+        assert_eq!(calls, 1);
+        assert!(error.contains(crate::providers::shared::SHUT_DOWN), "{error}");
+        assert!(crate::providers::shared::for_people("Example", error).contains("shut down"));
+
+        let plain = "<html><body><h1>403 Forbidden</h1></body></html>";
+        let error = crate::provider_reliability::request_with_retry("example-refused", GET_ATTEMPTS, || async move {
+            Err::<(), _>(refusal("Example", reqwest::StatusCode::FORBIDDEN, plain))
+        })
+        .await
+        .unwrap_err();
+        assert!(error.contains("HTTP 403") && !error.contains("shut down"), "{error}");
     }
 
     /// How many times a status is asked for, and whether it counts as a failure.
