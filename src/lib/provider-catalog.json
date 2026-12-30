@@ -13,17 +13,6 @@
       "mediaHosts": ["anime3rb.com", "*.anime3rb.com", "vid3rb.com", "*.vid3rb.com"]
     },
     {
-      "id": "cno",
-      "name": "CNo",
-      "category": "Movies and series",
-      "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": true, "servers": true, "embeds": true },
-      "catalogTypes": ["movies", "series"],
-      "downloads": "none",
-      "hosts": ["cno.to"],
-      "aliasHosts": [],
-      "mediaHosts": ["cno.to", "v.lumenbox.top"]
-    },
-    {
       "id": "topcinema",
       "name": "TopCinema",
       "category": "Movies and series",
@@ -158,14 +147,6 @@
         "extreamnow.org",
         "iplayerhls.com"
       ]
-    },
-    "cinesrc": {
-      "provider": "cno",
-      "hosts": ["cinesrc.st"]
-    },
-    "vidfast": {
-      "provider": "cno",
-      "hosts": ["vidfast.vc"]
     },
     "youtube": {
       "hosts": ["www.youtube-nocookie.com"]

@@ -58,7 +58,7 @@ it("preserves provider identity and disables navigation until provider routes ar
   expect(open).not.toHaveBeenCalled();
 });
 
-it("opens a saved CNo or TopCinema favorite", async () => {
+it("keeps a saved CNo favorite, from before CNo was removed, without blocking the others", async () => {
   addPersonalLibraryRecord({
     name: "Saved CNo Movie",
     url: "https://cno.to/movie/414906",
@@ -67,13 +67,21 @@ it("opens a saved CNo or TopCinema favorite", async () => {
     mediaId: "cno:movie:414906",
     lists: ["favorites"],
   });
+  addPersonalLibraryRecord({ ...savedAnime, lists: ["favorites"] });
   const open = vi.fn();
   render(<FavoritesScreen open={open} />);
 
-  const openButton = await screen.findByRole("button", { name: "Saved CNo Movie" });
-  expect(openButton.hasAttribute("disabled")).toBe(false);
-  await userEvent.click(openButton);
-  expect(open).toHaveBeenCalledWith("https://cno.to/movie/414906");
+  const cno = await screen.findByRole("button", { name: "Saved CNo Movie" });
+  expect(cno.hasAttribute("disabled")).toBe(true);
+  expect(cno.getAttribute("title")).toContain("CNo is no longer available");
+  await userEvent.click(cno);
+  expect(open).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole("button", { name: "Saved Fixture" }));
+  expect(open).toHaveBeenCalledWith(savedAnime.url);
+
+  await userEvent.click(screen.getByRole("button", { name: "Remove Saved CNo Movie from Favorites" }));
+  expect(readPersonalLibrary().some((record) => record.providerId === "cno")).toBe(false);
 });
 
 it("preserves the Watchlist membership when removing a Favorite", async () => {

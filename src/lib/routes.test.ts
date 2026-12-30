@@ -307,11 +307,9 @@ describe("animeSlugFromUrl", () => {
 });
 
 describe("providerUrlFromMediaId", () => {
-  it("resolves CNo movie and series ids", () => {
-    expect(providerUrlFromMediaId("cno", "cno:movie:969681")).toBe("https://cno.to/movie/969681");
-    expect(providerUrlFromMediaId("cno", "cno:tv:2287")).toBe("https://cno.to/tv/2287");
-    expect(providerUrlFromMediaId("cno", "cno:tv:abc")).toBeNull();
-    expect(providerUrlFromMediaId("cno", "anime3rb:one-piece")).toBeNull();
+  it("no longer resolves ids of CNo, which was removed", () => {
+    expect(providerUrlFromMediaId("cno", "cno:movie:969681")).toBeNull();
+    expect(providerUrlFromMediaId("cno", "cno:tv:2287")).toBeNull();
   });
 });
 

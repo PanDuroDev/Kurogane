@@ -76,9 +76,7 @@ const embeddedPlayerOrigins = [
   "https://arabhd.onl",
   "https://arabveturk.com",
   "https://extreamnow.org",
-  "https://iplayerhls.com",
-  "https://vidfast.vc",
-  "https://cinesrc.st"
+  "https://iplayerhls.com"
 ];
 assertExactSources(production, "frame-src", embeddedPlayerOrigins);
 assert.ok(!sources(production, "frame-src").has("https:"), "Frame sources must name explicit hosts");
@@ -98,9 +96,7 @@ assertExactSources(production, "connect-src", [
   "https://anime3rb.com",
   "https://*.anime3rb.com",
   "https://vid3rb.com",
-  "https://*.vid3rb.com",
-  "https://cno.to",
-  "https://v.lumenbox.top"
+  "https://*.vid3rb.com"
 ]);
 assert.ok(!sources(production, "connect-src").has("https:"), "Connect sources must name explicit hosts");
 assert.ok(!sources(production, "connect-src").has("http:"), "Network requests must not allow plain HTTP");
@@ -147,9 +143,7 @@ assertExactSources(development, "connect-src", [
   "https://anime3rb.com",
   "https://*.anime3rb.com",
   "https://vid3rb.com",
-  "https://*.vid3rb.com",
-  "https://cno.to",
-  "https://v.lumenbox.top"
+  "https://*.vid3rb.com"
 ]);
 assert.ok(!sources(development, "connect-src").has("https:"), "Connect sources must name explicit hosts");
 assert.ok(!sources(development, "connect-src").has("http:"), "Network requests must not allow plain HTTP");

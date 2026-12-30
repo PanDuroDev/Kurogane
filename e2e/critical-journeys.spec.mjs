@@ -249,7 +249,6 @@ describe("critical Anime3rb renderer journeys", () => {
     assert.deepEqual(searchMock.mock.calls[0][0], {
       query: "Fixture",
       provider: "anime3rb",
-      cnoFallbackEnabled: true,
     });
     assert.deepEqual(browseMock.mock.calls[0][0], { page: 1, genre: null, catalogType: null, sortValue: null, ascending: null, provider: "anime3rb" });
     assert.equal(animeMock.mock.calls[0][0].url, animeFixture.url);

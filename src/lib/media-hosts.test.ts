@@ -7,13 +7,14 @@ describe("media host allowlist", () => {
       expect(isAllowedMediaHost(host)).toBe(true);
       expect(isAllowedMediaHost(`cdn.${host}`)).toBe(true);
     }
-    expect(isAllowedMediaHost("cno.to")).toBe(true);
-    expect(isAllowedMediaHost("v.lumenbox.top")).toBe(true);
+    expect(isAllowedMediaHost("vid3rb.com")).toBe(true);
   });
 
   it("rejects lookalike and unlisted hosts", () => {
-    expect(isAllowedMediaHost("cno.to.evil.example")).toBe(false);
-    expect(isAllowedMediaHost("evilcno.to")).toBe(false);
-    expect(isAllowedMediaHost("lumenbox.top.evil.example")).toBe(false);
+    expect(isAllowedMediaHost("vid3rb.com.evil.example")).toBe(false);
+    expect(isAllowedMediaHost("evilvid3rb.com")).toBe(false);
+    // CNo's hosts went with it.
+    expect(isAllowedMediaHost("cno.to")).toBe(false);
+    expect(isAllowedMediaHost("v.lumenbox.top")).toBe(false);
   });
 });

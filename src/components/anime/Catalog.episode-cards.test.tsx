@@ -114,14 +114,14 @@ describe("the provider registry", () => {
     const registry = new Promise((resolve) => { answer = resolve; });
     vi.mocked(invoke).mockImplementation(async (command: string) =>
       command === "provider_registry" ? registry : undefined);
-    const cnoCard: Card = { name: "CNo Fixture", url: "https://example.invalid/cno", image: "", providerId: "cno" };
+    const akwamCard: Card = { name: "Akwam Fixture", url: "https://example.invalid/akwam", image: "", providerId: "akwam" };
 
     render(<>
-      <CardGrid items={[cnoCard]} open={vi.fn()} />
-      <CardGrid items={[{ ...cnoCard, name: "Second grid" }]} open={vi.fn()} />
+      <CardGrid items={[akwamCard]} open={vi.fn()} />
+      <CardGrid items={[{ ...akwamCard, name: "Second grid" }]} open={vi.fn()} />
     </>);
-    await screen.findByText("CNo Fixture", { exact: true });
-    expect(cardButton("CNo Fixture").disabled).toBe(false);
+    await screen.findByText("Akwam Fixture", { exact: true });
+    expect(cardButton("Akwam Fixture").disabled).toBe(false);
 
     // App start-up, plus StrictMode running it twice.
     const startUp = Promise.all([reconcileProviderSelection(), loadRegisteredProviders(), loadRegisteredProviders()]);
@@ -131,7 +131,7 @@ describe("the provider registry", () => {
     });
 
     expect(vi.mocked(invoke).mock.calls.filter(([command]) => command === "provider_registry")).toHaveLength(1);
-    expect(cardButton("CNo Fixture").disabled).toBe(true);
+    expect(cardButton("Akwam Fixture").disabled).toBe(true);
     expect(cardButton("Second grid").disabled).toBe(true);
   });
 });
