@@ -13,6 +13,17 @@
       "mediaHosts": ["anime3rb.com", "*.anime3rb.com", "vid3rb.com", "*.vid3rb.com"]
     },
     {
+      "id": "shahiid",
+      "name": "Shahiid Anime",
+      "category": "Anime",
+      "capabilities": { "movies": true, "series": true, "anime": true, "subtitles": false, "servers": true, "embeds": true },
+      "catalogTypes": ["latest", "series", "movies", "dubbed"],
+      "downloads": "servers",
+      "hosts": ["shahiid-anime.net"],
+      "aliasHosts": [],
+      "mediaHosts": []
+    },
+    {
       "id": "topcinema",
       "name": "TopCinema",
       "category": "Movies and series",
@@ -67,6 +78,17 @@
       "downloads": "servers",
       "hosts": ["wyn.ahwaktv.net"],
       "aliasHosts": ["tye.ahwaktv.net", "yam.ahwaktv.net", "ahwaktv.net", "www.ahwaktv.net"],
+      "mediaHosts": []
+    },
+    {
+      "id": "pressplayz",
+      "name": "PressPlayZ",
+      "category": "Movies and series",
+      "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": false, "servers": true, "embeds": true },
+      "catalogTypes": ["movies", "series"],
+      "downloads": "none",
+      "hosts": ["pressplayz.top"],
+      "aliasHosts": [],
       "mediaHosts": []
     },
     {
@@ -145,8 +167,21 @@
         "arabhd.onl",
         "arabveturk.com",
         "extreamnow.org",
-        "iplayerhls.com"
+        "iplayerhls.com",
+        "sendvid.com",
+        "videa.hu",
+        "dood.to",
+        "dood.wf",
+        "streamtape.com"
       ]
+    },
+    "vidfast": {
+      "providers": ["pressplayz"],
+      "hosts": ["vidfast.vc"]
+    },
+    "vidmario": {
+      "providers": ["pressplayz"],
+      "hosts": ["player.vidmario.net"]
     },
     "youtube": {
       "hosts": ["www.youtube-nocookie.com"]

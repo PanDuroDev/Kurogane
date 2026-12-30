@@ -4,10 +4,12 @@ import { currentProviderUrl, PROVIDER_DEFINITIONS, providerDefinition, providerI
 /** One canonical title URL per provider; every provider must have one. */
 const SAMPLE_TITLE_URLS: Record<string, string> = {
   anime3rb: "https://anime3rb.com/titles/one-piece",
+  shahiid: "https://shahiid-anime.net/seasons/fool-night/",
   topcinema: "https://topcineema.co/series/fringe/",
   akwam: "https://akwam.ss/movie/11331/batman-knightfall-part-1-knightfall",
   arabseed: "https://myseed.tv/selary/%D9%85%D8%B3%D9%84%D8%B3%D9%84-fringe/",
   wyn: "https://wyn.ahwaktv.net/view-serie.php?name=khamsin-khamsin-series",
+  pressplayz: "https://pressplayz.top/watch/tv-game-of-thrones-kitg0",
   qesset: "https://qesset.net/yeni-show/zahret-althalouth-kqvmt/",
   youtube: "https://www.youtube.com/playlist?list=PLg-BQoKldIxZpNKUPWnuVUcfpcNuZRK49",
 };
@@ -119,6 +121,19 @@ describe("provider definitions", () => {
   });
 
   it("match the Rust ids for Qissat Eshq", () => {
+    const pressplayz = (path: string) => providerIdentityFromUrl(new URL(`https://pressplayz.top${path}`));
+    expect(pressplayz("/watch/tv-from-aw32e?season=2&episode=3")).toEqual({
+      providerId: "pressplayz",
+      mediaId: "pressplayz:tv:from-aw32e",
+      playbackItemId: "pressplayz:tv:from-aw32e:season:2:episode:3",
+    });
+    // Its addresses keep apostrophes and accents.
+    expect(pressplayz("/watch/movie-howl's-moving-castle-x9y83")?.mediaId).toBe("pressplayz:movie:howl's-moving-castle-x9y83");
+    expect(pressplayz("/watch/movie-léon-ykcy7")?.mediaId).toBe("pressplayz:movie:l%C3%A9on-ykcy7");
+    for (const path of ["/movies", "/watch-party", "/watch/dune", "/watch/movie-a/b", "/watch/tv-a?season=0&episode=1", "/watch/tv-a?season=1", "/watch/movie-a?season=1&episode=1"]) {
+      expect(pressplayz(path), path).toBeNull();
+    }
+    expect(providerDefinition("pressplayz")!.urlFromMediaId("pressplayz:tv:../x")).toBeNull();
     expect(providerIdentityFromUrl(new URL("https://qesset.net/clarus/hercai-episode-1/"))?.mediaId)
       .toBe("qesset:episode:hercai-episode-1");
     expect(providerIdentityFromUrl(new URL("https://qesset.net/movies/mustang"))?.mediaId).toBe("qesset:movie:mustang");
@@ -161,5 +176,20 @@ describe("links to a site that moved", () => {
       "http://topcineema.com/a/", "https://topcineema.com.evil.test/a/", "https://evil-topcineema.com/a/",
       "https://topcineema.com:8443/a/", "https://user@topcineema.com/a/",
     ]) expect(currentProviderUrl(value)).toBe(value);
+  });
+
+  it("reads every kind of Shahiid Anime page", () => {
+    const shahiid = providerDefinition("shahiid")!;
+    const id = (url: string) => providerIdentityFromUrl(new URL(url))?.mediaId ?? null;
+    expect(id("https://shahiid-anime.net/seasonsDubbed/paper-harbor/")).toBe("shahiid:dubbed-season:paper-harbor");
+    // The same Arabic slug, escaped in either case.
+    expect(id("https://shahiid-anime.net/episodes/%D9%85-1/")).toBe("shahiid:episode:%d9%85-1");
+    expect(shahiid.urlFromMediaId("shahiid:movie:quiet-tide")).toBe("https://shahiid-anime.net/anime/quiet-tide/");
+    expect(shahiid.urlFromMediaId("shahiid:constructor:quiet-tide")).toBeNull();
+    for (const path of ["anime/", "anime/page/2/", "seasons/?serie=1", "studio/someone/"]) {
+      expect(id(`https://shahiid-anime.net/${path}`)).toBeNull();
+    }
+    expect(shahiid.isEpisode!("shahiid:dubbed-series:paper-harbor", "")).toBe(true);
+    expect(shahiid.isEpisode!("shahiid:season:paper-harbor", "")).toBe(false);
   });
 });

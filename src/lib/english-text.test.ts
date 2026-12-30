@@ -10,7 +10,7 @@ import {
 // Built from code points so the test source stays English-only.
 const arabic = String.fromCodePoint(0x0632, 0x0647, 0x0631, 0x0629);
 const mixed = `${String.fromCodePoint(0x0641, 0x064a, 0x0644, 0x0645)} Toy Story 3`;
-const ARABIC_PROVIDERS = ["topcinema", "akwam", "arabseed", "wyn", "qesset"];
+const ARABIC_PROVIDERS = ["topcinema", "akwam", "arabseed", "wyn", "qesset", "shahiid"];
 
 describe("englishOnlyProvider", () => {
   it("hides Arabic text for Anime3rb and for items with no provider", () => {

@@ -1,11 +1,10 @@
 import { currentLocale, said, t } from "./i18n.ts";
-import { providerDefinition } from "./provider-definitions";
 
 /**
  * For the English interface. Anime3rb's catalog is English too, so Arabic
  * text from it (older saved history, descriptions, episode subtitles) is
  * replaced by an English fallback instead of being shown. Other providers
- * (TopCinema, Akwam, ArabSeed, Ahwak TV, Qissat Eshq) write their titles,
+ * (TopCinema, Akwam, ArabSeed, Ahwak TV, Qissat Eshq, Shahiid Anime) write their titles,
  * descriptions and genres in Arabic, so their text is shown as it is; render
  * it with `dir="auto"`.
  */
@@ -16,16 +15,15 @@ export function hasArabic(text: string | null | undefined): boolean {
 }
 
 /**
- * Whether Arabic text from this provider is hidden: true for anime catalogs
- * (Anime3rb) and for items with no provider id, which come from Anime3rb.
+ * Whether Arabic text from this provider is hidden: true for Anime3rb, whose
+ * catalogue is English too, and for items with no provider id, which come from Anime3rb.
  * Providers this build does not know, and old rows saved as "legacy", keep
  * their text, since showing it beats an "Unknown" label.
  */
 export function englishOnlyProvider(providerId?: string | null): boolean {
   // An Arabic interface shows Arabic text as it is.
   if (currentLocale() === "ar") return false;
-  if (!providerId) return true;
-  return providerDefinition(providerId)?.anime ?? false;
+  return !providerId || providerId === "anime3rb";
 }
 
 /** The text when it can be shown for this provider, otherwise the fallback. */

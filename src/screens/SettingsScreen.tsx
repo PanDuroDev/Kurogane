@@ -13,7 +13,7 @@ import {
 import { setSleepSettings, SLEEP_EPISODE_LIMITS, SLEEP_START_VOLUMES, useSleep } from "../lib/sleep-mode";
 import { setStudioSound, useStudioSound } from "../lib/music-player";
 import { readAutoNextPreference, writeAutoNextPreference } from "../lib/auto-next";
-import { readYouTubeControlsPreference, writeYouTubeControlsPreference } from "../lib/youtube-controls";
+import { readAppControlsPreference, writeAppControlsPreference } from "../lib/app-controls";
 import { IS_WINDOWS } from "../lib/platform";
 import { floatingIslandAvailable, setFloatingIsland, useFloatingIsland } from "../lib/floating-island";
 import { providerHealth } from "../lib/api";
@@ -154,7 +154,7 @@ export default function SettingsScreen({
   const studioSound = useStudioSound();
   const desktopHalo = useStoredSwitch(readDesktopHaloPreference, writeDesktopHaloPreference);
   const autoNext = useStoredSwitch(readAutoNextPreference, writeAutoNextPreference);
-  const youtubeControls = useStoredSwitch(readYouTubeControlsPreference, writeYouTubeControlsPreference);
+  const appControls = useStoredSwitch(readAppControlsPreference, writeAppControlsPreference);
   const autoSkip = useStoredSwitch(readAutoSkipPreference, writeAutoSkipPreference);
   const skipButtons = useStoredSwitch(
     () => readPreferences().skipButtons,
@@ -373,8 +373,9 @@ export default function SettingsScreen({
           <SwitchRow title={t("Auto-skip openings and endings")} {...autoSkip} />
           <SwitchRow title={t("Skip and Next buttons")} {...skipButtons} />
           <SwitchRow
-            title={t("App controls for YouTube episodes")}
-            {...youtubeControls}
+            title={t("App player controls")}
+            description={t("Where the server allows.")}
+            {...appControls}
           />
           <SwitchRow title={t("Cinematic light")} description={t("A glow around the video.")} {...cinematicLight} />
           <SwitchRow

@@ -196,8 +196,8 @@ it("picks the provider of Movies & TV from the pop-up menu", async () => {
     />,
   );
 
-  // Anime has one provider, so it offers no choice.
-  expect(screen.queryByRole("combobox", { name: "Anime provider" })).toBeNull();
+  // Each page has its own choice, and one doesn't change the other's.
+  expect(screen.getByRole("combobox", { name: "Anime provider" }).textContent).toContain("Anime3rb");
   const picker = await screen.findByRole("combobox", { name: "Movies & TV provider" });
   await user.click(picker);
   await user.click(await screen.findByRole("option", { name: "Akwam" }));

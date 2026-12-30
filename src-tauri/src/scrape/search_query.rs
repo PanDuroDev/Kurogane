@@ -151,7 +151,8 @@ fn relevance(query: &str, name: &str) -> (bool, usize) {
 /// Orders a provider's results so the titles that contain what was typed come
 /// first, and among equals works (series, films) before single episodes. Some
 /// sites (Akwam) match any one word of a multi-word query and list those hits
-/// first, so "one piece" opened with "One Last Order". The sort is stable:
+/// first, so "one piece" opened with "One Last Order". A title that is just what
+/// was typed leads: "avatar" opened with "The King's Avatar". The sort is stable:
 /// equally relevant results keep the site's order. When no result names the
 /// whole query the site's order stands: Anime3rb finds "attack on titan" under
 /// its romaji title, which no word comparison can see.
@@ -159,10 +160,20 @@ pub(super) fn rank_results(query: &str, cards: &mut [super::Card]) {
     if !cards.iter().any(|card| relevance(query, &card.name).0) {
         return;
     }
+    let typed = match_text(query);
     cards.sort_by_cached_key(|card| {
         let (phrase, matched) = relevance(query, &card.name);
-        (std::cmp::Reverse(phrase), std::cmp::Reverse(matched), card.episode.is_some())
+        let exact = match_text(without_year(&card.name)) == typed;
+        (std::cmp::Reverse(exact), std::cmp::Reverse(phrase), std::cmp::Reverse(matched), card.episode.is_some())
     });
+}
+
+/// "Avatar (2009)" → "Avatar".
+fn without_year(name: &str) -> &str {
+    name.strip_suffix(')')
+        .and_then(|name| name.rsplit_once(" ("))
+        .filter(|(_, year)| year.len() == 4 && year.chars().all(|digit| digit.is_ascii_digit()))
+        .map_or(name, |(title, _)| title)
 }
 
 /// Whether a title has every telling word of a query, the last one perhaps
@@ -322,6 +333,13 @@ mod tests {
         let mut cards = vec![card("Other", None), card("هجوم العمالقة", None)];
         rank_results("هجوم العمالقه", &mut cards);
         assert_eq!(names(&cards), ["هجوم العمالقة", "Other"]);
+    }
+
+    #[test]
+    fn ranking_puts_the_title_that_was_typed_first() {
+        let mut cards = vec![card("The King's Avatar", None), card("Avatar: Fire and Ash", None), card("Avatar (2009)", None)];
+        rank_results("avatar", &mut cards);
+        assert_eq!(names(&cards), ["Avatar (2009)", "The King's Avatar", "Avatar: Fire and Ash"]);
     }
 
     #[test]

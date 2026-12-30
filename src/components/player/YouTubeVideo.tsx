@@ -114,7 +114,7 @@ export function YouTubeVideo({ ref, url, title, poster, onToggle, onTrouble }: P
   }, [media]);
 
   return (
-    <div className={`player-youtube${ad ? " is-ad" : ""}`} onClick={onToggle}>
+    <div className={`player-framed${ad ? " is-ad" : ""}`} onClick={onToggle}>
       <iframe
         ref={frame}
         name={YOUTUBE_FRAME_NAME}
