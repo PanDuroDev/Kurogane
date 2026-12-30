@@ -919,7 +919,8 @@ mod contract_tests {
     #[test]
     fn posters_route_to_the_provider_that_owns_their_host() {
         let all = build_registry(|_| true);
-        assert_eq!(all.image_provider("image.tmdb.org"), Some(youtube::YOUTUBE_PROVIDER_ID));
+        // PressPlayZ and YouTube both show TMDB posters: the first in Settings order fetches them.
+        assert_eq!(all.image_provider("image.tmdb.org"), Some(pressplayz::PRESSPLAYZ_PROVIDER_ID));
         assert_eq!(all.image_provider("topcineema.co"), Some(topcinema::TOPCINEMA_PROVIDER_ID));
         // A poster saved before the site moved.
         assert_eq!(all.image_provider("topcineema.com"), Some(topcinema::TOPCINEMA_PROVIDER_ID));
