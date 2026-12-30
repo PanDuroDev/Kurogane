@@ -11,18 +11,6 @@ import type {
 } from "hls.js";
 import { errorText } from "./text.ts";
 
-const CNO_MEDIA_HOSTS = ["cno.to", "lumenbox.top"] as const;
-
-/** CNo's CDN rejects the webview Origin header, so these requests go through Rust. */
-export function needsCnoMediaProxy(url: string): boolean {
-  try {
-    const host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
-    return CNO_MEDIA_HOSTS.some(base => host === base || host.endsWith(`.${base}`));
-  } catch {
-    return false;
-  }
-}
-
 function emptyStats(): LoaderStats {
   return {
     aborted: false,
@@ -41,12 +29,18 @@ function isBinaryContext(context: LoaderContext): boolean {
   return context.responseType === "arraybuffer" || context.type === "key" || context.type === "media-fragment";
 }
 
-class CnoMediaLoader<T extends LoaderContext = LoaderContext> implements Loader<T> {
+/**
+ * HLS fetched through a Rust command: each playlist, key and segment is one
+ * `invoke`. The base fetches pulled-out embed streams (TopCinema servers) with
+ * `stream_media`, which adds the embed host Referer the webview cannot send
+ * and only fetches hosts its embed resolver granted.
+ */
+export class StreamMediaLoader<T extends LoaderContext = LoaderContext> implements Loader<T> {
   context: T | null = null;
   stats = emptyStats();
   protected binary: boolean | null = null;
   /** The Rust command that fetches each playlist, key and segment. */
-  protected command = "cno_media";
+  protected command = "stream_media";
   private controller: AbortController | null = null;
 
   constructor(_config?: HlsConfig) {}
@@ -115,22 +109,6 @@ class CnoMediaLoader<T extends LoaderContext = LoaderContext> implements Loader<
   }
 }
 
-export class CnoPlaylistLoader extends CnoMediaLoader<PlaylistLoaderContext> {
-  protected binary = false;
-}
-export class CnoFragmentLoader extends CnoMediaLoader<FragmentLoaderContext> {
-  protected binary = true;
-}
-export { CnoMediaLoader };
-
-/**
- * HLS pulled out of a third-party embed page (TopCinema servers). Rust adds
- * the embed host Referer that the webview cannot send, and only fetches hosts
- * its embed resolver granted.
- */
-export class StreamMediaLoader<T extends LoaderContext = LoaderContext> extends CnoMediaLoader<T> {
-  protected command = "stream_media";
-}
 export class StreamPlaylistLoader extends StreamMediaLoader<PlaylistLoaderContext> {
   protected binary = false;
 }
@@ -144,7 +122,7 @@ const KEPT_STREAM_ORIGIN = "https://episode.invalid/";
 export const keptStreamUrl = (file: string) => `${KEPT_STREAM_ORIGIN}${file}/index.m3u8`;
 export const isKeptStream = (url: string) => url.startsWith(KEPT_STREAM_ORIGIN);
 
-export class KeptMediaLoader<T extends LoaderContext = LoaderContext> extends CnoMediaLoader<T> {
+export class KeptMediaLoader<T extends LoaderContext = LoaderContext> extends StreamMediaLoader<T> {
   protected command = "episode_stream";
 }
 export class KeptPlaylistLoader extends KeptMediaLoader<PlaylistLoaderContext> {

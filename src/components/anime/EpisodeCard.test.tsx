@@ -142,11 +142,11 @@ it("does not request episode catalogue artwork for providers without an anime ca
   mockInvoke.mockClear();
   render(
     <EpisodeCard
-      animeUrl="https://cno.to/tv/1"
+      animeUrl="https://akwam.ss/series/1/example"
       animeName="Example Series"
-      providerId="cno"
+      providerId="akwam"
       fallbackImage=""
-      item={{ number: 1, name: "Episode 1", url: "https://cno.to/tv/1/1/1" }}
+      item={{ number: 1, name: "Episode 1", url: "https://akwam.ss/episode/1/example/1" }}
       current={false}
       onPlay={vi.fn()}
     />,
