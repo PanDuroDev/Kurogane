@@ -32,6 +32,10 @@
       "downloads": "servers",
       "hosts": ["topcineema.co"],
       "aliasHosts": [
+        "topcineema.info",
+        "www.topcineema.info",
+        "topcineema.guru",
+        "www.topcineema.guru",
         "web.topcineema.com",
         "www.topcineema.co",
         "topcineema.net",
