@@ -1,4 +1,4 @@
-import { CineSrcMedia } from "./cinesrc-media";
+import { FramedMedia } from "./framed-media";
 import { isRecord } from "./values.ts";
 
 /*
@@ -14,7 +14,7 @@ const NEEDED = ["play", "pause", "setCurrentTime"];
 /** A player that doesn't tell its length may still tell it while it plays. */
 const LENGTH_LIMIT_MS = 1500;
 
-export class PlayerJsMedia extends CineSrcMedia {
+export class PlayerJsMedia extends FramedMedia {
   private answered = false;
   private known = false;
   private lengthTimer: ReturnType<typeof setTimeout> | null = null;
@@ -58,10 +58,10 @@ export class PlayerJsMedia extends CineSrcMedia {
     else if (event === "getDuration") this.begin(value);
     else if (event === "timeupdate" && isRecord(value)) {
       this.begin(value.duration);
-      super.receive({ type: "cinesrc:timeupdate", currentTime: value.seconds, duration: value.duration });
+      super.receive({ type: "media:timeupdate", currentTime: value.seconds, duration: value.duration });
     } else if (event === "play" || event === "pause" || event === "ended" || event === "seeked") {
       this.begin(null);
-      super.receive({ type: `cinesrc:${event}` });
+      super.receive({ type: `media:${event}` });
     }
   }
 
@@ -81,7 +81,7 @@ export class PlayerJsMedia extends CineSrcMedia {
     if (this.known) return;
     this.known = true;
     if (this.lengthTimer) clearTimeout(this.lengthTimer);
-    super.receive({ type: "cinesrc:loadedmetadata", duration });
+    super.receive({ type: "media:loadedmetadata", duration });
   }
 
   private refuse(): void { this.dispatchEvent(new Event("refused")); }

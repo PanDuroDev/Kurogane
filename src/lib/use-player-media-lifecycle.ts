@@ -5,18 +5,14 @@ import { isStreamUrl, streamUrl } from "./stream-url";
 import Hls from "hls.js";
 import hlsWorkerUrl from "hls.js/dist/hls.worker.js?url";
 import {
-  CnoFragmentLoader,
-  CnoMediaLoader,
   StreamMediaLoader,
   StreamPlaylistLoader,
   StreamFragmentLoader,
-  CnoPlaylistLoader,
   isKeptStream,
   KeptFragmentLoader,
   KeptMediaLoader,
   KeptPlaylistLoader,
-  needsCnoMediaProxy,
-} from "./cno-media-loader";
+} from "./rust-media-loader";
 import {
   buildHlsRequest,
   classifyPlaybackSource,
@@ -141,7 +137,7 @@ export function buildPlayerHlsLevels(
 export type PlayerMediaLifecycle = {
   data: EpisodeData | null;
   current: EpisodeData["sources"][number] | undefined;
-  /** `video` is another site's player that answers like a <video> (lib/youtube-media.ts, lib/cinesrc-media.ts). */
+  /** `video` is another site's player that answers like a <video> (lib/youtube-media.ts, lib/player-js-media.ts). */
   inAppPlayer: boolean;
   error: string;
   reloadEpisode: () => void;
@@ -976,7 +972,6 @@ export function usePlayerMediaLifecycle({
         typeof AbortController === "function" &&
         typeof ReadableStream === "function";
       if (Hls.isSupported() && fetchLoaderSupported) {
-        const proxyCnoMedia = needsCnoMediaProxy(sourceData.src);
         const proxyStream = sourceData.proxied === true;
         const activeHls = new Hls({
           workerPath: hlsWorkerUrl,
@@ -994,12 +989,6 @@ export function usePlayerMediaLifecycle({
                 loader: StreamMediaLoader,
                 pLoader: StreamPlaylistLoader,
                 fLoader: StreamFragmentLoader,
-              }
-            : proxyCnoMedia
-            ? {
-                loader: CnoMediaLoader,
-                pLoader: CnoPlaylistLoader,
-                fLoader: CnoFragmentLoader,
               }
             : {
                 fetchSetup: (context, initParams) => buildHlsRequest(context.url, initParams, sourceData),

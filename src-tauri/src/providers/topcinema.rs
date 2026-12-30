@@ -1,4 +1,4 @@
-//! TopCinema (web.topcineema.com, formerly topcineema.co and topcinema.guru) provider adapter.
+//! TopCinema (topcineema.info, formerly topcineema.co and topcinema.guru) provider adapter.
 //!
 //! The site changes its address every few days. Links the app keeps are always
 //! on [`HOST`]; requests go to the address it answers at now ([`live_url`]),
@@ -64,8 +64,9 @@ pub(crate) const SITE: crate::providers::site::Site = crate::providers::site::Si
     moves_to: Some(is_own_host),
 };
 
-/// The site's address when this version was written (2026-12-22).
-const FIRST_LIVE_HOST: &str = "web.topcineema.com";
+/// The site's address when this version was written (2026-12-30). Starting
+/// there spares each launch the hops through its earlier addresses.
+const FIRST_LIVE_HOST: &str = "topcineema.info";
 
 /// `topcineema.<tld>`, with or without a subdomain: the name the site has kept
 /// through its moves. Earlier names are not followed: `topcinema.guru` now
@@ -161,9 +162,10 @@ pub fn provider_enabled() -> bool {
 pub(crate) const ENABLE_FLAG: &str = "ANIME3RB_ENABLE_TOPCINEMA_PROVIDER";
 
 /// The site moves often: topcinema.guru, then topcineema.com, on 2026-12-17
-/// topcineema.net and topcineema.co within hours, and web.topcineema.com by
-/// 2026-12-22. Every path stays the same, and favourites, history and
-/// downloads still hold the old links, so all of them become links to
+/// topcineema.net and topcineema.co within hours, web.topcineema.com by
+/// 2026-12-22, then topcineema.guru and topcineema.info by 2026-12-30. Every
+/// path stays the same, and favourites, history and downloads still hold the
+/// old links, so all of them become links to
 /// [`HOST`]. The earlier addresses are `aliasHosts` in provider-catalog.json.
 fn is_alias_host(host: &str) -> bool {
     crate::providers::catalog::is_alias_host(TOPCINEMA_PROVIDER_ID, host)
@@ -1923,9 +1925,11 @@ mod tests {
         let kept = work_url("https://web.topcineema.com/series/fringe/").expect("current address");
         assert_eq!(kept.as_str(), "https://topcineema.co/series/fringe/");
         let asked = live_url(&kept).expect("live link");
-        assert_eq!(asked.as_str(), "https://web.topcineema.com/series/fringe/");
+        assert_eq!(asked.as_str(), "https://topcineema.info/series/fringe/");
         assert!(SITE.owns(&asked));
-        assert!(is_image_host("web.topcineema.com"));
+        assert!(is_image_host("topcineema.info"));
+        let pasted = work_url("https://topcineema.info/series/fringe/").expect("today's address");
+        assert_eq!(pasted.as_str(), "https://topcineema.co/series/fringe/");
     }
 
     #[test]

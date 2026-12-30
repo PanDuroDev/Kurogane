@@ -1,12 +1,10 @@
 import { isRecord } from "./values.ts";
 
 /*
- * CineSrc's player, answering like a <video> element, as YouTubeMedia does for
- * YouTube. It is worked through the messages CineSrc offers for this, and opened
- * with its own controls off (https://cinesrc.st, "controls=false").
+ * Another site's player in a frame, answering like a <video> element, as
+ * YouTubeMedia does for YouTube. A subclass reads the player's own messages
+ * into the few below ("media:play" and so on) and sends it the commands.
  */
-
-export const CINESRC_ORIGIN = "https://cinesrc.st";
 
 /** A report this near to where it was sent comes from after the jump. */
 const SEEK_NEAR_S = 3;
@@ -16,7 +14,7 @@ const QUIET_MS = 3000;
 
 const amount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
-export class CineSrcMedia extends EventTarget {
+export abstract class FramedMedia extends EventTarget {
   src = "";
   currentSrc = "";
   duration = NaN;
@@ -25,7 +23,7 @@ export class CineSrcMedia extends EventTarget {
   ended = false;
   seeking = false;
   readonly error = null;
-  /** Its subtitles are not told of. The app draws the provider's (CineSrcVideo). */
+  /** Its subtitles are not told of. The app draws the provider's (FramedVideo). */
   readonly textTracks = Object.assign(new EventTarget(), { length: 0 });
   readonly buffered: TimeRanges = { length: 0, start: () => 0, end: () => 0 };
 
@@ -115,13 +113,13 @@ export class CineSrcMedia extends EventTarget {
     this.stopped();
   }
 
-  // --- what CineSrc says ---
+  // --- what the player says ---
 
-  /** Takes a message of the frame, already known to come from it. */
+  /** Takes one of the messages above, already known to come from the frame. */
   receive(data: unknown): void {
     if (!isRecord(data)) return;
     switch (data.type) {
-      case "cinesrc:loadedmetadata":
+      case "media:loadedmetadata":
         this.lasts(data.duration);
         this.ready = true;
         // It says this again when it changes its server, and begins anew.
@@ -131,7 +129,7 @@ export class CineSrcMedia extends EventTarget {
         if (this.readyState === 0) this.announce();
         else if (this.started && this.position >= 1) this.currentTime = this.position;
         break;
-      case "cinesrc:play":
+      case "media:play":
         if (!this.paused) break;
         this.started = true;
         this.paused = false;
@@ -139,17 +137,17 @@ export class CineSrcMedia extends EventTarget {
         this.emit("play");
         this.wait();
         break;
-      case "cinesrc:pause":
+      case "media:pause":
         if (!this.paused && !this.ended) this.stopped();
         break;
-      case "cinesrc:seeked":
+      case "media:seeked":
         if (this.seeking && this.started) this.landed();
         break;
-      case "cinesrc:timeupdate":
+      case "media:timeupdate":
         this.lasts(data.duration);
         if (amount(data.currentTime) && this.started && !this.ended) this.moved(data.currentTime);
         break;
-      case "cinesrc:ended":
+      case "media:ended":
         if (!this.started || this.ended) break;
         if (this.duration > 0) this.position = this.duration;
         this.ended = true;
@@ -172,9 +170,8 @@ export class CineSrcMedia extends EventTarget {
     if (this.ready) this.send(command, args);
   }
 
-  protected send(command: string, args: unknown[]): void {
-    this.frame()?.postMessage({ type: "cinesrc:command", command, args }, CINESRC_ORIGIN);
-  }
+  /** Sends the player a command: play, pause, seek, setVolume, setMuted or setPlaybackRate. */
+  protected abstract send(command: string, args: unknown[]): void;
 
   /** Says the episode is there, as a <video> does once it has read the file's head. */
   private announce(): void {

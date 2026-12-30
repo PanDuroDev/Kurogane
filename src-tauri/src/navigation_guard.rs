@@ -1,6 +1,6 @@
-// Keeps every app window on the app's own pages. Embedded players (CNo's
-// Vidfast and CineSrc refuse a sandboxed iframe) could otherwise navigate the
-// whole window to an outside site; the frame itself still loads normally.
+// Keeps every app window on the app's own pages. An embedded player that runs
+// outside the iframe sandbox could otherwise navigate the whole window to an
+// outside site; the frame itself still loads normally.
 // External links open in the system browser through the opener plugin.
 
 use tauri::plugin::{Builder, TauriPlugin};

@@ -5,9 +5,10 @@
 //! 2026"). The site map, as of December 2026:
 //!
 //! - the site answers on two hosts, `myseed.tv` and `myseed.sbs`, and
-//!   bounces many pages from one to the other with a 301. Every URL this
-//!   adapter hands out is on `myseed.tv`; requests follow redirects between
-//!   the two hosts only.
+//!   bounces pages from one to the other with a 301 (by 2026-12-30, every
+//!   page from `myseed.tv` to `myseed.sbs`). Every URL this adapter hands out
+//!   is on `myseed.tv`; requests follow redirects between the two hosts only,
+//!   and go first to the one that answered last.
 //! - listings: `/category/<slug>/page/N/` and `/recently/page/N/` render
 //!   `#ajax__area ul.movies__ul > li > .item__contents > a.movie__block`.
 //!   Series categories list episode cards (`a.movie__block.is__episode`).
@@ -264,7 +265,8 @@ async fn fetch_page(
     hosts: &[&str],
 ) -> Result<(reqwest::Url, String), String> {
     let attempts = if referer.is_none() { crate::providers::site::GET_ATTEMPTS } else { 1 };
-    crate::provider_reliability::request_with_retry(ARABSEED_PROVIDER_ID, attempts, || async {
+    let url = &on_host(url, answering_host().as_deref());
+    let answer = crate::provider_reliability::request_with_retry(ARABSEED_PROVIDER_ID, attempts, || async {
         let mut current = url.clone();
         for _ in 0..=MAX_REDIRECTS {
             if !plain_https(&current) || !hosts.contains(&host_of(&current).as_str()) {
@@ -301,7 +303,45 @@ async fn fetch_page(
         }
         Err(RequestFailure::permanent("ArabSeed redirected too many times"))
     })
-    .await
+    .await;
+    if let Ok((answered, _)) = &answer {
+        remember_answering_host(answered);
+    }
+    answer
+}
+
+/// The site's host that answered the last page. Since late December 2026
+/// `myseed.tv` sends every page to `myseed.sbs` with a 301, so asking there
+/// first spares each request a round trip; if the site turns back, the
+/// redirect is followed and remembered the same way.
+fn answering_host_slot() -> &'static std::sync::RwLock<Option<String>> {
+    static SLOT: std::sync::OnceLock<std::sync::RwLock<Option<String>>> = std::sync::OnceLock::new();
+    SLOT.get_or_init(|| std::sync::RwLock::new(None))
+}
+
+fn answering_host() -> Option<String> {
+    answering_host_slot().read().ok().and_then(|host| host.clone())
+}
+
+fn remember_answering_host(answered: &reqwest::Url) {
+    let host = host_of(answered);
+    if SITE.hosts.contains(&host.as_str()) {
+        if let Ok(mut slot) = answering_host_slot().write() {
+            *slot = Some(host);
+        }
+    }
+}
+
+/// The same page on `host`, when both are the site's own pages hosts. Other
+/// hosts (the player, an embed) are left as they are.
+fn on_host(url: &reqwest::Url, host: Option<&str>) -> reqwest::Url {
+    let mut moved = url.clone();
+    if let Some(host) = host {
+        if SITE.hosts.contains(&host) && SITE.hosts.contains(&host_of(url).as_str()) {
+            let _ = moved.set_host(Some(host));
+        }
+    }
+    moved
 }
 
 async fn get_page(value: &str) -> Result<(reqwest::Url, String), String> {
@@ -1143,7 +1183,19 @@ fn classify_link(raw: &str, base: &reqwest::Url) -> Option<ServerLink> {
     if EMBED_WRAPPERS.contains(&host.as_str()) {
         return unwrap_embed(&url).map(|url| ServerLink::Embed(without_www(url)));
     }
-    Some(ServerLink::Embed(without_www(url)))
+    Some(ServerLink::Embed(player_page(without_www(url))))
+}
+
+/// DoodStream's mirrors also hand out `/d/<code>`, a download page that wraps
+/// the player in advertising; `/e/<code>` is the player itself.
+fn player_page(mut url: reqwest::Url) -> reqwest::Url {
+    let host = host_of(&url);
+    let dood = host == "playmogo.com" || host == "d0o0d.com" || host.starts_with("dood");
+    let code = url.path().strip_prefix("/d/").map(str::to_owned);
+    if let Some(code) = code.filter(|code| dood && !code.is_empty() && !code.contains('/')) {
+        url.set_path(&format!("/e/{code}"));
+    }
+    url
 }
 
 /// `vids.php` answers with one iframe: the player gateway on d.myseed.tv.
@@ -1743,6 +1795,17 @@ mod tests {
     }
 
     #[test]
+    fn pages_are_asked_where_the_site_answered_last() {
+        let page = reqwest::Url::parse("https://myseed.tv/recently/").unwrap();
+        assert_eq!(on_host(&page, Some("myseed.sbs")).as_str(), "https://myseed.sbs/recently/");
+        assert_eq!(on_host(&page, None).as_str(), "https://myseed.tv/recently/");
+        // Never to a host that is not the site's pages host, nor for the player.
+        assert_eq!(on_host(&page, Some("evil.example")).as_str(), "https://myseed.tv/recently/");
+        let player = reqwest::Url::parse("https://d.myseed.tv/player-gateway.php?x=1").unwrap();
+        assert_eq!(on_host(&player, Some("myseed.sbs")), player);
+    }
+
+    #[test]
     fn shared_title_cleaner_normalizes_the_real_movie_fixture() {
         let work = parse_work(movie_url(), MOVIE).expect("movie fixture parses");
         assert_eq!(
@@ -2052,6 +2115,15 @@ mod tests {
         assert_eq!(
             classify_link("https://vidmoly.org/embed-rxa2d4tj740d.html", &base()),
             Some(ServerLink::Embed(reqwest::Url::parse("https://vidmoly.org/embed-rxa2d4tj740d.html").unwrap()))
+        );
+        assert_eq!(
+            classify_link("https://playmogo.com/d/abc123xyz", &base()),
+            Some(ServerLink::Embed(reqwest::Url::parse("https://playmogo.com/e/abc123xyz").unwrap()))
+        );
+        // Only DoodStream's mirrors are rewritten.
+        assert_eq!(
+            classify_link("https://vidmoly.org/d/abc123xyz", &base()),
+            Some(ServerLink::Embed(reqwest::Url::parse("https://vidmoly.org/d/abc123xyz").unwrap()))
         );
         use base64::Engine;
         let local = base64::engine::general_purpose::STANDARD.encode("https://127.0.0.1/e/1");

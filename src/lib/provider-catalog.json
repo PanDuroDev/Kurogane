@@ -24,17 +24,6 @@
       "mediaHosts": []
     },
     {
-      "id": "cno",
-      "name": "CNo",
-      "category": "Movies and series",
-      "capabilities": { "movies": true, "series": true, "anime": false, "subtitles": true, "servers": true, "embeds": true },
-      "catalogTypes": ["movies", "series"],
-      "downloads": "none",
-      "hosts": ["cno.to"],
-      "aliasHosts": [],
-      "mediaHosts": ["cno.to", "v.lumenbox.top"]
-    },
-    {
       "id": "topcinema",
       "name": "TopCinema",
       "category": "Movies and series",
@@ -43,6 +32,10 @@
       "downloads": "servers",
       "hosts": ["topcineema.co"],
       "aliasHosts": [
+        "topcineema.info",
+        "www.topcineema.info",
+        "topcineema.guru",
+        "www.topcineema.guru",
         "web.topcineema.com",
         "www.topcineema.co",
         "topcineema.net",
@@ -84,7 +77,7 @@
       "catalogTypes": ["latest", "top", "series"],
       "downloads": "servers",
       "hosts": ["wyn.ahwaktv.net"],
-      "aliasHosts": [],
+      "aliasHosts": ["tye.ahwaktv.net", "yam.ahwaktv.net", "ahwaktv.net", "www.ahwaktv.net"],
       "mediaHosts": []
     },
     {
@@ -170,18 +163,6 @@
         "dood.wf",
         "streamtape.com"
       ]
-    },
-    "cinesrc": {
-      "provider": "cno",
-      "hosts": ["cinesrc.st"]
-    },
-    "vidfast": {
-      "provider": "cno",
-      "hosts": ["vidfast.vc"]
-    },
-    "ani": {
-      "provider": "cno",
-      "hosts": ["ani.pm"]
     },
     "youtube": {
       "hosts": ["www.youtube-nocookie.com"]

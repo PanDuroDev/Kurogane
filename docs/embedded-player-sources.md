@@ -44,14 +44,6 @@ list is `embeds` in `src/lib/provider-catalog.json`, which Rust reads.
 The YouTube provider plays `www.youtube-nocookie.com` (provider `youtube`), YouTube's
 own player, which music uses too.
 
-CNo hands out `cinesrc.st`, `vidfast.vc` and, for anime, `ani.pm`. They refuse a
-sandbox, so they run without one, and each reports progress in its own messages
-(`src/lib/embed-messages.ts`). CineSrc offers to be controlled from outside, so
-**App player controls** in Settings can replace its controls. VidFast obeys only
-websites it has verified, and ani.pm asks that nothing covers its player: both keep
-theirs. VidFast's is dressed like the app's through its public options, and its
-full screen button fills the screen with the app's player.
-
 Matching is exact. A subdomain, lookalike suffix, non-HTTPS URL, credentialed
 URL, non-default port or URL fragment is rejected. The Rust parser marks an
 explicitly tagged embed from any other host as unsupported, so it cannot fall
@@ -102,7 +94,7 @@ through this integration; the provider's own player remains in control.
 file host's player to be worked through Player.js (`lib/player-js-media.ts`):
 play, pause, seek and volume. One that doesn't answer within 6 seconds of loading,
 lacks one of those commands or fails gets its own controls back, and its host is
-not asked again until the app restarts. vidfast.vc and ani.pm are never asked.
+not asked again until the app restarts.
 
 The existing Anime3rb-to-Vid3rb hidden-WebView source capture path is unchanged.
 Direct media and HLS sources continue through the existing native player path.

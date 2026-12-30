@@ -173,7 +173,6 @@ pub fn run() {
             scrape::image_bytes,
             providers::provider_registry,
             providers::provider_health,
-            providers::cno::cno_media,
             providers::embeds::stream_media,
             skips::skips,
             music::music_home,

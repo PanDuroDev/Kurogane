@@ -18,12 +18,12 @@ describe("reconcileProviderSelection", () => {
   });
 
   it("keeps a provider that is still registered", async () => {
-    setSelectedProvider("cno");
+    setSelectedProvider("akwam");
     vi.mocked(invoke).mockResolvedValue([
       { id: "anime3rb", name: "Anime3rb" },
-      { id: "cno", name: "CNo" },
+      { id: "akwam", name: "Akwam" },
     ]);
     await reconcileProviderSelection();
-    expect(getSelectedProvider()).toBe("cno");
+    expect(getSelectedProvider()).toBe("akwam");
   });
 });

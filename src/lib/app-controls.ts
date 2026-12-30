@@ -22,12 +22,10 @@ export function keepsOwnControls(address: string): void {
 
 /**
  * The players that offer to be controlled from the page around them. Which file
- * hosts do is known only by asking each (lib/player-js-media.ts). Not
- * vidfast.vc, which obeys only sites it knows, nor ani.pm, whose rules ask that
- * nothing covers its player.
+ * hosts do is known only by asking each (lib/player-js-media.ts).
  */
 export function takesAppControls(target: EmbeddedPlaybackTarget): boolean {
   if (!isAllowedEmbeddedPlayerTarget(target)) return false;
-  return target.provider === "youtube" || target.provider === "cinesrc"
+  return target.provider === "youtube"
     || target.provider === "filehost" && !silent.has(new URL(target.url).hostname);
 }
