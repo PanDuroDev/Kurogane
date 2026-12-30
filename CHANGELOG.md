@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **iPhone and iPad** (in the iOS file added to 2.0.2; needs iOS 16.4 or later):
+  - An ad in an embedded player can no longer leave you on another site: the app comes back.
+  - Taking a photo for a profile picture asks for the camera instead of closing the app.
+  - A long press opens the menus of titles, episodes and songs.
+  - Full screen fills the screen where iOS refuses it to the player.
+  - YouTube songs are left out and YouTube episodes offer "Open on YouTube", because neither plays in the app on iOS.
+  - Volume sliders and settings that iOS ignores are hidden.
 - **Providers that fail say why:** the site doesn't answer, shows a browser check, or has moved. A dropped connection or a server error gets one more try.
 - **Anime and Movies & TV** still show the shelves that loaded when one of a provider's sections fails.
 - **Ahwak TV works again.** The site moved to a new address; the app now follows it when it moves, and your saved titles and history stay as they were. A removed title says so, and search finds a title typed with ه for ة among other words.

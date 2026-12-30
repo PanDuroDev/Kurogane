@@ -17,6 +17,7 @@ pub(crate) fn app_page(url: &Url) -> bool {
     }
 }
 
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("navigation-guard")
         .on_navigation(|webview, url| {
@@ -28,6 +29,39 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 eprintln!("Blocked a window navigation away from the app: {}", url.origin().ascii_serialization());
             }
             allowed
+        })
+        .build()
+}
+
+/// The same guard for WKWebView, whose navigation hook also reports iframe
+/// loads without saying so: refusing there would block embedded players. Its
+/// page-load hook reports the window's own page only, so a site that replaced
+/// the app is sent back as soon as its page starts.
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub fn init_webkit<R: Runtime>() -> TauriPlugin<R> {
+    use std::sync::OnceLock;
+    static HOME: OnceLock<Url> = OnceLock::new();
+    Builder::new("navigation-guard")
+        .on_page_load(|webview, payload| {
+            let url = payload.url();
+            if app_page(url) {
+                if url.scheme() != "about" {
+                    HOME.get_or_init(|| url.clone());
+                }
+                return;
+            }
+            if webview.label().starts_with(crate::episodes::WINDOW_PREFIX) {
+                return;
+            }
+            let Some(home) = HOME.get().cloned() else { return };
+            eprintln!("Left an outside page for the app: {}", url.origin().ascii_serialization());
+            // Not from inside WebKit's own callback.
+            let webview = webview.clone();
+            tauri::async_runtime::spawn(async move {
+                if let Err(error) = webview.navigate(home) {
+                    eprintln!("Couldn't return to the app: {error}");
+                }
+            });
         })
         .build()
 }

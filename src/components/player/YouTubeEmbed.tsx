@@ -2,7 +2,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sleepVolume, type SleepState } from "../../lib/sleep-mode";
 import { YOUTUBE_EMBED_ORIGIN } from "../../lib/youtube-player";
-import { IS_LINUX_DESKTOP } from "../../lib/platform";
+import { IS_IOS, IS_LINUX_DESKTOP } from "../../lib/platform";
 
 /*
  * An episode in YouTube's own player, visible and with YouTube's controls.
@@ -51,6 +51,10 @@ function problem(code: number): string {
   return "YouTube could not play this episode. Check the connection or try again.";
 }
 
+/* YouTube refuses a page on the app's own tauri:// address (see
+   youTubeEmbedPlays), and iOS has no other way to play it. */
+const NOT_ON_IOS = "YouTube episodes don't play inside the app on iPhone and iPad.";
+
 const seconds = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 export function YouTubeEmbed(props: Props) {
@@ -59,7 +63,7 @@ export function YouTubeEmbed(props: Props) {
   latest.current = props;
   const frame = useRef<HTMLIFrameElement>(null);
   const progress = useRef({ position: startAt, duration: 0 });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(IS_IOS ? NOT_ON_IOS : null);
   const [attempt, setAttempt] = useState(0);
   // Built once per attempt: a new address would reload the player.
   const src = useMemo(
@@ -196,7 +200,7 @@ export function YouTubeEmbed(props: Props) {
       <div className="player-error" role="alert">
         <p>{error}</p>
         <div className="player-error-actions">
-          <button
+          {!IS_IOS && <button
             className="btn player-error-retry"
             type="button"
             onClick={() => {
@@ -205,7 +209,7 @@ export function YouTubeEmbed(props: Props) {
             }}
           >
             Try again
-          </button>
+          </button>}
           <button className="btn player-error-retry" type="button" onClick={() => void openUrl(episodeUrl)}>
             Open on YouTube
           </button>

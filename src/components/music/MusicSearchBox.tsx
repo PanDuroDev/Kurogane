@@ -8,6 +8,7 @@ import {
   type PlayableItem,
 } from "../../lib/music-api";
 import { playQueue } from "../../lib/music-player";
+import { IS_IOS } from "../../lib/platform";
 import { cleanSearchText } from "../../lib/search-text";
 import { useMusicSearch } from "../../lib/use-music-search";
 import { Highlighted } from "../../ui/Highlighted";
@@ -30,7 +31,7 @@ export type MusicSearchScope = MusicSearchSource | "all";
 
 export const MUSIC_SEARCH_SOURCES: { value: MusicSearchScope; label: string }[] = [
   { value: "all", label: "All music" },
-  { value: "youtube", label: "YouTube" },
+  ...(IS_IOS ? [] : [{ value: "youtube" as const, label: "YouTube" }]),
   { value: "animethemes", label: "Anime themes" },
   { value: "audius", label: "Audius" },
   { value: "radio", label: "Radio" },

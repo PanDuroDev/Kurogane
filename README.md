@@ -36,9 +36,9 @@ Get the files from the [latest release](https://github.com/PanDuroDev/Kurogane/r
 | Android | Release-signed APKs, one per ABI: `Kurogane_<version>_arm64-v8a.apk`, `Kurogane_<version>_armeabi-v7a.apk`, `Kurogane_<version>_x86_64.apk` and `Kurogane_<version>_x86.apk` |
 | Linux x64 | `Kurogane_<version>_amd64.AppImage`, `Kurogane_<version>_amd64.deb` and `Kurogane-<version>-1.x86_64.rpm`, with updater `.sig` files |
 | macOS 11+ | `Kurogane_<version>_universal.dmg` (Apple silicon and Intel). Last shipped in [v0.8.1](https://github.com/PanDuroDev/Kurogane/releases/tag/v0.8.1) |
-| iOS / iPadOS 15+ | `Kurogane_<version>_unsigned.ipa`, for sideloading. Last shipped in [v0.8.1](https://github.com/PanDuroDev/Kurogane/releases/tag/v0.8.1) |
+| iOS / iPadOS 16.4+ | `Kurogane_<version>_unsigned.ipa`, for sideloading. Last shipped in [v2.0.2](https://github.com/PanDuroDev/Kurogane/releases/tag/v2.0.2) |
 
-macOS and iOS builds are paused, so newer releases have no files for them.
+macOS builds are paused, and iOS files are added to some releases only.
 
 Most phones need the `arm64-v8a` APK. (Up to v0.9.1 the names had no version, such as `app-arm64-v8a-release.apk`.) Release APKs are signed with the project's
 production key, so a new APK installs over the previous one. The APKs are distributed on GitHub
@@ -59,7 +59,9 @@ sharp, and the island goes where the desktop places it; set `KUROGANE_WAYLAND=1`
 
 **iOS and iPadOS:** the IPA is unsigned. Install it with a sideloading app such as AltStore or
 Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app re-signed every
-7 days.
+7 days. It installs beside v0.8.1 instead of replacing it, so export a backup there first
+(Settings) and import it in the new app. YouTube songs and episodes don't play on iOS, and
+episodes can't be downloaded.
 
 ### Moving from Anime3rb
 

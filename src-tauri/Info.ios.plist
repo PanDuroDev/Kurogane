@@ -10,5 +10,9 @@
 	<array>
 		<string>audio</string>
 	</array>
+	<!-- iOS offers "Take Photo" when choosing a profile picture, and closes
+	     an app that has no reason written here. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo for your profile picture.</string>
 </dict>
 </plist>

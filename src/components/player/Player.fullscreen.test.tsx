@@ -20,10 +20,11 @@ const media = vi.hoisted(() => ({
   selectHlsSubtitleTrack: vi.fn(),
 }));
 
-const platform = vi.hoisted(() => ({ linux: false }));
+const platform = vi.hoisted(() => ({ linux: false, ios: false }));
 vi.mock("../../lib/platform", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../lib/platform")>()),
   get IS_LINUX_DESKTOP() { return platform.linux; },
+  get IS_IOS() { return platform.ios; },
 }));
 
 let nativeFullscreen = false;
@@ -240,6 +241,24 @@ it("fills the screen with the window on Linux, never through WebKitGTK's own ful
     expect(document.documentElement.hasAttribute(fullscreenAttribute)).toBe(false);
   });
   expect(requestFullscreen).not.toHaveBeenCalled();
+});
+
+it("fills the page on iPhone when WebKit doesn't give the player the screen", async () => {
+  platform.ios = true;
+  try {
+    const user = userEvent.setup();
+    const { container } = render(
+      <Player url={episode.url} animeName="Fullscreen fixture" animeImage="" episode={episode} onNext={vi.fn()} onProgressSaved={vi.fn()} />,
+    );
+    expect(screen.queryByRole("slider", { name: "Volume" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Fullscreen" }));
+    await waitFor(() => expect(container.querySelector(".player.is-native-fullscreen")).not.toBeNull());
+    expect(nativeWindow.setFullscreen).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Exit fullscreen" }));
+    await waitFor(() => expect(container.querySelector(".player.is-native-fullscreen")).toBeNull());
+  } finally {
+    platform.ios = false;
+  }
 });
 
 it("exits the native fullscreen fallback when Escape is pressed", async () => {

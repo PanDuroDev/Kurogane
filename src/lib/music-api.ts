@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { formatTime as clock } from "./api";
+import { IS_IOS } from "./platform";
 import { cachedRequest, expireRequest } from "./request-cache";
 import { cleanSearchText } from "./search-text";
 import { chartsFromYouTube, searchYouTube, wakeYouTube } from "./youtube-provider";
@@ -108,8 +109,13 @@ export function resetPlaybackSupport() {
 
 export const UNSUPPORTED_THEMES = "AnimeThemes (its Ogg audio doesn't play on this device)";
 
+/* YouTube's player refuses the app's address on iOS, and yt-dlp can't run there. */
+export const UNSUPPORTED_YOUTUBE = "YouTube (its songs don't play on iPhone and iPad)";
+
 export function playableTracks(tracks: MusicTrack[]): MusicTrack[] {
-  return playback().ogg ? tracks : tracks.filter((track) => track.source !== "animethemes");
+  const { ogg } = playback();
+  if (ogg && !IS_IOS) return tracks;
+  return tracks.filter((track) => (ogg || track.source !== "animethemes") && !(IS_IOS && track.source === "youtube"));
 }
 
 export function playableStations(stations: MusicStation[]): MusicStation[] {
@@ -119,7 +125,10 @@ export function playableStations(stations: MusicStation[]): MusicStation[] {
 
 function withPlayable<T extends { unavailable: string[] }>(result: T, tracks: MusicTrack[]): string[] {
   const hidden = tracks.some((track) => track.source === "animethemes") && !playback().ogg;
-  return hidden && !result.unavailable.includes(UNSUPPORTED_THEMES) ? [...result.unavailable, UNSUPPORTED_THEMES] : result.unavailable;
+  const unavailable = IS_IOS
+    ? result.unavailable.map((source) => (source === "youtube" ? UNSUPPORTED_YOUTUBE : source))
+    : result.unavailable;
+  return hidden && !unavailable.includes(UNSUPPORTED_THEMES) ? [...unavailable, UNSUPPORTED_THEMES] : unavailable;
 }
 
 /* YouTube's charts from the last time it answered, for when none of the ways
@@ -157,7 +166,7 @@ const askSearch = (query: string, source: MusicSearchSource | null, skipYoutube 
   invoke<MusicSearchResult>("music_search", { query, source, countryCode: localeCountryCode() ?? null, skipYoutube });
 
 async function fetchHome(country: string | undefined): Promise<MusicHome> {
-  const charts = chartsFromYouTube(country).catch(() => null);
+  const charts = IS_IOS ? null : chartsFromYouTube(country).catch(() => null);
   const home = await invoke<MusicHome>("music_home", { countryCode: country ?? null, withoutYoutube: false });
   const sections = await charts;
   if (sections) return { ...home, sections: [...sections, ...home.sections] };
@@ -176,6 +185,7 @@ async function fetchSearch(query: string, source: MusicSearchSource | undefined)
   const none: MusicSearchResult = { tracks: [], stations: [], unavailable: [] };
   const fromYouTube = async (): Promise<MusicSearchResult> => {
     try {
+      if (IS_IOS) throw new Error(UNSUPPORTED_YOUTUBE);
       return { ...none, tracks: await searchYouTube(query, localeCountryCode()) };
     } catch {
       const others = source ? none : await askSearch(query, "audius");
@@ -201,7 +211,7 @@ export const musicHome = (countryCode = localeCountryCode()) =>
   cachedRequest(`music:home:${countryCode ?? ""}`, freshFor(10 * 60 * 1000), () =>
     fetchHome(countryCode),
   ).then((answer): MusicHome => {
-    const home = withSavedCharts(answer, countryCode ?? "");
+    const home = IS_IOS ? answer : withSavedCharts(answer, countryCode ?? "");
     const sections = home.sections
       .map((section) => ({ ...section, tracks: playableTracks(section.tracks), stations: playableStations(section.stations) }))
       .filter((section) => section.tracks.length + section.stations.length > 0);

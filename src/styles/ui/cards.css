@@ -310,4 +310,10 @@
   :is(.catalog-watchlist, .rail-watchlist).is-busy svg { animation: none; }
 }
 
-
+/* iPhone and iPad: a long press opens the app's menu (lib/long-press-menu.ts),
+   not the system's link preview or a text selection. */
+.app[data-platform="ios"] { -webkit-touch-callout: none; }
+.app[data-platform="ios"] :is(.rail-item, .catalog-card, .ep-card, .music-row, .music-tile) {
+  -webkit-user-select: none;
+  user-select: none;
+}

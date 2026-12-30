@@ -48,7 +48,7 @@ import { usePlayerMediaLifecycle } from "../../lib/use-player-media-lifecycle";
 import { EmbeddedPlayer } from "./EmbeddedPlayer";
 import { resolvePlaybackTarget } from "../../lib/embedded-player";
 import { YouTubeVideo, youTubeControlsStay } from "./YouTubeVideo";
-import { IS_LINUX_DESKTOP } from "../../lib/platform";
+import { IS_IOS, IS_LINUX_DESKTOP } from "../../lib/platform";
 
 import {
   IS_DESKTOP,
@@ -171,6 +171,8 @@ const DOUBLE_TAP_MS = 300;
 const SKIP_LABELS = { opening: "Skip opening", ending: "Skip ending", recap: "Skip recap", preview: "Skip preview" } as const;
 /** Canvas-pixel blur for the phone glow: about the desktop 72px CSS blur once scaled up. */
 const GLOW_LITE_BLUR_PX = 4;
+/** Safari has no canvas filter: there the page blurs the glow, as on computers. */
+const GLOW_LITE = !IS_DESKTOP && !IS_IOS;
 /** How often Cinematic light copies the current frame (10 times a second). */
 const GLOW_PAINT_MS = 100;
 
@@ -282,7 +284,7 @@ export default function Player({
     progressName,
     progressIdentity,
     providerId: progressIdentity?.providerId ?? "anime3rb",
-    youtubeInApp: youtubeControls && youtubeTrouble !== url && !youTubeControlsStay(),
+    youtubeInApp: !IS_IOS && youtubeControls && youtubeTrouble !== url && !youTubeControlsStay(),
     onProgressSaved,
   });
   const {
@@ -841,8 +843,7 @@ export default function Player({
     // Phones blur the tiny 32x18 frame here, in the canvas, and the browser
     // only scales it up. A CSS blur over the whole screen was redone on every
     // repaint at the phone's pixel density and made the watch page lag.
-    const lite = !IS_DESKTOP;
-    if (lite) context.filter = `blur(${GLOW_LITE_BLUR_PX}px) saturate(1.8)`;
+    if (GLOW_LITE) context.filter = `blur(${GLOW_LITE_BLUR_PX}px) saturate(1.8)`;
 
     // A timer at the paint rate, not a per-frame loop: requestAnimationFrame
     // woke the page 60 times a second, even while paused, to skip 5 of 6 frames.
@@ -858,7 +859,7 @@ export default function Player({
       try {
         // A blurred draw leaves soft transparent edges; clear the last frame
         // so it does not build up there.
-        if (lite) context.clearRect(0, 0, canvas.width, canvas.height);
+        if (GLOW_LITE) context.clearRect(0, 0, canvas.width, canvas.height);
         context.drawImage(node, 0, 0, canvas.width, canvas.height);
       } catch {
         // The next frame will try again.
@@ -1319,6 +1320,12 @@ export default function Player({
       }
     }
 
+    // On iPhone the player may only have filled the page (below).
+    if (IS_IOS && fullscreen && !document.fullscreenElement) {
+      setFullscreen(false);
+      return;
+    }
+
     // On Linux, WebKitGTK's own fullscreen of the player (the DOM Fullscreen
     // API) can take the app down. The player fills the window there instead
     // and the window goes fullscreen, as in Theater mode; Escape still leaves.
@@ -1356,6 +1363,13 @@ export default function Player({
       }
     } else {
       domFullscreenError = new Error("The WebView does not expose the Fullscreen API.");
+    }
+
+    // WebKit on iPhone may not give the player the screen; the app already has
+    // all of it, so the player fills the page.
+    if (IS_IOS) {
+      setFullscreen(true);
+      return;
     }
 
     // Compatibility fallback for a WebView that rejects the DOM Fullscreen API.
@@ -1748,7 +1762,8 @@ export default function Player({
       moved: false,
       revealOnly: wasHidden,
     };
-    touchGesture.current = side === "right"
+    // iOS leaves the volume to the phone's own buttons.
+    touchGesture.current = side === "right" && !IS_IOS
       ? { pointerId: event.pointerId, startY: event.clientY, startVolume: video.current?.muted ? 0 : video.current?.volume ?? volume, active: false }
       : null;
   };
@@ -1848,7 +1863,7 @@ export default function Player({
   // and focusing this large container triggers Android WebView focus feedback.
 
   const glowCanvas = ambient && (
-    <canvas ref={glow} className="ambient-glow" data-lite={IS_DESKTOP ? undefined : "true"} width={32} height={18} aria-hidden="true" />
+    <canvas ref={glow} className="ambient-glow" data-lite={GLOW_LITE ? "true" : undefined} width={32} height={18} aria-hidden="true" />
   );
   // Inside .app the glow paints above the app background; in #root it sat
   // behind that opaque background and never showed.
@@ -1891,7 +1906,7 @@ export default function Player({
       )}
       <div
       ref={wrap}
-      className={`player${isEmbeddedSource ? " is-embedded" : ""}${playing ? " is-playing" : ""}${hidden ? " hide" : ""}${cursorHidden ? " cursor-hidden" : ""}${buffering ? " is-buffering" : ""}${theater ? " theater" : ""}${fullscreen && !theater && (IS_DESKTOP || window.Anime3rbAndroid) ? " is-native-fullscreen" : ""}${menu ? " has-open-menu" : ""}${locked ? " is-locked" : ""}`}
+      className={`player${isEmbeddedSource ? " is-embedded" : ""}${playing ? " is-playing" : ""}${hidden ? " hide" : ""}${cursorHidden ? " cursor-hidden" : ""}${buffering ? " is-buffering" : ""}${theater ? " theater" : ""}${fullscreen && !theater && (IS_DESKTOP || IS_IOS || window.Anime3rbAndroid) ? " is-native-fullscreen" : ""}${menu ? " has-open-menu" : ""}${locked ? " is-locked" : ""}`}
       role="region"
       aria-label={isMediaOnly ? `Video player: ${animeName}` : `Video player: ${animeName}, episode ${episode.number}`}
       tabIndex={-1}
@@ -2207,7 +2222,7 @@ export default function Player({
             >
               <Icon name={muted || volume === 0 ? "volume-mute" : "volume"} />
             </button>
-            <input
+            {!IS_IOS && <input
               className="volume"
               type="range"
               dir="ltr"
@@ -2225,7 +2240,7 @@ export default function Player({
                 node.muted = node.volume === 0;
                 syncVolume();
               }}
-            />
+            />}
           </div>
           {/* With a mouse the time is here, and the line has the whole width. */}
           <span className="time clock">{formatTime(seekPreview ?? time)} / {formatTime(duration)}</span>

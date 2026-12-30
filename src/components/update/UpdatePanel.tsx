@@ -1,11 +1,10 @@
 import { useMemo } from "react";
 import appLogo from "../../../src-tauri/icons/128x128.png";
 import { parseReleaseNotes } from "../../lib/release-notes";
+import { IS_IOS } from "../../lib/platform";
 import { formatBytes } from "../../lib/update";
 import { dismissUpdate, installUpdate, startUpdate, useUpdateState, type UpdateState } from "../../lib/update-center";
 import { Icon } from "../../ui/Icon";
-
-const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
 
 function ReleaseNotes({ notes }: { notes: string }) {
   const lines = useMemo(() => parseReleaseNotes(notes), [notes]);
@@ -61,7 +60,7 @@ function wording({ phase, update }: UpdateState): [title: string, detail: string
     case "installing": return [`Installing ${version}`, "Kurogane opens again when it's done."];
     case "opened": return [
       `Downloading ${version}`,
-      IOS
+      IS_IOS
         ? "The IPA opened in your browser. Install it with your sideloading app."
         : "The APK opened in your browser. Open it when it's downloaded to install it.",
     ];

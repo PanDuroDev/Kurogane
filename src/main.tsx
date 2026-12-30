@@ -2,7 +2,8 @@ import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { installerInfo } from "./lib/installer";
-import { IS_MOBILE } from "./lib/platform";
+import { IS_IOS, IS_MOBILE } from "./lib/platform";
+import { installLongPressMenu } from "./lib/long-press-menu";
 import { installNativeContextMenuGuard } from "./lib/native-context-menu";
 import { lockProfileForNewSession, splitSharedProfileData } from "./lib/accounts";
 import { replayJournal } from "./lib/write-journal";
@@ -38,6 +39,7 @@ async function start(): Promise<void> {
   startVisualEffects();
   clearEmptyWindow();
   await waitForE2EHarness();
+  if (IS_IOS) installLongPressMenu();
   installNativeContextMenuGuard();
   startTooltips();
   // Side by side: the splash shows while the journal is still being read.

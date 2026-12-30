@@ -137,7 +137,7 @@
       }
     },
     "iOS": {
-      "minimumSystemVersion": "15.0"
+      "minimumSystemVersion": "16.4"
     },
     "category": "Entertainment",
     "shortDescription": "Anime, movies and series player"

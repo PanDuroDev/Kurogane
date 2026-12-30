@@ -83,10 +83,14 @@ pub fn run() {
     }
 
     // WebView2 and Android report main-frame navigations only. WKWebView also
-    // reports iframe loads to this hook, which would block embedded players.
+    // reports iframe loads to this hook, so it has a guard of its own.
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
     {
         builder = builder.plugin(navigation_guard::init());
+    }
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    {
+        builder = builder.plugin(navigation_guard::init_webkit());
     }
 
     #[cfg(target_os = "linux")]

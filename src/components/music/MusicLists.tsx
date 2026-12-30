@@ -10,6 +10,7 @@ import {
   itemTitle,
   SOURCE_LABELS,
   UNSUPPORTED_THEMES,
+  UNSUPPORTED_YOUTUBE,
   type MusicStation,
   type MusicTrack,
   type PlayableItem,
@@ -308,9 +309,10 @@ export function PlayAll({ items, title }: { items: PlayableItem[]; title: string
 
 /** Says which sources are missing from the page, with a way to ask them again. */
 export function Unavailable({ sources, onRetry, retrying = false }: { sources: string[]; onRetry?: () => void; retrying?: boolean }) {
-  const quiet = sources.filter((source) => source !== UNSUPPORTED_THEMES)
+  const quiet = sources.filter((source) => source !== UNSUPPORTED_THEMES && source !== UNSUPPORTED_YOUTUBE)
     .map((source) => (SOURCE_LABELS as Record<string, string>)[source] ?? source);
-  const unsupported = quiet.length < sources.length;
+  const themes = sources.includes(UNSUPPORTED_THEMES);
+  const unsupported = [themes && "Anime themes", sources.includes(UNSUPPORTED_YOUTUBE) && "YouTube songs"].filter(Boolean).join(" and ");
   if (!sources.length) return null;
   return (
     <div className="inline-notice" role="status">
@@ -323,8 +325,8 @@ export function Unavailable({ sources, onRetry, retrying = false }: { sources: s
           </>
         )}
         {unsupported && (quiet.length > 0
-          ? <span>Anime themes can't play on this device.</span>
-          : <><strong>Anime themes can't play on this device</strong><span>Their audio format isn't supported here.</span></>)}
+          ? <span>{unsupported} can't play on this device.</span>
+          : <><strong>{unsupported} can't play on this device</strong><span>{unsupported === "Anime themes" ? "Their audio format isn't supported here." : "The other sources still work."}</span></>)}
       </div>
       {onRetry && quiet.length > 0 && (
         <button type="button" className={`music-pill${retrying ? " is-busy" : ""}`} disabled={retrying} aria-label={retrying ? "Trying…" : "Try again"} title="Try again" onClick={onRetry}>

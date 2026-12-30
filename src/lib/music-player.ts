@@ -20,6 +20,7 @@ import {
   youTubeEmbedPlays,
   youTubeReady,
 } from "./youtube-player";
+import { IS_IOS } from "./platform";
 import { createFade } from "./fade";
 import { onScreenPlayerClosed, screenPlayer } from "./screen-player";
 import { openRing, type Ring } from "./sound-room";
@@ -517,7 +518,7 @@ async function load(index: number, autoplay = true) {
   if (item.kind === "track" && item.track.source === "youtube") {
     // Where the embed can't play (the Linux and macOS apps), yt-dlp brings the song.
     if (soundReady(item.track.id) || (awayOnPhone() && soundAvailable()) || !youTubeEmbedPlays()) {
-      void loadDirectly(item, token, "YouTube couldn't play this song.");
+      void loadDirectly(item, token, IS_IOS ? "YouTube songs don't play on iPhone and iPad." : "YouTube couldn't play this song.");
     } else loadFromYouTube(item, token);
     return;
   }

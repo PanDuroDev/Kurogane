@@ -14,7 +14,7 @@ import { setSleepSettings, SLEEP_EPISODE_LIMITS, SLEEP_START_VOLUMES, useSleep }
 import { setStudioSound, useStudioSound } from "../lib/music-player";
 import { readAutoNextPreference, writeAutoNextPreference } from "../lib/auto-next";
 import { readYouTubeControlsPreference, writeYouTubeControlsPreference } from "../lib/youtube-controls";
-import { IS_WINDOWS } from "../lib/platform";
+import { IS_IOS, IS_WINDOWS } from "../lib/platform";
 import { floatingIslandAvailable, setFloatingIsland, useFloatingIsland } from "../lib/floating-island";
 import { providerHealth } from "../lib/api";
 import { PROVIDER_CATEGORIES, PROVIDER_DEFINITIONS, PROVIDER_SECTIONS, SECTION_NAMES, sectionProviders } from "../lib/provider-definitions";
@@ -360,17 +360,21 @@ export default function SettingsScreen({
           <SwitchRow title="Auto-play next episode" {...autoNext} />
           <SwitchRow title="Auto-skip openings and endings" {...autoSkip} />
           <SwitchRow title="Skip and Next buttons" {...skipButtons} />
-          <SwitchRow
-            title="App controls for YouTube episodes"
-            {...youtubeControls}
-          />
+          {!IS_IOS && (
+            <SwitchRow
+              title="App controls for YouTube episodes"
+              {...youtubeControls}
+            />
+          )}
           <SwitchRow title="Cinematic light" description="A glow around the video." {...cinematicLight} />
-          <SwitchRow
-            title="Studio sound for music"
-            description="A light room echo."
-            on={studioSound}
-            onToggle={() => setStudioSound(!studioSound)}
-          />
+          {!IS_IOS && (
+            <SwitchRow
+              title="Studio sound for music"
+              description="A light room echo."
+              on={studioSound}
+              onToggle={() => setStudioSound(!studioSound)}
+            />
+          )}
           {floatingIslandAvailable() && (
             <SwitchRow
               title="Island over other apps"
@@ -391,7 +395,7 @@ export default function SettingsScreen({
         <SettingsCard hasSelect>
           <SwitchRow
             title="Sleep mode"
-            description="Dims the video, lowers its volume, then closes the app."
+            description={IS_IOS ? "Dims the video, then stops it." : "Dims the video, lowers its volume, then closes the app."}
             on={sleep.enabled}
             onToggle={() => setSleepSettings({ enabled: !sleep.enabled })}
           />

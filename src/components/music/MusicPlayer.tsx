@@ -43,7 +43,7 @@ import {
 } from "../../lib/navigation-history";
 import { useBarGestures } from "../../lib/use-bar-gestures";
 import { isTauri } from "@tauri-apps/api/core";
-import { IS_MACOS } from "../../lib/platform";
+import { IS_IOS, IS_MACOS } from "../../lib/platform";
 import { Icon, type IconName } from "../../ui/Icon";
 import MusicArt, { useArtworkAccent, useArtworkPalette, useMusicArt } from "./MusicArt";
 import { SungWords } from "./SungWords";
@@ -205,7 +205,8 @@ function VolumeControl({ player }: { player: MusicPlayerState }) {
       <button type="button" className="music-control is-small" aria-label={player.muted ? "Unmute" : "Mute"} onClick={toggleMute}>
         <Icon name={level === 0 ? "volume-mute" : "volume"} size={16} />
       </button>
-      <input
+      {/* iOS leaves the volume to the phone's own buttons. */}
+      {!IS_IOS && <input
         type="range"
         min={0}
         max={1}
@@ -214,7 +215,7 @@ function VolumeControl({ player }: { player: MusicPlayerState }) {
         aria-label="Volume"
         onChange={(event) => setVolume(Number(event.target.value))}
         style={{ "--level": `${level * 100}%` } as CSSProperties}
-      />
+      />}
     </div>
   );
 }
