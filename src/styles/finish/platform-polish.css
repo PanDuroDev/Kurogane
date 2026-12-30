@@ -17,6 +17,10 @@ body {
 /* Provider titles and descriptions mix Arabic and Latin text: resolve each
    paragraph's direction from its own content and align to its start. */
 [dir="auto"] { unicode-bidi: plaintext; text-align: start; }
+/* In an Arabic page an English name stays under the Arabic lines around it.
+   Descriptions and lyrics still start where their own words do. */
+:where(html[dir="rtl"]) [dir="auto"]:not(:where(.desc, .watch-details-desc, li, .music-lyrics-plain)) { text-align: right; }
+:where(html[dir="rtl"] .player) [dir="auto"] { text-align: start; }
 
 /* ---------- Vibrancy chrome ---------- */
 

@@ -6,7 +6,7 @@ import { Button } from "./Button";
 import { ConfirmSheet } from "./ConfirmSheet";
 import { ContextMenu, type ContextMenuPoint } from "./ContextMenu";
 import { Icon } from "./Icon";
-import { countOf, t } from "../lib/i18n";
+import { countOf, isRtl, t } from "../lib/i18n";
 
 /**
  * Choosing items of a saved list to remove them. `keys` are the list's items
@@ -124,7 +124,7 @@ export function SelectionTools({ selection, total, noun, listName, note, onRemov
             aria-expanded={menuAt !== null}
             onClick={(event) => {
               const box = event.currentTarget.getBoundingClientRect();
-              setMenuAt({ x: box.right, y: box.bottom + 6 });
+              setMenuAt({ x: isRtl() ? box.left : box.right, y: box.bottom + 6 });
             }}
           >
             <Icon name="more" size={18} />

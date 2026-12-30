@@ -22,7 +22,7 @@ import { knownProvider, providerDefinition } from "../lib/provider-definitions";
 import { DEFAULT_PROVIDER_ID } from "../lib/provider-selection";
 import { movieEpisode, progressIdentityFor } from "../lib/title-video";
 import AnimeThemes from "../components/music/AnimeThemes";
-import { countOf, said, t } from "../lib/i18n";
+import { countOf, said, saidGenre, t } from "../lib/i18n";
 
 const metadataStatusLabels: Record<string, string> = {
   current: t("Currently Airing"),
@@ -191,7 +191,7 @@ export default function AnimeScreen({
             </span>
             {englishGenres(data.genres, data.provider).map((genre) => (
               <span className="genre" key={genre} dir="auto">
-                {said(genre)}
+                {saidGenre(genre)}
               </span>
             ))}
           </div>

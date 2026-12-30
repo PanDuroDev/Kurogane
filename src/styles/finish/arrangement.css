@@ -38,8 +38,8 @@ html body .home-page .home-spotlight.is-loading { min-height: min(48vh, 480px); 
   aspect-ratio: auto;
   border-radius: 0;
   box-shadow: none;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 62%);
-  mask-image: linear-gradient(to right, transparent, #000 62%);
+  -webkit-mask-image: linear-gradient(calc(90deg * var(--flow)), transparent, #000 62%);
+  mask-image: linear-gradient(calc(90deg * var(--flow)), transparent, #000 62%);
 }
 .home-page .home-spotlight.has-banner .home-spotlight-poster { display: none; }
 .home-page .home-spotlight .home-spotlight-poster img { object-position: 50% 28%; }
@@ -272,7 +272,7 @@ html body .watch-page { padding-top: 0; }
 html body .app .watch-main > .watch-back.back {
   position: absolute;
   top: 10px;
-  left: 10px;
+  inset-inline-start: 10px;
   z-index: 7;
   display: grid;
   place-items: center;
@@ -349,7 +349,7 @@ html body .watch-layout > .watch-details { align-self: start; margin: 0; }
     border-radius: 0;
   }
   .watch-main > .watch-player-skeleton { width: auto; margin-inline: calc(-1 * var(--app-gutter)); border-radius: 0; }
-  html body .app .watch-main > .watch-back.back { top: 6px; left: calc(6px - var(--app-gutter)); width: 44px; min-width: 44px; height: 44px; min-height: 44px; background: none; }
+  html body .app .watch-main > .watch-back.back { top: 6px; inset-inline-start: calc(6px - var(--app-gutter)); width: 44px; min-width: 44px; height: 44px; min-height: 44px; background: none; }
 }
 
 /* ── Player with a mouse: play in the middle, one line at the bottom ── */
@@ -446,7 +446,7 @@ html body .app[data-shell="desktop"][data-sidebar="small"] .app-shell > .app-sid
   position: fixed;
   top: var(--topbar-height);
   bottom: 0;
-  left: calc(var(--sidebar-width) - 5px);
+  inset-inline-start: calc(var(--sidebar-width) - 5px);
   z-index: 30;
   width: 10px;
   cursor: col-resize;

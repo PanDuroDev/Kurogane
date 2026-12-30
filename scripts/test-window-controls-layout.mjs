@@ -56,8 +56,8 @@ assert.ok(
 );
 assert.match(
   controlsCss,
-  /\.window-chrome\s*\{[^}]*position:\s*fixed;[^}]*top:\s*0;[^}]*left:\s*14px;[^}]*height:\s*var\(--topbar-height, 52px\);/s,
-  "the traffic lights are pinned 14px from the left, centred on the toolbar row",
+  /\.window-chrome\s*\{[^}]*position:\s*fixed;[^}]*top:\s*0;[^}]*inset-inline-start:\s*14px;[^}]*height:\s*var\(--topbar-height, 52px\);/s,
+  "the traffic lights are pinned 14px from where the line starts, centred on the toolbar row",
 );
 assert.match(
   layoutCss,

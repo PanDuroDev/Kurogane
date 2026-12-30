@@ -125,6 +125,11 @@
   display: none;
 }
 
+/* A Mac keeps its own buttons on the left, which in a right-to-left page is
+   the end of the toolbar. */
+html[dir="rtl"] .app[data-platform="macos"]:is([data-shell="desktop"], [data-shell="tablet"], [data-shell="phone"]) .topbar { padding-inline: var(--app-gutter) var(--window-chrome-space); }
+html[dir="rtl"] .app[data-platform="macos"][data-shell="rail"] .topbar { padding-inline: var(--app-gutter) var(--window-chrome-space); }
+
 /* Wide desktop: the controls sit above the sidebar, level with the toolbar. */
 
 /* Shells without a sidebar column under the controls reserve their strip
@@ -663,7 +668,8 @@
 .browse-sort-select select {
   min-height: var(--control-height-sm);
   max-width: min(240px, 42vw);
-  padding: 6px 30px 6px var(--space-2);
+  padding-block: 6px;
+  padding-inline: var(--space-2) 30px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--surface);

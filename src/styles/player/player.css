@@ -221,6 +221,7 @@ html .ambient-glow.ambient-glow[data-lite="true"] {
   cursor: pointer;
 }
 
+[lang="ar"] .player :is(.player-error, .player-embed-notice) { direction: rtl; }
 .player-error {
   position: absolute;
   inset: 0;
@@ -874,7 +875,7 @@ html .ambient-glow.ambient-glow[data-lite="true"] {
 
 .player .panel {
   position: absolute;
-  inset-inline-end: 0;
+  right: 0;
   top: calc(100% + 6px);
   z-index: 6;
   display: block;
@@ -1072,7 +1073,7 @@ html .ambient-glow.ambient-glow[data-lite="true"] {
 
 .player .toggle-switch.is-on .toggle-switch-thumb {
   background: var(--accent-contrast);
-  transform: translateX(17px);
+  transform: translateX(calc(17px * var(--flow, 1)));
 }
 
 @media (prefers-reduced-motion: reduce) {

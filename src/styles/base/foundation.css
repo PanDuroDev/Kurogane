@@ -264,8 +264,16 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  direction: ltr;
 }
+
+/* Which way the page reads: 1 to the right, -1 to the left. Moves and
+   gradients take their side from it. */
+:root, [dir="ltr"] { --flow: 1; }
+[dir="rtl"] { --flow: -1; }
+/* Arrows that point along the line turn with it (ui/Icon.tsx). */
+svg.is-directional:dir(rtl) { scale: -1 1; }
+/* Arabic letters are joined: spacing them breaks the word. */
+:lang(ar) * { letter-spacing: 0 !important; }
 
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible,

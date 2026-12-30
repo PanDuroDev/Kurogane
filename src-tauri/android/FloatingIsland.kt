@@ -83,6 +83,7 @@ class FloatingIsland(private val context: Context, private val send: (String, Lo
   }
   private val next = button(R.drawable.ic_music_skip_next, "Next", 22) { send("next", 0) }
   private val repeat = button(R.drawable.ic_music_repeat, "Repeat", 18) { send("repeat", 0) }
+  private val titles = LinearLayout(context)
   private val expanded = expandedView()
   private val shape = round(Color.BLACK, compactHeight / 2).apply {
     setStroke(dp(1).coerceAtLeast(1), Color.argb(36, 255, 255, 255))
@@ -154,9 +155,13 @@ class FloatingIsland(private val context: Context, private val send: (String, Lo
     }
     meter.set(next.accent, next.playing)
     play.setImageResource(if (next.playing) R.drawable.ic_music_pause else R.drawable.ic_music_play)
-    play.contentDescription = if (next.playing) "Pause" else "Play"
+    play.contentDescription = if (next.playing) next.word("pause", "Pause") else next.word("play", "Play")
+    previous.contentDescription = next.word("previous", "Previous")
+    this.next.contentDescription = next.word("next", "Next")
+    shuffle.contentDescription = next.word("shuffle", "Shuffle")
+    titles.contentDescription = next.word("open", "Open in Kurogane")
     repeat.setImageResource(if (next.repeat == "one") R.drawable.ic_music_repeat_one else R.drawable.ic_music_repeat)
-    repeat.contentDescription = "Repeat: ${next.repeat}"
+    repeat.contentDescription = next.word("repeat", "Repeat: ${next.repeat}")
     shuffle.imageTintList = ColorStateList.valueOf(if (next.shuffle) next.accent else DIM)
     repeat.imageTintList = ColorStateList.valueOf(if (next.repeat != "off") next.accent else DIM)
     enable(this.next, next.hasNext)
@@ -281,12 +286,11 @@ class FloatingIsland(private val context: Context, private val send: (String, Lo
   private fun between(resting: Int, open: Int) = (resting + (open - resting) * growth).roundToInt()
 
   private fun expandedView(): View {
-    val titles = LinearLayout(context).apply {
+    titles.apply {
       orientation = LinearLayout.VERTICAL
       gravity = Gravity.CENTER_VERTICAL
       // Room for the cover and the meter, which lie over both sizes.
       setPadding(dp(74), 0, dp(50), 0)
-      contentDescription = "Open in Kurogane"
       addView(name)
       addView(artist)
       setOnClickListener {

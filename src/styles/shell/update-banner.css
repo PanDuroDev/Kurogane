@@ -35,8 +35,8 @@
   animation: update-progress-indeterminate 1.1s ease-in-out infinite;
 }
 @keyframes update-progress-indeterminate {
-  from { transform: translateX(-110%); }
-  to { transform: translateX(310%); }
+  from { transform: translateX(calc(-110% * var(--flow))); }
+  to { transform: translateX(calc(310% * var(--flow))); }
 }
 .update-progress-label {
   color: var(--muted);

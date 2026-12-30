@@ -15,7 +15,7 @@ import { WatchSkeleton } from "./ScreenStates";
 import { useAnimeRequest } from "./useAnimeRequest";
 import { englishDescription, englishGenres, westernDigits } from "../lib/english-text";
 import { providerDefinition } from "../lib/provider-definitions";
-import { said, t } from "../lib/i18n";
+import { saidGenre, t } from "../lib/i18n";
 
 
 const normalizeEpisodeNumberQuery = (query: string) => westernDigits(query).trim();
@@ -30,7 +30,7 @@ function WatchDetails({ data, heading }: { data: Anime; heading: string }) {
       <h2 id="watch-details-heading">{heading}</h2>
       {genres.length > 0 && (
         <ul className="watch-details-genres" aria-label={t("Genres")}>
-          {genres.map((genre) => <li key={genre} dir="auto">{said(genre)}</li>)}
+          {genres.map((genre) => <li key={genre} dir="auto">{saidGenre(genre)}</li>)}
         </ul>
       )}
       {description && <p className="watch-details-desc" dir="auto">{description}</p>}

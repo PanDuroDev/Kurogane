@@ -72,6 +72,8 @@ playerVariables.delete("--transition-fast");
 // Shared menu motion, used by every menu in the app.
 playerVariables.delete("--motion-menu");
 playerVariables.delete("--spring");
+// Which way the page reads (1 or -1); not a theme token.
+playerVariables.delete("--flow");
 // Each loading-indicator spoke sets its own index inline; not a theme token.
 playerVariables.delete("--spoke");
 // The volume swipe bar sets its level inline; not a theme token.

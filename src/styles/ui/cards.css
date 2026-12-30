@@ -226,7 +226,9 @@
   white-space: nowrap;
 }
 
+/* Like the player's own line, it fills to the right in every language. */
 .pbar {
+  direction: ltr;
   position: absolute;
   z-index: 3;
   right: 0;

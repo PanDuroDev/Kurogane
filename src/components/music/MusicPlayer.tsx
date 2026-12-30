@@ -85,9 +85,8 @@ export function Scrubber({ player, live = false, compact = false }: { player: Mu
   const at = (event: PointerEvent) => {
     const box = track.current?.getBoundingClientRect();
     if (!box || duration <= 0) return 0;
-    const rtl = getComputedStyle(track.current!).direction === "rtl";
     const ratio = (event.clientX - box.left) / box.width;
-    return Math.min(1, Math.max(0, rtl ? 1 - ratio : ratio)) * duration;
+    return Math.min(1, Math.max(0, ratio)) * duration;
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "ArrowRight") seek(position + 5);
@@ -98,14 +97,14 @@ export function Scrubber({ player, live = false, compact = false }: { player: Mu
 
   if (isLive) {
     return (
-      <div className={`music-scrubber is-live${compact ? " is-compact" : ""}`}>
+      <div dir="ltr" className={`music-scrubber is-live${compact ? " is-compact" : ""}`}>
         <span className="music-live-badge"><span aria-hidden="true" /> {t("LIVE")}</span>
       </div>
     );
   }
 
   return (
-    <div className={`music-scrubber${compact ? " is-compact" : ""}${dragAt != null ? " is-dragging" : ""}`}>
+    <div dir="ltr" className={`music-scrubber${compact ? " is-compact" : ""}${dragAt != null ? " is-dragging" : ""}`}>
       <div
         ref={track}
         className="music-scrubber-track"
@@ -203,7 +202,7 @@ function PlayButton({ player, size = 22 }: { player: MusicPlayerState; size?: nu
 function VolumeControl({ player }: { player: MusicPlayerState }) {
   const level = player.muted ? 0 : player.volume;
   return (
-    <div className="music-volume">
+    <div className="music-volume" dir="ltr">
       <button type="button" className="music-control is-small" aria-label={player.muted ? t("Unmute") : t("Mute")} onClick={toggleMute}>
         <Icon name={level === 0 ? "volume-mute" : "volume"} size={16} />
       </button>
@@ -313,7 +312,7 @@ export function MiniPlayer() {
           </span>
         </span>
       </button>
-      <div className="music-mini-controls">
+      <div className="music-mini-controls" dir="ltr">
         <button type="button" className="music-control is-small music-optional" aria-label={t("Shuffle")} aria-pressed={player.shuffle} onClick={toggleShuffle} disabled={live}>
           <Icon name="shuffle" size={16} />
         </button>
@@ -330,7 +329,7 @@ export function MiniPlayer() {
       </div>
       <div className="music-mini-extra">
         {item.kind === "track" && player.duration > 0 && (
-          <span className="music-mini-time">{formatTime(player.position)} / {formatTime(player.duration)}</span>
+          <span className="music-mini-time" dir="ltr">{formatTime(player.position)} / {formatTime(player.duration)}</span>
         )}
         <LikeButton item={item} />
         <button type="button" className="music-control is-small" aria-label={t("Lyrics")} onClick={() => open("lyrics")} disabled={item.kind === "station"}>
@@ -656,7 +655,7 @@ export function NowPlaying() {
             <LikeButton item={item} size={22} />
           </div>
           <Scrubber player={player} live />
-          <div className="now-playing-controls">
+          <div className="now-playing-controls" dir="ltr">
             <button type="button" className="music-control is-small" aria-label={t("Shuffle")} aria-pressed={player.shuffle} onClick={toggleShuffle} disabled={live}>
               <Icon name="shuffle" size={20} />
             </button>

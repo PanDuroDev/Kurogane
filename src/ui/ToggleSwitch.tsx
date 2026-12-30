@@ -34,11 +34,14 @@ export function ToggleSwitch({ on }: { on: boolean }) {
   const [pressed, setPressed] = useState(false);
   const [dragging, setDragging] = useState(false);
 
+  /** On is to the right, and to the left in a right-to-left page. */
+  const flow = () => (trackRef.current && getComputedStyle(trackRef.current).direction === "rtl" ? -1 : 1);
+
   const moveThumb = (position: number | null) => {
     const thumb = thumbRef.current;
     if (!thumb) return;
     thumb.style.transition = position === null ? "" : "none";
-    thumb.style.transform = position === null ? "" : `translateX(${position}px)`;
+    thumb.style.transform = position === null ? "" : `translateX(${position * flow()}px)`;
   };
 
   const onPointerDown = (event: ReactPointerEvent<HTMLSpanElement>) => {
@@ -61,7 +64,7 @@ export function ToggleSwitch({ on }: { on: boolean }) {
   const onPointerMove = (event: ReactPointerEvent<HTMLSpanElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    const dx = event.clientX - drag.startX;
+    const dx = (event.clientX - drag.startX) * flow();
     if (!drag.moved && Math.abs(dx) < DRAG_THRESHOLD) return;
     if (!drag.moved) {
       const track = trackRef.current;
@@ -71,13 +74,14 @@ export function ToggleSwitch({ on }: { on: boolean }) {
       // the target width, not a mid-transition one.
       const round = thumb.offsetHeight;
       const stretched = parseFloat(getComputedStyle(track).getPropertyValue("--toggle-thumb-pressed")) || round;
-      drag.travel = Math.max(0, track.clientWidth - round - thumb.offsetLeft * 2);
+      const margin = flow() > 0 ? thumb.offsetLeft : track.clientWidth - thumb.offsetLeft - thumb.offsetWidth;
+      drag.travel = Math.max(0, track.clientWidth - round - margin * 2);
       drag.grow = Math.max(0, stretched - round);
       drag.start = on ? drag.travel : 0;
       drag.moved = true;
       setDragging(true);
     }
-    if (event.clientX !== drag.lastX) drag.direction = event.clientX > drag.lastX ? 1 : -1;
+    if (event.clientX !== drag.lastX) drag.direction = (event.clientX - drag.lastX) * flow() > 0 ? 1 : -1;
     drag.lastX = event.clientX;
     drag.position = Math.min(drag.travel, Math.max(0, drag.start + dx));
     // The extra width sits on the side the thumb is heading to.

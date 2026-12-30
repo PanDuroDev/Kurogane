@@ -32,8 +32,8 @@ export function EpisodePager({ page, perPage, total, className = "", onPage }: {
         <Icon name="chevron-right" size={18} />
       </Button>
       <span className="episode-pagination-info" aria-live="polite">
-        <span className="episode-range" aria-label={t("Episodes {first} to {last} of {total}", { first, last, total })}>{first}–{last} / {total}</span>
-        <span className="episode-page-number" aria-label={t("Page {page} of {pages}", { page, pages })}>{page} / {pages}</span>
+        <span className="episode-range" dir="ltr" aria-label={t("Episodes {first} to {last} of {total}", { first, last, total })}>{first}–{last} / {total}</span>
+        <span className="episode-page-number" dir="ltr" aria-label={t("Page {page} of {pages}", { page, pages })}>{page} / {pages}</span>
       </span>
       <Button variant="ghost" className="episode-page-arrow" aria-label={t("Next episodes")} disabled={page >= pages} onClick={() => onPage(page + 1)}>
         <Icon name="chevron-right" size={18} />

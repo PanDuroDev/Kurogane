@@ -83,7 +83,8 @@ import {
   setSleepSettings,
   useSleep,
 } from "../../lib/sleep-mode";
-import { countOf, said, t } from "../../lib/i18n";
+import { englishEpisodeName } from "../../lib/english-text";
+import { countOf, isRtl, t } from "../../lib/i18n";
 
 declare global {
   interface Window {
@@ -1892,6 +1893,7 @@ export default function Player({
       )}
       <div
       ref={wrap}
+      dir="ltr"
       className={`player${isEmbeddedSource ? " is-embedded" : ""}${playing ? " is-playing" : ""}${hidden ? " hide" : ""}${cursorHidden ? " cursor-hidden" : ""}${buffering ? " is-buffering" : ""}${theater ? " theater" : ""}${fullscreen && !theater && (IS_DESKTOP || window.Anime3rbAndroid) ? " is-native-fullscreen" : ""}${menu ? " has-open-menu" : ""}${locked ? " is-locked" : ""}`}
       role="region"
       aria-label={isMediaOnly ? t("Video player: {anime}", { anime: animeName }) : t("Video player: {anime}, episode {number}", { anime: animeName, number: episode.number })}
@@ -2186,7 +2188,7 @@ export default function Player({
               type="button"
               onClick={goToNext}
               aria-label={t("Next episode")}
-              title={`${t("Next: {date}", { date: next.name ? said(next.name) : t("Episode {number}", { number: next.number }) })} (Shift+N)`}
+              title={`${t("Next: {date}", { date: next.name ? englishEpisodeName(next.name, next.number) : t("Episode {number}", { number: next.number }) })} (Shift+N)`}
             >
               <Icon name="skip-next" />
             </button>
@@ -2269,6 +2271,7 @@ export default function Player({
               ref={settingsPanel}
               id="player-settings-panel"
               className="panel"
+              dir={isRtl() ? "rtl" : "ltr"}
               role="dialog"
               aria-modal="true"
               aria-label={

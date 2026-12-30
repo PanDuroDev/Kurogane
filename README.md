@@ -211,7 +211,7 @@ Sideloadly, which signs it with your own Apple ID. A free Apple ID needs the app
 - **Backup**: export the active profile's history, Watchlist, Favorites, liked songs, pinned
   keyboard texts and settings to a JSON file, and import it again by merging or replacing, on computers
   and phones.
-- **Settings**: Light, Dark or System appearance, playback options, a filter that hides adult
+- **Settings**: English or Arabic, with the whole app from right to left in Arabic; Light, Dark or System appearance, playback options, a filter that hides adult
   anime, a desktop window halo (off by default), and update checks.
   - **Animations**: Follow system, Always on or Off. Always on keeps the motion even when the system asks
     for less, such as Android's "Remove animations".
@@ -289,7 +289,7 @@ that reads its links. [`docs/adding-a-provider.md`](docs/adding-a-provider.md) h
   releases are downloaded the same way (3 MB).
 - **Rate limits:** Nogitsu calls stay under its published limit of 120 requests per minute.
 - **Interface language:** Anime3rb publishes Arabic genre names and episode titles, and the app
-  maps them to English before display. The other providers keep their own Arabic titles, descriptions,
+  maps them to English when the interface is in English. The other providers keep their own Arabic titles, descriptions,
   genres and episode names, without the extra words their sites add.
 - **Failing providers:** a provider that keeps failing is rested for a while, so it doesn't slow every
   page. A dropped connection or a server error gets one more try, and the message says what went wrong. If one

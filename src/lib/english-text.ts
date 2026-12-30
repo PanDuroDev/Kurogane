@@ -57,7 +57,9 @@ export function englishEpisodeName(
   providerId?: string | null,
 ): string {
   const fallback = typeof number === "number" && Number.isFinite(number) ? t("Episode {number}", { number }) : t("Episode");
-  return said(englishOr(name, fallback, providerId));
+  const shown = englishOr(name, fallback, providerId);
+  // A name the app gave: "Episode 5". An episode's own title stays as it is.
+  return /^Episode( \d|$)/.test(shown) ? said(shown) : shown;
 }
 
 /** Western digits for Arabic-Indic and Persian digits typed into number searches. */

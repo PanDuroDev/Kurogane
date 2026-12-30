@@ -5,7 +5,7 @@
 .window-chrome {
   position: fixed;
   top: 0;
-  left: 14px;
+  inset-inline-start: 14px;
   z-index: 30; /* Above the sticky topbar (20), below the player (1000). */
   display: flex;
   align-items: center;

@@ -24,7 +24,7 @@
   background: var(--bg-deep);
 }
 /* The same place as in the app. The app's language never moves them. */
-.installer-pane .window-controls { position: absolute; top: 12px; left: 14px; }
+.installer-pane .window-controls { position: absolute; top: 12px; inset-inline-start: 14px; }
 .installer-name { display: grid; gap: 3px; text-align: center; }
 .installer-name strong { font-size: var(--font-size-lg); font-weight: 700; }
 .installer-name span { min-height: 1.35em; color: var(--muted); font-size: var(--font-size-xs); font-variant-numeric: tabular-nums; }

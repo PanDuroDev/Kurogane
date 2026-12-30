@@ -5,7 +5,7 @@ import { usePersonalLibrary } from "../../lib/use-personal-library";
 import { watchlistAnimeForCard } from "./Catalog";
 import { Icon } from "../../ui/Icon";
 import { Img } from "../Img";
-import { t } from "../../lib/i18n";
+import { figure, isRtl, t } from "../../lib/i18n";
 
 const KITSU_IMAGE = /^https:\/\/media\.kitsu\.(app|io)\//;
 const STATUS_LABELS: Record<string, string> = {
@@ -42,7 +42,7 @@ export function HomeSpotlight({ items, onOpen }: { items: Card[]; onOpen: (item:
   const facts = [
     metadata?.year ? String(metadata.year) : null,
     metadata?.status ? STATUS_LABELS[metadata.status] ?? null : null,
-    typeof metadata?.score === "number" ? `${(metadata.score / 10).toFixed(1)} / 10` : null,
+    typeof metadata?.score === "number" ? figure(`${(metadata.score / 10).toFixed(1)} / 10`) : null,
   ].filter((fact): fact is string => Boolean(fact));
 
   return (
@@ -52,7 +52,7 @@ export function HomeSpotlight({ items, onOpen }: { items: Card[]; onOpen: (item:
         const from = swipeFrom.current;
         swipeFrom.current = null;
         if (!from) return;
-        const x = event.changedTouches[0].clientX - from.x;
+        const x = (event.changedTouches[0].clientX - from.x) * (isRtl() ? -1 : 1);
         if (Math.abs(x) < 48 || Math.abs(x) < Math.abs(event.changedTouches[0].clientY - from.y)) return;
         setIndex((index + (x < 0 ? 1 : items.length - 1)) % items.length);
       }}>

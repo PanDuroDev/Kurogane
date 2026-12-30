@@ -46,7 +46,7 @@ import { usePickerBackground } from "../lib/use-picker-background";
 import { Button } from "../ui/Button";
 import { ImagePickButton } from "../ui/FilePickButton";
 import { SettingsSection, SwitchRow } from "../ui/Settings";
-import { said, t } from "../lib/i18n";
+import { isRtl, said, t } from "../lib/i18n";
 import { errorText } from "../lib/text";
 
 export type AccountPage = "signin" | "signup" | "profiles" | "account";
@@ -354,7 +354,7 @@ export default function AccountScreen({ page: requestedPage, accountId, onNaviga
   });
 
   const movePickerFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 };
+    const offsets: Record<string, number> = { ArrowLeft: isRtl() ? 1 : -1, ArrowRight: isRtl() ? -1 : 1, ArrowUp: -2, ArrowDown: 2 };
     const offset = offsets[event.key];
     if (!offset) return;
     const tiles = Array.from(

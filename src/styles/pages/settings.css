@@ -89,7 +89,7 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, .3);
   transition: transform .22s cubic-bezier(.3, .7, .2, 1), background-color .2s ease;
 }
-.toggle-switch.is-on .toggle-switch-thumb { background: var(--accent-contrast); transform: translateX(17px); }
+.toggle-switch.is-on .toggle-switch-thumb { background: var(--accent-contrast); transform: translateX(calc(17px * var(--flow))); }
 
 /* ---------- Providers and backup import ---------- */
 /* A card for each kind of provider, under its name. */

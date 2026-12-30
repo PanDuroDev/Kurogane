@@ -167,7 +167,6 @@ button.account-saved-row:focus-visible { outline: 2px solid var(--focus-ring); o
 .account-saved-row .account-identity-copy strong { font-size: var(--font-size-sm); }
 .account-saved-row .account-identity-copy small { font-size: var(--font-size-xs); }
 .account-saved-row > svg { flex: 0 0 auto; color: var(--muted); }
-[dir="rtl"] .account-saved-row > svg { transform: scaleX(-1); }
 
 .account-recovery-code {
   margin: 0;

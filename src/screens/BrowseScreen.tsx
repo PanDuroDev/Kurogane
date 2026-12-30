@@ -10,7 +10,7 @@ import { EmptyState, ErrorState } from "../ui/EmptyState";
 import { Notice } from "../ui/Notice";
 import { PROVIDER_SECTIONS, providerDefinition, sectionProviders } from "../lib/provider-definitions";
 import { useRegisteredProviders, useSectionProvider } from "../lib/use-registered-providers";
-import { countOf, said, t } from "../lib/i18n";
+import { countOf, said, saidGenre, t } from "../lib/i18n";
 
 export type BrowseScreenProps = {
   /** Whose catalogue; without one, the Anime page's provider's. */
@@ -201,7 +201,7 @@ function Catalogue({
               label={t("Genre filter")}
               value={genre ?? ""}
               disabled={!options}
-              options={[{ value: "", label: t("All genres") }, ...(options?.genres ?? []).map((option) => ({ value: option.value, label: said(browseFilterLabel(option)) }))]}
+              options={[{ value: "", label: t("All genres") }, ...(options?.genres ?? []).map((option) => ({ value: option.value, label: saidGenre(browseFilterLabel(option)) }))]}
               onChange={(value) => changeFilters({ genre: value || null, catalogType: null })}
             />
           </label>
@@ -211,7 +211,7 @@ function Catalogue({
               label={t("Type filter")}
               value={catalogType ?? ""}
               disabled={!options}
-              options={[{ value: "", label: t("All types") }, ...(options?.types ?? []).map((option) => ({ value: option.value, label: said(browseFilterLabel(option)) }))]}
+              options={[{ value: "", label: t("All types") }, ...(options?.types ?? []).map((option) => ({ value: option.value, label: saidGenre(browseFilterLabel(option)) }))]}
               onChange={(value) => changeFilters({ genre: null, catalogType: value || null })}
             />
           </label>
@@ -233,7 +233,7 @@ function Catalogue({
         </div>
 
         <div className="section-head browse-head">
-          <h2 id="browse-heading">{activeFilterLabel ? said(activeFilterLabel) : (providerDefinition(provider)?.anime !== false ? t("All anime") : t("All titles"))}</h2>
+          <h2 id="browse-heading">{activeFilterLabel ? saidGenre(activeFilterLabel) : (providerDefinition(provider)?.anime !== false ? t("All anime") : t("All titles"))}</h2>
           <div className="browse-sort-controls" role="group" aria-label={t("Browse sorting")}>
             {state.status === "success" && state.data.sortOptions.length > 0 && (
               <label className="browse-sort-select">

@@ -10,6 +10,8 @@ import "./styles/ui/tooltips.css";
 import "./styles/player/sung-words.css";
 
 applyDocumentLocale();
+// The island keeps one shape in every language, like the players' controls.
+document.documentElement.dir = "ltr";
 startTooltips();
 // Settings → Animations and Glass, chosen in the main window, apply here too.
 startVisualEffects();

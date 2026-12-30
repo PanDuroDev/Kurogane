@@ -93,6 +93,9 @@ export function said(text: string): string {
   return text;
 }
 
+/** A genre, where "History" is a kind of story and not the list of what was watched. */
+export const saidGenre = (genre: string): string => said(genre === "History" ? "Historical" : genre);
+
 /** "1 song", "12 songs"; "أغنية واحدة", "أغنيتان", "3 أغانٍ", "12 أغنية". Give `many` when the plural isn't the noun with an s. */
 export function countOf(count: number, one: string, many = `${one}s`): string {
   if (currentLocale() !== "ar") return `${count} ${count === 1 ? one : many}`;
@@ -102,6 +105,9 @@ export function countOf(count: number, one: string, many = `${one}s`): string {
   const rest = count % 100;
   return `${count} ${count === 0 || (rest >= 3 && rest <= 10) ? few : more}`;
 }
+
+/** A figure such as "8.2 / 10", which reads to the right inside Arabic too. */
+export const figure = (text: string): string => (currentLocale() === "ar" ? `\u2066${text}\u2069` : text);
 
 /** For dates and times: Arabic names with the digits the rest of the app has. */
 export function dateLocale(english?: string): string | undefined {

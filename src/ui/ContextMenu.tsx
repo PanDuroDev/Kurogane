@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
 import { exits } from "../lib/motion";
 import { BACK_DISMISSAL_PRIORITY, registerBackDismissal } from "../lib/navigation-history";
+import { isRtl } from "../lib/i18n";
 
 export type ContextMenuItem = {
   label: string;
@@ -71,7 +72,7 @@ export function ContextMenu({
     if (!box) return;
     const width = box.offsetWidth;
     const height = box.offsetHeight;
-    const openLeft = x + width + MARGIN > window.innerWidth;
+    const openLeft = isRtl() ? x - width >= MARGIN : x + width + MARGIN > window.innerWidth;
     const openUp = y + height + MARGIN > window.innerHeight;
     const clamp = (value: number, max: number) => Math.max(MARGIN, Math.min(value, max - MARGIN));
     setPlace({

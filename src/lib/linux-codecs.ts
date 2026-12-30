@@ -1,4 +1,5 @@
 import { IS_LINUX_DESKTOP } from "./platform";
+import { said } from "./i18n";
 
 /**
  * On Linux the WebView (WebKitGTK) plays video through GStreamer, and H.264
@@ -11,5 +12,5 @@ export function missingDecoderHint(linux = IS_LINUX_DESKTOP): string | null {
   const video = document.createElement("video");
   if (typeof video.canPlayType !== "function") return null;
   if (video.canPlayType('video/mp4; codecs="avc1.42E01E"') !== "") return null;
-  return "This system can't play H.264 video. Install GStreamer's libav plugin (gstreamer1.0-libav on Ubuntu, gstreamer1-plugin-libav from RPM Fusion on Fedora), then restart Kurogane.";
+  return said("This system can't play H.264 video. Install GStreamer's libav plugin (gstreamer1.0-libav on Ubuntu, gstreamer1-plugin-libav from RPM Fusion on Fedora), then restart Kurogane.");
 }

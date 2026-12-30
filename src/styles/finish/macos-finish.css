@@ -300,7 +300,8 @@ html body .searchbox {
   gap: 2px;
   width: clamp(200px, 38vw, 440px);
   min-height: 34px;
-  padding: 0 12px 0 4px;
+  padding-block: 0;
+  padding-inline: 4px 12px;
   border: 0;
   border-radius: var(--radius-media);
   background: color-mix(in srgb, var(--text) 9%, transparent);
@@ -379,7 +380,8 @@ html body :is(.browse-page, .settings-page, .anime-page) .browse-select-trigger 
   gap: 10px;
   min-height: 30px;
   height: 30px;
-  padding: 0 4px 0 12px;
+  padding-block: 0;
+  padding-inline: 12px 4px;
   border: 0;
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--text) 10%, transparent);
@@ -434,7 +436,8 @@ html body :is(.browse-page, .settings-page, .anime-page) .browse-select-option {
   justify-content: flex-start;
   gap: 6px;
   min-height: 28px;
-  padding: 4px 10px 4px 6px;
+  padding-block: 4px;
+  padding-inline: 6px 10px;
   border-radius: var(--radius-badge);
   font-size: var(--font-size-sm);
 }
@@ -1216,7 +1219,6 @@ html body .app .topbar form.searchbox.is-active[role="search"]::before {
 html body .app .topbar form.searchbox.is-active[role="search"] input { font-size: var(--font-size-base); padding-block: 10px; }
 
 html body .searchbox input { text-align: start; }
-html body .searchbox input:placeholder-shown { direction: ltr; }
 
 /* Same material as the card menu (shared rules above); only its place here. */
 html body .search-suggestions {
@@ -1375,7 +1377,8 @@ html body .searchbox button.search-provider-option {
   width: 100%;
   height: auto;
   min-height: 34px;
-  padding: 6px 10px 6px 6px;
+  padding-block: 6px;
+  padding-inline: 6px 10px;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);

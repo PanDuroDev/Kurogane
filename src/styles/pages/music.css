@@ -421,10 +421,9 @@ html body .music-tile.is-current .card .poster::before { box-shadow: inset 0 0 0
   width: 92px;
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(to right, currentColor var(--level), color-mix(in srgb, currentColor 22%, transparent) var(--level));
+  background: linear-gradient(calc(90deg * var(--flow)), currentColor var(--level), color-mix(in srgb, currentColor 22%, transparent) var(--level));
   cursor: pointer;
 }
-[dir="rtl"] .music-volume input { background: linear-gradient(to left, currentColor var(--level), color-mix(in srgb, currentColor 22%, transparent) var(--level)); }
 .music-volume input::-webkit-slider-thumb {
   -webkit-appearance: none;
   width: 12px;
@@ -449,11 +448,12 @@ html body .music-tile.is-current .card .poster::before { box-shadow: inset 0 0 0
   max-width: 1080px;
   min-height: var(--music-mini-height);
   margin-inline: auto;
-  padding: 8px 12px 8px 8px;
+  padding-block: 8px;
+  padding-inline: 8px 12px;
   border-radius: 16px;
   /* A wash of the cover's colour over the glass, from the artwork's side. */
   background:
-    linear-gradient(to right, color-mix(in srgb, var(--song-tint, transparent) 24%, transparent), transparent 62%),
+    linear-gradient(calc(90deg * var(--flow)), color-mix(in srgb, var(--song-tint, transparent) 24%, transparent), transparent 62%),
     color-mix(in srgb, var(--panel) 62%, transparent);
   color: var(--text);
   -webkit-backdrop-filter: saturate(190%) blur(40px);
@@ -523,7 +523,8 @@ html body .music-tile.is-current .card .poster::before { box-shadow: inset 0 0 0
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 4px;
   min-height: 58px;
-  padding: 6px 8px 6px 6px;
+  padding-block: 6px;
+  padding-inline: 6px 8px;
   border-radius: var(--radius-surface);
 }
 .app[data-shell="phone"][data-phone-nav="false"] .music-mini { bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
@@ -617,7 +618,7 @@ html body .app[data-shell="phone"][data-phone-nav="true"][data-music="on"] .upda
 }
 .now-playing-header { padding-inline-start: max(20px, env(safe-area-inset-left, 0px)); }
 /* Room for the native traffic lights. */
-.now-playing[data-platform="macos"] .now-playing-header { padding-inline-start: 88px; }
+.now-playing[data-platform="macos"] .now-playing-header { padding-left: 88px; }
 .now-playing-tabs {
   display: inline-flex;
   gap: 2px;
@@ -725,7 +726,8 @@ html body .app[data-shell="phone"][data-phone-nav="true"][data-music="on"] .upda
   gap: 12px;
   width: 100%;
   min-width: 0;
-  padding: 8px 14px 8px 8px;
+  padding-block: 8px;
+  padding-inline: 8px 14px;
   border: 0;
   border-radius: var(--radius-surface);
   background: rgba(255, 255, 255, .08);
@@ -751,7 +753,7 @@ html body .app[data-shell="phone"][data-phone-nav="true"][data-music="on"] .upda
   overflow: hidden;
   animation: now-playing-panel-in .5s var(--music-ease);
 }
-@keyframes now-playing-panel-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes now-playing-panel-in { from { opacity: 0; transform: translateX(calc(24px * var(--flow))); } to { opacity: 1; transform: none; } }
 
 /* In a low window the cover gives way, so the controls stay on screen. */
 @media (max-height: 600px) {
@@ -770,7 +772,8 @@ html body .app[data-shell="phone"][data-phone-nav="true"][data-music="on"] .upda
   align-items: center;
   gap: 6px;
   max-width: calc(100% - 16px);
-  padding: 4px 6px 4px 12px;
+  padding-block: 4px;
+  padding-inline: 12px 6px;
   border-radius: var(--radius-pill);
   background: rgba(0, 0, 0, .28);
   color: rgba(255, 255, 255, .75);
@@ -1051,8 +1054,10 @@ html:has(.now-playing) #main-content { scrollbar-width: none; }
   /* Up to the edge of the page, never past it. */
   --shelf-bleed: min(16px, var(--app-gutter));
   --shelf-bleed-end: var(--shelf-bleed);
-  margin: -12px calc(-1 * var(--shelf-bleed-end)) -20px calc(-1 * var(--shelf-bleed));
-  padding: 12px var(--shelf-bleed-end) 24px var(--shelf-bleed);
+  margin-block: -12px -20px;
+  margin-inline: calc(-1 * var(--shelf-bleed)) calc(-1 * var(--shelf-bleed-end));
+  padding-block: 12px 24px;
+  padding-inline: var(--shelf-bleed) var(--shelf-bleed-end);
   scroll-padding-inline: var(--shelf-bleed);
   scrollbar-width: none;
 }

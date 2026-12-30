@@ -13,7 +13,7 @@ import { ContextMenu, type ContextMenuItem, type ContextMenuPoint } from "../../
 import { Icon } from "../../ui/Icon";
 import { errorText } from "../../lib/text";
 import { notify } from "../../lib/toasts";
-import { said, t } from "../../lib/i18n";
+import { isRtl, said, t } from "../../lib/i18n";
 
 /** A menu line for each quality the episode can be kept in. */
 export const qualityItems = (options: EpisodeDownloadOption[], choose: (res: number) => void): ContextMenuItem[] =>
@@ -70,7 +70,7 @@ export default function EpisodeDownloadButton({ anime, episode }: { anime: Anime
     setAsking(true);
     try {
       const options = await episodeDownloadOptions(url);
-      if (current.current === url) setMenu({ x: box.right, y: box.bottom + 6, options });
+      if (current.current === url) setMenu({ x: isRtl() ? box.left : box.right, y: box.bottom + 6, options });
     } catch (reason) {
       if (current.current === url) {
         setFailed(true);

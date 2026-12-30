@@ -19,7 +19,7 @@ import { t } from "../../lib/i18n";
  */
 export const episodeTitle = (name: string, number: number, providerId?: string | null) => {
   if (englishOnlyProvider(providerId) && hasArabic(name)) return "";
-  return name.replace(new RegExp(`^Episode\\s*${number}\\s*[-–—:]?\\s*`, "i"), "").trim();
+  return name.replace(new RegExp(`^(?:Episode|الحلقة|حلقة)\\s*${number}(?!\\d)\\s*[-–—:]?\\s*`, "i"), "").trim();
 };
 
 const FILLER_LABELS: Record<FillerStatus, string> = {
