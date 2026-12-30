@@ -60,7 +60,7 @@ describe("the provider catalogue", () => {
     // Adding one here is fine; changing or dropping one loses people's saved titles.
     // (CNo was dropped when its site shut down: see RETIRED_PROVIDERS.)
     expect(PROVIDER_DEFINITIONS.map(({ id }) => id))
-      .toEqual(expect.arrayContaining(["anime3rb", "topcinema", "akwam", "arabseed", "wyn", "pressplayz", "qesset", "youtube"]));
+      .toEqual(expect.arrayContaining(["anime3rb", "shahiid", "topcinema", "akwam", "arabseed", "wyn", "pressplayz", "qesset", "youtube"]));
   });
 
   it("gives each player to one group, and only to providers it has", () => {

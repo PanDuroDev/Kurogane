@@ -137,7 +137,7 @@ export function buildPlayerHlsLevels(
 export type PlayerMediaLifecycle = {
   data: EpisodeData | null;
   current: EpisodeData["sources"][number] | undefined;
-  /** `video` is another site's player that answers like a <video> (lib/youtube-media.ts). */
+  /** `video` is another site's player that answers like a <video> (lib/youtube-media.ts, lib/player-js-media.ts). */
   inAppPlayer: boolean;
   error: string;
   reloadEpisode: () => void;

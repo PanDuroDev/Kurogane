@@ -47,6 +47,7 @@ import {
 import { usePlayerMediaLifecycle } from "../../lib/use-player-media-lifecycle";
 import { EmbeddedPlayer } from "./EmbeddedPlayer";
 import { resolvePlaybackTarget } from "../../lib/embedded-player";
+import { FramedVideo } from "./FramedVideo";
 import { YouTubeVideo, youTubeControlsStay } from "./YouTubeVideo";
 import { IS_LINUX_DESKTOP } from "../../lib/platform";
 
@@ -59,7 +60,7 @@ import {
   writeDesktopHaloPreference,
 } from "../../lib/ambient";
 import { readAutoNextPreference } from "../../lib/auto-next";
-import { readAppControlsPreference, takesAppControls } from "../../lib/app-controls";
+import { keepsOwnControls, readAppControlsPreference, takesAppControls } from "../../lib/app-controls";
 import { armEpisodeAutoplay } from "../../lib/episode-autoplay";
 import {
   autoSkipRangeKey,
@@ -1948,6 +1949,22 @@ export default function Player({
             setSettingsPage("server");
             setMenu(true);
           } : undefined}
+        />
+      ) : inAppPlayer && current?.target?.type === "embed" && current.target.provider === "filehost" ? (
+        <FramedVideo
+          key={`${url}:${source}:${sourceRetryKey}`}
+          ref={video}
+          url={current.src}
+          title={isMediaOnly ? animeName : `${animeName}, episode ${episode.number}`}
+          poster={data?.poster}
+          lines={externalSubtitle ? loadedTranscriptCues : []}
+          onToggle={() => {
+            if (!latestLocked.current && pointerType.current !== "touch") toggle();
+          }}
+          onTrouble={() => {
+            keepsOwnControls(current.src);
+            setOwnControls(current.src);
+          }}
         />
       ) : inAppPlayer && current?.target?.type === "embed" ? (
         <YouTubeVideo

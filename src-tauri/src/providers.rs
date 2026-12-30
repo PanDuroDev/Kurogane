@@ -20,6 +20,7 @@ pub(crate) mod topcinema;
 pub(crate) mod wyn;
 pub(crate) mod pressplayz;
 pub(crate) mod qesset;
+pub(crate) mod shahiid;
 pub(crate) mod youtube;
 
 pub type AdapterFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send + 'a>>;
@@ -494,6 +495,7 @@ struct OptionalProvider {
 /// It is also the order of provider-catalog.json. See [`ProviderAdapter`] for
 /// how to add one.
 const OPTIONAL_PROVIDERS: &[OptionalProvider] = &[
+    OptionalProvider { id: "shahiid", flag: shahiid::ENABLE_FLAG, adapter: || Box::new(shahiid::ShahiidAdapter) },
     OptionalProvider { id: "topcinema", flag: topcinema::ENABLE_FLAG, adapter: || Box::new(topcinema::TopCinemaAdapter) },
     OptionalProvider { id: "akwam", flag: akwam::ENABLE_FLAG, adapter: || Box::new(akwam::AkwamAdapter) },
     OptionalProvider { id: "arabseed", flag: arabseed::ENABLE_FLAG, adapter: || Box::new(arabseed::ArabSeedAdapter) },
@@ -929,6 +931,7 @@ mod contract_tests {
             Some(wyn::WYN_PROVIDER_ID)
         );
         assert_eq!(all.image_provider("qesset.net"), Some(qesset::QESSET_PROVIDER_ID));
+        assert_eq!(all.image_provider("shahiid-anime.net"), Some(shahiid::SHAHIID_PROVIDER_ID));
         assert_eq!(all.image_provider("i.ytimg.com"), Some(youtube::YOUTUBE_PROVIDER_ID));
         assert_eq!(all.image_provider("example.com"), None);
         assert_eq!(build_registry(|_| false).image_provider("image.tmdb.org"), None);

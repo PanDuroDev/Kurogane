@@ -885,7 +885,8 @@ it("keeps anime and movies on pages of their own, each with its provider and sea
   const askedOf = (command: string) => mockInvoke.mock.calls.filter(([name]) => name === command).map(([, args]) => (args as { provider: string }).provider);
 
   expect(await screen.findByRole("heading", { level: 1, name: "Anime" })).toBeTruthy();
-  expect(screen.queryByRole("group", { name: "Anime provider" })).toBeNull();
+  const names = (group: string) => within(screen.getByRole("group", { name: group })).getAllByRole("button").map((button) => button.textContent);
+  expect(names("Anime provider")).toEqual(["Anime3rb", "Shahiid Anime"]);
   const tabs = within(screen.getByRole("navigation", { name: "Primary" }));
   await user.click(tabs.getByRole("button", { name: "Movies" }));
   expect(await screen.findByRole("heading", { level: 1, name: "Movies & TV" })).toBeTruthy();

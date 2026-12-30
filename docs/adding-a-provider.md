@@ -38,7 +38,10 @@ npm run providers:csp
 ```
 
 It writes both security policies in `src-tauri/tauri.conf.json`. Tests fail
-until they match.
+until they match. Players that don't speak Player.js need a reader in
+`src/lib/embed-messages.ts`, or their progress and the end of an episode go
+unnoticed. A player that offers to be controlled from outside can take the app's
+controls (`src/lib/app-controls.ts`).
 
 ## 2. Read the site in Rust
 

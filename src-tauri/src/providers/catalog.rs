@@ -81,14 +81,14 @@ pub(crate) fn ids() -> Vec<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::providers::{akwam, arabseed, pressplayz, qesset, topcinema, wyn, youtube};
+    use crate::providers::{akwam, arabseed, pressplayz, qesset, shahiid, topcinema, wyn, youtube};
 
     /// Each website's own description of itself, used for requests, says the
     /// same as the shared file.
     #[test]
     fn sites_agree_with_the_file() {
         let file: serde_json::Value = serde_json::from_str(FILE).unwrap();
-        for site in [&topcinema::SITE, &akwam::SITE, &arabseed::SITE, &wyn::SITE, &pressplayz::SITE, &qesset::SITE, &youtube::SITE] {
+        for site in [&shahiid::SITE, &topcinema::SITE, &akwam::SITE, &arabseed::SITE, &wyn::SITE, &pressplayz::SITE, &qesset::SITE, &youtube::SITE] {
             let provider = file["providers"]
                 .as_array()
                 .unwrap()
