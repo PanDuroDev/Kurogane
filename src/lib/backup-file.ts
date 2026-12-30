@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { t } from "./i18n.ts";
 
 /**
  * The native pickers return paths only. Reading and writing goes through two
@@ -12,14 +13,14 @@ import { open, save } from "@tauri-apps/plugin-dialog";
  */
 function backupFilters() {
   const android = typeof window !== "undefined" && Boolean((window as Window & { Anime3rbAndroid?: unknown }).Anime3rbAndroid);
-  return android ? undefined : [{ name: "Kurogane backup", extensions: ["json"] }];
+  return android ? undefined : [{ name: t("Kurogane backup"), extensions: ["json"] }];
 }
 
 export async function pickBackupFile(): Promise<string | null> {
   const path = await open({
     multiple: false,
     directory: false,
-    title: "Import Kurogane backup",
+    title: t("Import Kurogane backup"),
     filters: backupFilters(),
   });
   return typeof path === "string" ? path : null;
@@ -27,7 +28,7 @@ export async function pickBackupFile(): Promise<string | null> {
 
 export async function writeBackupFile(contents: string): Promise<boolean> {
   const path = await save({
-    title: "Export Kurogane backup",
+    title: t("Export Kurogane backup"),
     defaultPath: "kurogane-backup.json",
     filters: backupFilters(),
   });

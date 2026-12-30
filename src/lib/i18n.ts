@@ -1,113 +1,115 @@
-import {
-  readPreferences,
-  setPreference,
-  type Locale,
-} from "./preferences";
+import { AR, AR_COUNTED } from "./ar.ts";
 
 /**
- * Flat, dot-namespaced resources keep keys greppable. The interface ships in
- * English only.
+ * The interface's languages. English is written where it is used and doubles
+ * as the key: `t("Add to Watchlist")`. `ar.ts` has the Arabic for each, and
+ * `scripts/test-translations.mjs` fails when one is missing.
  */
-const en = {
-  "nav.home": "Home",
-  "nav.search": "Search",
-  "nav.browse": "Browse",
-  "nav.favorites": "Favorites",
-  "nav.watchlist": "Watchlist",
-  "nav.history": "History",
-  "nav.settings": "Settings",
-  "action.retry": "Retry",
-  "action.cancel": "Cancel",
-  "action.close": "Close",
-  "action.back": "Back",
-  "action.loadMore": "Load more",
-  "state.loading": "Loading…",
-  "state.empty": "Nothing here yet",
-  "state.error": "Something went wrong.",
-  "state.errorDetail": "{message}",
-  "settings.title": "Settings",
-  "settings.eyebrow": "Personalize your app",
-  "profiles.title": "Who's watching?",
-} as const;
+export type Locale = "en" | "ar";
+export const LOCALES: readonly { value: Locale; label: string }[] = [
+  { value: "en", label: "English" },
+  { value: "ar", label: "العربية" },
+];
+export type TranslationParams = Record<string, string | number | null | undefined>;
 
-export type TranslationKey = keyof typeof en;
+/** Where the choice is kept: with the theme, for the whole device. */
+const DEVICE_PREFERENCES = "a3:device:preferences";
 
-export const RESOURCES: Readonly<Record<Locale, Partial<Record<TranslationKey, string>>>> =
-  Object.freeze({ en });
+let chosen: Locale | null = null;
 
-export type TranslationParams = Record<string, string | number>;
-
-export function localeDirection(_locale: Locale): "ltr" | "rtl" {
-  return "ltr";
-}
-
-/** Interpolate `{name}` placeholders without touching any other braces. */
-export function translate(
-  locale: Locale,
-  key: TranslationKey,
-  params?: TranslationParams,
-): string {
-  const template: string | undefined =
-    RESOURCES[locale][key] ?? RESOURCES.en[key] ?? key;
-  if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match,
-  );
-}
-
-let cachedLocale: Locale | null = null;
-
-/** The locale in effect, read once from the persisted preference. */
+/**
+ * The language in effect. It is read once, since names in constants are made
+ * while the app loads: a new choice shows after the page reloads.
+ */
 export function currentLocale(): Locale {
-  cachedLocale ??= readPreferences().locale;
-  return cachedLocale;
+  if (chosen) return chosen;
+  try {
+    const saved = JSON.parse(globalThis.localStorage?.getItem(DEVICE_PREFERENCES) ?? "null") as { locale?: unknown } | null;
+    chosen = saved?.locale === "ar" ? "ar" : "en";
+  } catch {
+    chosen = "en";
+  }
+  return chosen;
 }
 
-export function applyDocumentLocale(locale: Locale): void {
+/** Test hook: read the choice again. */
+export function resetLocaleCache(): void {
+  chosen = null;
+}
+
+export const isRtl = (): boolean => currentLocale() === "ar";
+
+export function applyDocumentLocale(locale: Locale = currentLocale()): void {
   if (typeof document === "undefined") return;
   document.documentElement.lang = locale;
-  document.documentElement.dir = localeDirection(locale);
+  document.documentElement.dir = locale === "ar" ? "rtl" : "ltr";
 }
 
-/** Persist and activate a locale; screens re-render on the next mount. */
-export function setLocale(locale: Locale): void {
-  cachedLocale = locale;
-  setPreference("locale", locale);
-  applyDocumentLocale(locale);
+const LATIN = /[A-Za-z]/;
+
+/** Fills `{name}` in. A Latin name inside an Arabic sentence keeps its own direction. */
+function fill(template: string, params?: TranslationParams): string {
+  if (!params) return template;
+  const arabic = currentLocale() === "ar";
+  return template.replace(/\{(\w+)\}/g, (match, name: string) => {
+    if (!Object.prototype.hasOwnProperty.call(params, name)) return match;
+    const value = params[name];
+    return arabic && typeof value === "string" && LATIN.test(value) ? `\u2068${value}\u2069` : String(value ?? "");
+  });
 }
 
-/** Test hook: forget the cached locale after changing storage directly. */
-export function resetLocaleCache(): void {
-  cachedLocale = null;
+/** The interface's own words, in the chosen language. */
+export function t(text: string, params?: TranslationParams): string {
+  return fill(currentLocale() === "ar" ? AR[text] ?? text : text, params);
 }
 
-/** Translate using the active locale. */
-export function t(key: TranslationKey, params?: TranslationParams): string {
-  return translate(currentLocale(), key, params);
-}
-
-export function formatNumber(locale: Locale, value: number): string {
-  return new Intl.NumberFormat(locale).format(value);
-}
-
-export function formatDate(
-  locale: Locale,
-  timestamp: number,
-  options: Intl.DateTimeFormatOptions = { dateStyle: "medium" },
-): string {
-  return new Intl.DateTimeFormat(locale, options).format(timestamp);
-}
+let patterns: { shape: RegExp; names: string[]; arabic: string }[] | null = null;
 
 /**
- * Pick the plural form for `count` using the locale's own rules, falling back
- * to `other` when a form is not translated.
+ * Words that reach the screen from elsewhere: an error's message, a provider's
+ * shelf or genre, a saved episode name. What has no translation stays as it is.
  */
-export function plural(
-  locale: Locale,
-  count: number,
-  forms: Partial<Record<Intl.LDMLPluralRule, string>> & { other: string },
-): string {
-  const category = new Intl.PluralRules(locale).select(count);
-  const template = forms[category] ?? forms.other;
-  return template.replace(/\{count\}/g, formatNumber(locale, count));
+export function said(text: string): string {
+  if (currentLocale() !== "ar") return text;
+  const known = AR[text];
+  if (known) return known;
+  patterns ??= Object.entries(AR)
+    .filter(([english]) => /\{\w+\}/.test(english) && /[A-Za-z]{3}/.test(english.replace(/\{\w+\}/g, "")))
+    // The most exact first.
+    .sort(([one], [other]) => other.length - one.length)
+    .map(([english, arabic]) => {
+      const names: string[] = [];
+      const shape = english.split(/(\{\w+\})/).map((part) => {
+        if (!/^\{\w+\}$/.test(part)) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        names.push(part.slice(1, -1));
+        return "(.+?)";
+      }).join("");
+      return { shape: new RegExp(`^${shape}$`, "s"), names, arabic };
+    });
+  for (const { shape, names, arabic } of patterns) {
+    const found = shape.exec(text);
+    if (found) return fill(arabic, Object.fromEntries(names.map((name, index) => [name, said(found[index + 1])])));
+  }
+  return text;
+}
+
+/** A genre, where "History" is a kind of story and not the list of what was watched. */
+export const saidGenre = (genre: string): string => said(genre === "History" ? "Historical" : genre);
+
+/** "1 song", "12 songs"; "أغنية واحدة", "أغنيتان", "3 أغانٍ", "12 أغنية". Give `many` when the plural isn't the noun with an s. */
+export function countOf(count: number, one: string, many = `${one}s`): string {
+  if (currentLocale() !== "ar") return `${count} ${count === 1 ? one : many}`;
+  const [single, pair, few, more] = AR_COUNTED[one] ?? [one, many, many, many];
+  if (count === 1) return single;
+  if (count === 2) return pair;
+  const rest = count % 100;
+  return `${count} ${count === 0 || (rest >= 3 && rest <= 10) ? few : more}`;
+}
+
+/** A figure such as "8.2 / 10", which reads to the right inside Arabic too. */
+export const figure = (text: string): string => (currentLocale() === "ar" ? `\u2066${text}\u2069` : text);
+
+/** For dates and times: Arabic names with the digits the rest of the app has. */
+export function dateLocale(english?: string): string | undefined {
+  return currentLocale() === "ar" ? "ar-u-ca-gregory-nu-latn" : english;
 }

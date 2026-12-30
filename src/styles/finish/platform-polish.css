@@ -17,6 +17,10 @@ body {
 /* Provider titles and descriptions mix Arabic and Latin text: resolve each
    paragraph's direction from its own content and align to its start. */
 [dir="auto"] { unicode-bidi: plaintext; text-align: start; }
+/* In an Arabic page an English name stays under the Arabic lines around it.
+   Descriptions and lyrics still start where their own words do. */
+:where(html[dir="rtl"]) [dir="auto"]:not(:where(.synopsis p, li, .music-lyrics-plain)) { text-align: right; }
+:where(html[dir="rtl"] .player) [dir="auto"] { text-align: start; }
 
 /* ---------- Vibrancy chrome ---------- */
 
@@ -140,15 +144,7 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
   color: var(--accent-text);
 }
 
-/* Browse filters: genre and type side by side, so results start sooner. */
 @media (max-width: 600px) {
-  .browse-page .browse-filters {
-    flex-wrap: wrap;
-  }
-
-  .browse-page .browse-filter { flex: 1 1 calc(50% - var(--space-2)); min-width: 0; }
-  .browse-page .browse-filter select { min-width: 0; }
-
   .browse-sort-select { flex: 1 1 auto; white-space: nowrap; }
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import type { LyricRow } from "../../lib/lyrics-timing";
 import { prefersReducedMotion } from "../../lib/motion";
 import { SungWords } from "./SungWords";
+import { t } from "../../lib/i18n";
 
 /** How long the list stays where the listener scrolled it. */
 const SCROLL_HOLD_MS = 3500;
@@ -45,7 +46,7 @@ export function IslandLyrics({ rows, plain, active, open, running, clock, onSeek
   return (
     <div ref={box} className="island-lyrics" onWheel={() => { scrolledAt.current = Date.now(); }}>
       {rows ? (
-        <ol aria-label="Lyrics">
+        <ol aria-label={t("Lyrics")}>
           {rows.map((row, index) => (
             <li
               key={`${row.timeMs}-${index}`}

@@ -13,6 +13,7 @@ import { ContextMenu, type ContextMenuItem, type ContextMenuPoint } from "../../
 import { Icon } from "../../ui/Icon";
 import { errorText } from "../../lib/text";
 import { notify } from "../../lib/toasts";
+import { isRtl, said, t } from "../../lib/i18n";
 
 /** A menu line for each quality the episode can be kept in. */
 export const qualityItems = (options: EpisodeDownloadOption[], choose: (res: number) => void): ContextMenuItem[] =>
@@ -46,7 +47,7 @@ export default function EpisodeDownloadButton({ anime, episode }: { anime: Anime
     const last = before.current;
     before.current = { url: episode.url, status: jobStatus };
     if (jobStatus === "failed" && last.url === episode.url && last.status !== undefined && last.status !== "failed") {
-      notify({ id: "episode-download", title: "The episode wasn't downloaded", text: jobError ?? undefined });
+      notify({ id: "episode-download", title: t("The episode wasn't downloaded"), text: jobError ? said(jobError) : undefined });
     }
   }, [episode.url, jobStatus, jobError]);
 
@@ -55,12 +56,12 @@ export default function EpisodeDownloadButton({ anime, episode }: { anime: Anime
   const job = jobs.find((entry) => entry.episode.url === episode.url);
   const busy = asking || (job !== undefined && job.status !== "failed");
   const problem = failed || job?.status === "failed";
-  const label = isSaved ? "Downloaded"
-    : asking ? "Loading qualities"
-    : job?.status === "checking" ? "Complete the site's check in the window that opens"
-    : job?.status === "finding" ? "Looking for a server"
-    : busy ? "Downloading"
-    : problem ? "Download failed. Try again" : "Download episode";
+  const label = isSaved ? t("Downloaded")
+    : asking ? t("Loading qualities")
+    : job?.status === "checking" ? t("Complete the site's check in the window that opens")
+    : job?.status === "finding" ? t("Looking for a server")
+    : busy ? t("Downloading")
+    : problem ? t("Download failed. Try again") : t("Download episode");
 
   const choose = async (button: HTMLElement) => {
     const { url } = episode;
@@ -69,11 +70,11 @@ export default function EpisodeDownloadButton({ anime, episode }: { anime: Anime
     setAsking(true);
     try {
       const options = await episodeDownloadOptions(url);
-      if (current.current === url) setMenu({ x: box.right, y: box.bottom + 6, options });
+      if (current.current === url) setMenu({ x: isRtl() ? box.left : box.right, y: box.bottom + 6, options });
     } catch (reason) {
       if (current.current === url) {
         setFailed(true);
-        notify({ id: "episode-download", title: "Download qualities could not be loaded", text: errorText(reason) });
+        notify({ id: "episode-download", title: t("Download qualities could not be loaded"), text: errorText(reason) });
       }
     } finally {
       if (current.current === url) setAsking(false);
@@ -97,8 +98,8 @@ export default function EpisodeDownloadButton({ anime, episode }: { anime: Anime
         <ContextMenu
           x={menu.x}
           y={menu.y}
-          label="Download quality"
-          title="Download for offline"
+          label={t("Download quality")}
+          title={t("Download for offline")}
           items={qualityItems(menu.options, (res) => void downloadEpisode(anime, episode, res))}
           onClose={() => setMenu(null)}
         />

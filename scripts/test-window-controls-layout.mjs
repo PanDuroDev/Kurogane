@@ -36,7 +36,7 @@ assert.match(
 );
 assert.match(
   layoutCss,
-  /\.app\[data-shell="rail"\]\[data-tauri-desktop="true"\] \.app-sidebar\s*\{[^}]*grid-row:\s*2;[^}]*top:\s*var\(--rail-header-height\)/s,
+  /\.app\[data-shell="rail"\]\[data-tauri-desktop="true"\] \.app-shell > \.app-sidebar\s*\{[^}]*grid-row:\s*2;[^}]*top:\s*var\(--rail-header-height\)/s,
   "the sidebar starts below the toolbar",
 );
 // One pinned copy of the traffic lights serves every window size, so they
@@ -56,8 +56,8 @@ assert.ok(
 );
 assert.match(
   controlsCss,
-  /\.window-chrome\s*\{[^}]*position:\s*fixed;[^}]*top:\s*0;[^}]*left:\s*14px;[^}]*height:\s*var\(--topbar-height, 52px\);/s,
-  "the traffic lights are pinned 14px from the left, centred on the toolbar row",
+  /\.window-chrome\s*\{[^}]*position:\s*fixed;[^}]*top:\s*0;[^}]*inset-inline-start:\s*14px;[^}]*height:\s*var\(--topbar-height, 52px\);/s,
+  "the traffic lights are pinned 14px from where the line starts, centred on the toolbar row",
 );
 assert.match(
   layoutCss,
@@ -249,7 +249,7 @@ assert.match(
 );
 assert.match(
   finishCss,
-  /html body \.searchbox\s*\{[^}]*padding:\s*0 12px 0 4px;[^}]*border-radius:\s*var\(--radius-media\);/s,
+  /html body \.searchbox\s*\{[^}]*padding-block:\s*0;[^}]*padding-inline:\s*4px 12px;[^}]*border-radius:\s*var\(--radius-media\);/s,
   "the search bar keeps its rounded shape with an inset submit button",
 );
 assert.match(

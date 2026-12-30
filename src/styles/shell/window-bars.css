@@ -151,11 +151,11 @@ html body .sidebar-link.is-active::before {
 }
 
 /* Narrow windows keep only the icons, each in a 40px square. */
-html body .app[data-shell="rail"] .app-sidebar { padding-inline: 12px; }
-html body .app[data-shell="rail"] .sidebar-link { min-height: 40px; padding: 0; }
-html body .app[data-shell="rail"] .sidebar-link svg { width: 20px; height: 20px; }
-html body .app[data-shell="rail"] .sidebar-link.is-active,
-html body .app[data-shell="rail"] .sidebar-link.is-active::before { box-shadow: none; }
+html body .app[data-shell="rail"] .app-shell > .app-sidebar { padding-inline: 12px; }
+html body .app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-link { min-height: 40px; padding: 0; }
+html body .app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-link svg { width: 20px; height: 20px; }
+html body .app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-link.is-active,
+html body .app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-link.is-active::before { box-shadow: none; }
 @media (hover: none), (pointer: coarse) {
   html body .app .sidebar-link { min-height: 44px; }
 }

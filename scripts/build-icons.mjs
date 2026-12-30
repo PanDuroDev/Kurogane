@@ -52,6 +52,7 @@ const ICONS = {
   "lock": "lock-fill",
   "lyrics": "message-square-quote-fill",
   "menu": "menu-fill",
+  "sidebar": "sidebar-left-fill",
   "mic": "mic-line",
   "minimize": "minimize-fill",
   "moon": "moon-fill",

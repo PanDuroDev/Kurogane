@@ -1,5 +1,7 @@
+import { currentLocale, said, t } from "./i18n.ts";
+
 /**
- * The interface is English-only. Anime3rb's catalog is English too, so Arabic
+ * For the English interface. Anime3rb's catalog is English too, so Arabic
  * text from it (older saved history, descriptions, episode subtitles) is
  * replaced by an English fallback instead of being shown. Other providers
  * (TopCinema, Akwam, ArabSeed, Ahwak TV, Qissat Eshq, Shahiid Anime) write their titles,
@@ -19,6 +21,8 @@ export function hasArabic(text: string | null | undefined): boolean {
  * their text, since showing it beats an "Unknown" label.
  */
 export function englishOnlyProvider(providerId?: string | null): boolean {
+  // An Arabic interface shows Arabic text as it is.
+  if (currentLocale() === "ar") return false;
   return !providerId || providerId === "anime3rb";
 }
 
@@ -50,8 +54,10 @@ export function englishEpisodeName(
   number?: number | null,
   providerId?: string | null,
 ): string {
-  const fallback = typeof number === "number" && Number.isFinite(number) ? `Episode ${number}` : "Episode";
-  return englishOr(name, fallback, providerId);
+  const fallback = typeof number === "number" && Number.isFinite(number) ? t("Episode {number}", { number }) : t("Episode");
+  const shown = englishOr(name, fallback, providerId);
+  // A name the app gave: "Episode 5". An episode's own title stays as it is.
+  return /^Episode( \d|$)/.test(shown) ? said(shown) : shown;
 }
 
 /** Western digits for Arabic-Indic and Persian digits typed into number searches. */

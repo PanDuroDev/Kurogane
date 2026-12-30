@@ -3,12 +3,12 @@ import { englishEpisodeName, englishOr } from "../lib/english-text";
 import { formatTime, readProgress, removeProgress } from "../lib/api";
 import { watchedHistoryEntries, type WatchedHistoryEntry } from "../lib/watched-history";
 import { Img } from "../components/Img";
-import { countOf } from "../lib/text";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
 import { PageHeader } from "../ui/Heading";
 import { Icon } from "../ui/Icon";
 import { ProgressBar } from "../ui/Poster";
 import { SelectionTools, SelectOverlay, useSelection } from "../ui/Selection";
+import { countOf, dateLocale, t } from "../lib/i18n";
 
 type HistoryScreenProps = {
   onOpenEpisode: (animeUrl: string, episodeNumber: number) => void;
@@ -22,19 +22,19 @@ const startOfDay = (value: number) => new Date(value).setHours(0, 0, 0, 0);
 
 /** The heading an episode is listed under: recent days by name, then months. */
 function periodLabel(timestamp: number, now: number): string {
-  if (!Number.isFinite(new Date(timestamp).getTime())) return "Date unavailable";
+  if (!Number.isFinite(new Date(timestamp).getTime())) return t("Date unavailable");
   // Rounded, because a day with a clock change is not exactly 24 hours.
   const days = Math.round((startOfDay(now) - startOfDay(timestamp)) / DAY);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days <= 7) return "Previous 7 days";
-  return new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(timestamp);
+  if (days <= 0) return t("Today");
+  if (days === 1) return t("Yesterday");
+  if (days <= 7) return t("Previous 7 days");
+  return new Intl.DateTimeFormat(dateLocale(), { month: "long", year: "numeric" }).format(timestamp);
 }
 
 /** The heading already names today and yesterday, so those rows show only the time. */
 function activityLabel(timestamp: number, period: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    ...(period === "Today" || period === "Yesterday" ? {} : { month: "short", day: "numeric" }),
+  return new Intl.DateTimeFormat(dateLocale(), {
+    ...(period === t("Today") || period === t("Yesterday") ? {} : { month: "short", day: "numeric" }),
     hour: "numeric",
     minute: "2-digit",
   }).format(timestamp);
@@ -71,23 +71,23 @@ export default function HistoryScreen({ onOpenEpisode, onOpenTitle, onBrowse }: 
     <section className="history-page" aria-labelledby="history-title">
       <PageHeader
         id="history-title"
-        title="Watch history"
+        title={t("Watch history")}
         count={entries.length > 0 && countOf(entries.length, "episode")}
         actions={(
           <SelectionTools
             selection={selection}
             total={entries.length}
             noun="episode"
-            listName="Watch history"
-            note="Where you stopped and the watched marks go too."
+            listName={t("Watch history")}
+            note={t("Where you stopped and the watched marks go too.")}
             onRemove={remove}
           />
         )}
       />
 
       {entries.length === 0 ? (
-        <EmptyState icon="history" title="No watch history yet" actions={onBrowse && <BrowseButton onClick={onBrowse} />}>
-          Episodes you watch show up here.
+        <EmptyState icon="history" title={t("No watch history yet")} actions={onBrowse && <BrowseButton onClick={onBrowse} />}>
+          {t("Episodes you watch show up here.")}
         </EmptyState>
       ) : (
         groups.map((group, groupIndex) => (
@@ -95,27 +95,27 @@ export default function HistoryScreen({ onOpenEpisode, onOpenTitle, onBrowse }: 
             <h2 className="library-group-title" id={`history-group-${groupIndex}`}>{group.label}</h2>
             <ul className={`library-list history-list${selection.active ? " is-selecting" : ""}`}>
               {group.entries.map((entry, index) => {
-                const animeName = englishOr(entry.anime, "Unknown anime", entry.providerId);
+                const animeName = englishOr(entry.anime, t("Unknown anime"), entry.providerId);
                 const episodeName = entry.episodeNumber
                   ? englishEpisodeName(entry.name, entry.episodeNumber, entry.providerId)
-                  : englishOr(entry.name, "Unknown episode", entry.providerId);
+                  : englishOr(entry.name, t("Unknown episode"), entry.providerId);
                 const titleUrl = !entry.animeUrl && entry.providerId !== "legacy" ? entry.mediaUrl : undefined;
                 const canOpen = Boolean((entry.animeUrl && entry.episodeNumber) || (titleUrl && onOpenTitle));
                 const dated = Number.isFinite(new Date(entry.at).getTime());
                 const status = entry.completed
-                  ? "Watched"
+                  ? t("Watched")
                   : entry.manualWatched === false
-                    ? "Marked unwatched"
-                    : "In progress";
+                    ? t("Marked unwatched")
+                    : t("In progress");
 
                 return (
                   <li className={`library-row${selection.isSelected(entry.url) ? " is-selected" : ""}`} key={`${entry.url}:${entry.at}:${index}`}>
-                    <SelectOverlay selection={selection} itemKey={entry.url} label={`${episodeName} from ${animeName}`} />
+                    <SelectOverlay selection={selection} itemKey={entry.url} label={t("{episode} from {anime}", { episode: episodeName, anime: animeName })} />
                     <button
                       className="library-row-button"
                       type="button"
                       disabled={!canOpen}
-                      aria-label={`Open ${episodeName} from ${animeName}`}
+                      aria-label={t("Open {episode} from {anime}", { episode: episodeName, anime: animeName })}
                       onClick={() => {
                         if (entry.animeUrl && entry.episodeNumber) {
                           onOpenEpisode(entry.animeUrl, entry.episodeNumber);
@@ -134,10 +134,10 @@ export default function HistoryScreen({ onOpenEpisode, onOpenTitle, onBrowse }: 
                           <span className={entry.completed ? undefined : "history-state"}> · <span>{status}</span></span>
                           {/* Only a partly watched episode with a known length shows its position. */}
                           {!entry.completed && entry.duration > 0 && (
-                            <> · <span>{formatTime(entry.time)} of {formatTime(entry.duration)}</span></>
+                            <> · <span>{t("{time} of {time2}", { time: formatTime(entry.time), time2: formatTime(entry.duration) })}</span></>
                           )}
                         </span>
-                        {!entry.completed && <ProgressBar label={`Playback progress for ${episodeName}`} percent={entry.progressPercent} />}
+                        {!entry.completed && <ProgressBar label={t("Playback progress for {episode}", { episode: episodeName })} percent={entry.progressPercent} />}
                       </span>
                       <span className="history-side">
                         {dated && (

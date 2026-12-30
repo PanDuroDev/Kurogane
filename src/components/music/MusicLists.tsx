@@ -1,5 +1,6 @@
 import { useCallback, useContext, useState, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
-import { ContextMenu, contextMenuPoint, type ContextMenuPoint } from "../../ui/ContextMenu";
+import { ConfirmSheet } from "../../ui/ConfirmSheet";
+import { cardMenuPoint, ContextMenu, type ContextMenuPoint } from "../../ui/ContextMenu";
 import { Icon } from "../../ui/Icon";
 import MusicArt from "./MusicArt";
 import {
@@ -24,6 +25,7 @@ import { Highlighted } from "../../ui/Highlighted";
 import { Poster } from "../../ui/Poster";
 import { SelectOverlay, type Selection } from "../../ui/Selection";
 import { ScrollerContext, ShelfArrows, useShelfScroller } from "../../ui/Shelf";
+import { said, t } from "../../lib/i18n";
 
 export const trackItems = (tracks: MusicTrack[]): PlayableItem[] => tracks.map((track) => ({ kind: "track", track }));
 export const stationItems = (stations: MusicStation[]): PlayableItem[] => stations.map((station) => ({ kind: "station", station }));
@@ -50,9 +52,6 @@ export function playOrToggle(items: PlayableItem[], index: number, playingId: st
   else playQueue(items, index);
 }
 
-const REMOVE_LABEL = "Remove from this device";
-const REMOVE_QUESTION = "Delete from this device?";
-
 function ItemMenu({ item, at, onClose, onRemove }: {
   item: PlayableItem;
   at: ContextMenuPoint;
@@ -64,45 +63,23 @@ function ItemMenu({ item, at, onClose, onRemove }: {
   const { state: download } = useDownload(itemId(item));
   const track = item.kind === "track" ? item.track : null;
   const busy = download === "waiting" || download === "downloading";
-  // Removing asks first, in the menu itself: Delete or Cancel, which goes back.
-  const [step, setStep] = useState<"menu" | "confirm" | "back">("menu");
-  if (step === "confirm" && onRemove) {
-    return (
-      <ContextMenu
-        x={at.x}
-        y={at.y}
-        label={`Delete ${itemTitle(item)}?`}
-        title={itemTitle(item)}
-        note={REMOVE_QUESTION}
-        focusItem="Delete"
-        onClose={onClose}
-        items={[
-          { label: "Delete", icon: "delete", destructive: true, onSelect: onRemove },
-          { label: "Cancel", icon: "close", keepOpen: true, onSelect: () => setStep("back") },
-        ]}
-      />
-    );
-  }
   return (
     <ContextMenu
-      x={at.x}
-      y={at.y}
-      label={`Options for ${itemTitle(item)}`}
-      title={itemTitle(item)}
-      focusItem={step === "back" ? REMOVE_LABEL : undefined}
+      {...at}
+      label={t("Options for {title}", { title: itemTitle(item) })}
       onClose={onClose}
       items={[
-        { label: "Play", icon: "play", onSelect: () => playQueue([item]) },
-        { label: "Play next", icon: "skip-next", onSelect: () => playNext(item) },
-        { label: "Add to queue", icon: "queue", onSelect: () => addToQueue(item) },
-        ...(local ? [] : [{ label: liked ? "Remove from Liked" : "Add to Liked", icon: liked ? "heart" as const : "heart-outline" as const, onSelect: () => { toggleLiked(item); } }]),
+        { label: t("Play"), icon: "play", onSelect: () => playQueue([item]) },
+        { label: t("Play next"), icon: "skip-next", onSelect: () => playNext(item) },
+        { label: t("Add to queue"), icon: "queue", onSelect: () => addToQueue(item) },
+        ...(local ? [] : [{ label: liked ? t("Remove from Liked") : t("Add to Liked"), icon: liked ? "heart" as const : "heart-outline" as const, onSelect: () => { toggleLiked(item); } }]),
         ...(track && canDownload(track) && download !== "saved" && !busy
-          ? [{ label: download === "failed" ? "Try the download again" : "Download", icon: "download" as const, onSelect: () => { void downloadSong(track); } }]
+          ? [{ label: download === "failed" ? t("Try the download again") : t("Download"), icon: "download" as const, onSelect: () => { void downloadSong(track); } }]
           : []),
         ...(track && download === "saved" && !onRemove
-          ? [{ label: "Remove download", icon: "delete" as const, destructive: true, onSelect: () => { void removeDownload(track.id); } }]
+          ? [{ label: t("Remove download"), icon: "delete" as const, destructive: true, onSelect: () => { void removeDownload(track.id); } }]
           : []),
-        ...(onRemove ? [{ label: REMOVE_LABEL, icon: "delete" as const, keepOpen: true, onSelect: () => setStep("confirm") }] : []),
+        ...(onRemove ? [{ label: t("Remove from this device"), icon: "delete" as const, destructive: true, onSelect: onRemove }] : []),
       ]}
     />
   );
@@ -110,21 +87,35 @@ function ItemMenu({ item, at, onClose, onRemove }: {
 
 function useItemMenu() {
   const [menu, setMenu] = useState<{ item: PlayableItem; at: ContextMenuPoint; opener: HTMLElement; onRemove?: () => void } | null>(null);
+  // Removing a file asks first.
+  const [asking, setAsking] = useState<typeof menu>(null);
   const open = useCallback((item: PlayableItem, event: ReactMouseEvent, onRemove?: () => void) => {
     event.preventDefault();
     event.stopPropagation();
-    setMenu({ item, at: contextMenuPoint(event), opener: event.currentTarget as HTMLElement, onRemove });
+    const opener = event.currentTarget as HTMLElement;
+    setMenu({ item, at: cardMenuPoint(event, opener.closest<HTMLElement>(".music-row") ?? opener), opener, onRemove });
   }, []);
-  const close = useCallback(() => {
-    const opener = menu?.opener;
-    setMenu(null);
-    // Focus was in the menu, which is gone: back to what opened it, if it's still there.
+  // Focus was in what has gone: back to what opened it, if it's still there.
+  const giveBackFocus = useCallback((opener?: HTMLElement) => {
     setTimeout(() => {
       const focused = document.activeElement;
       if (opener?.isConnected && (!focused || focused === document.body)) opener.focus();
     });
-  }, [menu]);
-  const element = menu ? <ItemMenu key={itemId(menu.item)} item={menu.item} at={menu.at} onRemove={menu.onRemove} onClose={close} /> : null;
+  }, []);
+  const close = useCallback(() => {
+    setMenu(null);
+    giveBackFocus(menu?.opener);
+  }, [menu, giveBackFocus]);
+  const answer = (remove: boolean) => {
+    setAsking(null);
+    if (remove) asking?.onRemove?.();
+    giveBackFocus(asking?.opener);
+  };
+  const element = menu ? (
+    <ItemMenu key={itemId(menu.item)} item={menu.item} at={menu.at} onRemove={menu.onRemove && (() => setAsking(menu))} onClose={close} />
+  ) : asking && (
+    <ConfirmSheet question={t("Delete from this device?")} note={itemTitle(asking.item)} action={t("Delete")} onConfirm={() => answer(true)} onCancel={() => answer(false)} />
+  );
   return { open, element };
 }
 
@@ -167,7 +158,7 @@ export function TrackRows({ items, numbered = false, folded = false, onRemove, s
                 className={`music-row${current ? " is-current" : ""}`}
                 role="button"
                 tabIndex={0}
-                aria-label={`${current && playing ? "Pause" : "Play"} ${itemTitle(item)} by ${itemSubtitle(item)}`}
+                aria-label={t(current && playing ? "Pause {title} by {artist}" : "Play {title} by {artist}", { title: itemTitle(item), artist: itemSubtitle(item) })}
                 onClick={() => playOrToggle(items, index, playingId)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -185,18 +176,18 @@ export function TrackRows({ items, numbered = false, folded = false, onRemove, s
                 <span className="music-row-copy">
                   <span className="music-row-title" dir="auto">
                     <Highlighted text={itemTitle(item)} />
-                    {track?.explicit && <span className="music-explicit" title="Explicit">E</span>}
+                    {track?.explicit && <span className="music-explicit" title={t("Explicit")}>E</span>}
                   </span>
                   <span className="music-row-subtitle" dir="auto">
                     {track && downloadOf(downloads, track.id).state === "saved" && (
-                      <span className="music-row-saved" role="img" aria-label="Downloaded" title="Downloaded"><Icon name="download" size={11} /></span>
+                      <span className="music-row-saved" role="img" aria-label={t("Downloaded")} title={t("Downloaded")}><Icon name="download" size={11} /></span>
                     )}
                     <Highlighted text={itemSubtitle(item)} />
                   </span>
                 </span>
                 <span className="music-row-album" dir="auto">{track?.extra ?? track?.album ?? ""}</span>
-                <span className="music-row-time">{track ? formatTime(track.durationSeconds) : "Live"}</span>
-                <button type="button" className="music-control is-small music-row-more" aria-label={`More options for ${itemTitle(item)}`} onClick={(event) => menu.open(item, event, onRemove ? () => onRemove(item) : undefined)}>
+                <span className="music-row-time">{track ? formatTime(track.durationSeconds) : t("Live")}</span>
+                <button type="button" className="music-control is-small music-row-more" aria-label={t("More options for {title}", { title: itemTitle(item) })} onClick={(event) => menu.open(item, event, onRemove ? () => onRemove(item) : undefined)}>
                   <Icon name="more" size={16} />
                 </button>
               </div>
@@ -206,7 +197,7 @@ export function TrackRows({ items, numbered = false, folded = false, onRemove, s
       </ol>
       {folds && (
         <button type="button" className="music-pill music-rows-more" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? "Show less" : `Show all ${items.length}`}
+          {open ? t("Show less") : t("Show all {count}", { count: items.length })}
         </button>
       )}
       {menu.element}
@@ -240,7 +231,7 @@ export function Shelf({ items, round = false, ranked = false, selection }: {
               <button
                 type="button"
                 className="card"
-                aria-label={`${current && playing ? "Pause" : "Play"} ${itemTitle(item)}`}
+                aria-label={`${current && playing ? t("Pause") : t("Play")} ${itemTitle(item)}`}
                 onClick={() => playOrToggle(items, index, playingId)}
                 onContextMenu={(event) => menu.open(item, event)}
               >
@@ -274,13 +265,13 @@ export function Section({ title, note, children, action, className = "", extra }
     <section className={`music-section ${className}`.trim()} {...extra}>
       <header className="music-section-head">
         <div>
-          <h2 title={title} dir="auto">{title}</h2>
+          <h2 title={said(title)} dir="auto">{said(title)}</h2>
           {note && <p title={note}>{note}</p>}
         </div>
         {(action || active) && (
           <div className="music-section-actions">
             {action}
-            {active && <ShelfArrows title={title} edges={edges} page={page} />}
+            {active && <ShelfArrows title={said(title)} edges={edges} page={page} />}
           </div>
         )}
       </header>
@@ -295,12 +286,12 @@ export function PlayAll({ items, title }: { items: PlayableItem[]; title: string
   return (
     <>
       {items.length > 1 && (
-        <button type="button" className="music-pill is-icon" aria-label={`Shuffle ${title}`} title="Shuffle" onClick={() => playShuffled(items)}>
+        <button type="button" className="music-pill is-icon" aria-label={t("Shuffle {title}", { title })} title={t("Shuffle")} onClick={() => playShuffled(items)}>
           <Icon name="shuffle" size={14} />
         </button>
       )}
-      <button type="button" className="music-pill is-accent" aria-label={`Play ${title}`} onClick={() => playQueue(items)}>
-        <Icon name="play" size={14} /> <span className="pill-word">Play</span>
+      <button type="button" className="music-pill is-accent" aria-label={t("Play {title}", { title })} onClick={() => playQueue(items)}>
+        <Icon name="play" size={14} /> <span className="pill-word">{t("Play")}</span>
       </button>
     </>
   );
@@ -318,17 +309,19 @@ export function Unavailable({ sources, onRetry, retrying = false }: { sources: s
       <div className="notice-copy">
         {quiet.length > 0 && (
           <>
-            <strong>{quiet.join(", ").replace(/, ([^,]*)$/, " and $1")} {quiet.length === 1 ? "isn't" : "aren't"} answering</strong>
-            <span>Some music may be missing for now.</span>
+            <strong>{quiet.length === 1
+              ? t("{name} isn't answering", { name: quiet[0] })
+              : t("{names} and {last} aren't answering", { names: quiet.slice(0, -1).join(", "), last: quiet[quiet.length - 1] })}</strong>
+            <span>{t("Some music may be missing for now.")}</span>
           </>
         )}
         {unsupported && (quiet.length > 0
-          ? <span>Anime themes can't play on this device.</span>
-          : <><strong>Anime themes can't play on this device</strong><span>Their audio format isn't supported here.</span></>)}
+          ? <span>{t("Anime themes can't play on this device.")}</span>
+          : <><strong>{t("Anime themes can't play on this device")}</strong><span>{t("Their audio format isn't supported here.")}</span></>)}
       </div>
       {onRetry && quiet.length > 0 && (
-        <button type="button" className={`music-pill${retrying ? " is-busy" : ""}`} disabled={retrying} aria-label={retrying ? "Trying…" : "Try again"} title="Try again" onClick={onRetry}>
-          <Icon name="refresh" size={14} /> <span>{retrying ? "Trying…" : "Try again"}</span>
+        <button type="button" className={`music-pill${retrying ? " is-busy" : ""}`} disabled={retrying} aria-label={retrying ? t("Trying…") : t("Try again")} title={t("Try again")} onClick={onRetry}>
+          <Icon name="refresh" size={14} /> <span>{retrying ? t("Trying…") : t("Try again")}</span>
         </button>
       )}
     </div>

@@ -11,8 +11,9 @@ import { DEFAULT_PROVIDER_ID } from "./provider-selection";
 import { keptStreamUrl } from "./rust-media-loader";
 import { IS_IOS } from "./platform";
 import { DOWNLOADS_MOVED_EVENT, episodeRecords as transaction } from "./profile-downloads";
-import { errorText } from "./text.ts";
+import { errorText, rawErrorText } from "./text.ts";
 import { wait } from "./values.ts";
+import { t } from "./i18n.ts";
 
 /* Episodes kept on this device to watch offline. Anime3rb has download links of
    its own, behind its browser check; only its free qualities are offered. The
@@ -136,7 +137,7 @@ export const episodeDownloadOptions = (url: string) =>
   invoke<EpisodeDownloadOption[]>("episode_download_options", { url, provider: providerIdFromUrl(url) });
 
 /** "720p", or a name for a file whose quality no one says. */
-export const qualityLabel = (res: number) => (res ? `${res}p` : "Original quality");
+export const qualityLabel = (res: number) => (res ? `${res}p` : t("Original quality"));
 
 /** A kept episode as the player's only source, or null when it isn't on the device. */
 export async function downloadedEpisode(address: string): Promise<EpisodeData | null> {
@@ -157,7 +158,7 @@ export async function downloadedEpisode(address: string): Promise<EpisodeData | 
       mime: isStream ? "application/vnd.apple.mpegurl" : "video/mp4",
       providerId: providerIdFromUrl(url) ?? DEFAULT_PROVIDER_ID,
       serverId: "downloads",
-      serverName: "On this device",
+      serverName: t("On this device"),
     }],
     poster: "",
     thumbs: "",
@@ -196,7 +197,7 @@ const patchJob = (file: string, patch: Partial<EpisodeJob>) =>
 
 /** "One Piece · Episode 5", or a movie's own name. */
 export const episodeLabel = ({ anime, episode }: Pick<SavedEpisode, "anime" | "episode">) =>
-  anime.kind === "movie" ? anime.name : `${anime.name} · Episode ${episode.number}`;
+  anime.kind === "movie" ? anime.name : t("{name} · Episode {number}", { name: anime.name, number: episode.number });
 
 type AndroidStatus = { state: "checking" | "downloading" | "done" | "failed"; received?: number; total?: number; error?: string };
 
@@ -287,7 +288,7 @@ const work = oneAtATime(async () => {
   } catch (error) {
     if (account === accountId) {
       if (cancelled.has(job.file)) emit({ jobs: state.jobs.filter((entry) => entry.file !== job.file) });
-      else patchJob(job.file, { status: "failed", error: errorText(error) });
+      else patchJob(job.file, { status: "failed", error: rawErrorText(error) });
     }
   } finally {
     cancelled.delete(job.file);

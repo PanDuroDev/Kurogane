@@ -1,17 +1,40 @@
 # Changelog
 
-## Unreleased
+## 2.1.0 — 2026-12-30
 
+- **The app is in Arabic too.** Choose it in Settings > Appearance > Language. Every page, menu and message is translated and reads from right to left; the video and music buttons keep their places. Names and descriptions stay in the language their site gives them.
+- **A new arrangement for the pages:**
+  - The first page opens with large artwork and up to four titles, which you change with the dots or a swipe. Continue watching has wide cards.
+  - On a wide window, a title's page shows its episodes beside it, in a list that scrolls on its own.
+  - On the watch page the video is first, then its name, Previous and Next, and the episodes.
+  - On computers the player has play and the 10-second jumps in the middle, settings at the top right, and one line at the bottom.
+  - The sidebar can be small, with an icon over each name, or open. Use the button by the logo, or drag its edge; the app remembers its size. On phones, the Library shows Downloads first and the lists as tiles.
+- **Pages use the whole width.** The margins at the sides are about half of what they were, on computers and phones, and Settings and the account page fill a wide window with columns.
+- **A title's page is easier to read.** Its score, length, season and status are on one line, with the genres under them, and a long description opens with "Show more". The same line is on the watch page and the first page's large artwork.
+- **Menus of cards have one place.** On phones the menu is always at the bottom of the screen; on computers it opens beside the card, not where you pressed. The card stays sharp with its menu while the rest of the page blurs.
+- **Choosing items to remove looks the same everywhere:** a bar at the bottom with Select all, the number chosen and Remove, a ring around the chosen cards, and one question before anything is removed, also for downloads and songs you added.
+- **Theater mode** has its light back: the glow around the video was hidden there. The room is dark, and the frame has the video's own shape.
+- **Lyrics:** a record whose lines are all squeezed into a few seconds is no longer used, as happened with "Broken Angel" by Arash. The app takes the times from another record of the same song.
 - **PressPlayZ, a new provider** for movies and series. It has search, and the 20 most popular of each to browse.
 - **VidMario, a new server** in PressPlayZ. It goes on from where you stopped.
-- **Providers that fail say why:** the site doesn't answer, shows a browser check, or has moved. A dropped connection or a server error gets one more try.
-- **Anime and Movies & TV** still show the shelves that loaded when one of a provider's sections fails.
 - **Shahiid Anime**, a new provider: anime with Arabic subtitles or dubbing, with search, seasons, films and genres.
 - **App player controls** (was App controls for YouTube episodes) are tried on the servers of the other providers too. One that doesn't answer keeps its own player.
 - **Search** puts the title you typed first.
-- **Ahwak TV works again.** The site moved to a new address; the app now follows it when it moves, and your saved titles and history stay as they were. A removed title says so, and search finds a title typed with ه for ة among other words.
 - **CNo is gone.** Its site was shut down by its host, so the app no longer lists it or searches it for English titles. CNo titles you saved stay in your lists and can be removed; opening one says CNo is no longer available.
 - **For developers:** what each provider is and can do is now in one file, and [a guide](docs/adding-a-provider.md) has the steps for adding one.
+
+## 2.0.2 — 2026-12-23
+
+- **Ahwak TV plays inside the app again.** Its watch and player pages now receive the browser navigation headers they require, fixing the HTTP 403 error so movies and episodes load their servers again.
+- **Renamed videos still open.** When Ahwak TV moves a video to a new ID, the app follows the redirect, so saved titles and watch history keep working.
+- Playback stays in Kurogane: no button sends you to the provider's website.
+
+## 2.0.1 — 2026-12-23
+
+- **Ahwak TV works again.** The site moved to a new address, so its pages, search and videos all failed. The app now follows it there, and to later addresses under the same name. Your saved titles and history stay as they were.
+- **Search in Ahwak TV** finds a title typed with ه for ة among other words, and a title the site removed now says so.
+- **Providers that fail say why:** the site doesn't answer, shows a browser check, or has moved. A dropped connection or a server error gets one more try.
+- **Anime and Movies & TV** still show the shelves that loaded when one of a provider's sections fails.
 
 ## 2.0.0 — 2026-12-22
 

@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes } from "react";
 import { Icon } from "./Icon";
+import { t } from "../lib/i18n";
 
 /**
  * The app's push buttons:
@@ -24,7 +25,7 @@ export function Button({ variant = "action", className = "", type = "button", ..
 }
 
 /** The round arrow that leaves a page. */
-export function BackButton({ label = "Back", className = "", onClick }: { label?: string; className?: string; onClick: () => void }) {
+export function BackButton({ label = t("Back"), className = "", onClick }: { label?: string; className?: string; onClick: () => void }) {
   return (
     <Button variant="ghost" className={`back ${className}`.trim()} onClick={onClick} aria-label={label} title={label}>
       <Icon name="chevron-right" size={18} />

@@ -27,6 +27,7 @@
   --font-size-base: 1rem;
   --font-size-lg: 1.0625rem;
   --font-size-xl: 1.1875rem;
+  --font-size-section: 1.125rem;
   --font-size-2xl: 1.5rem;
   --font-size-page: 1.75rem;
   --font-size-display: 2rem;
@@ -107,7 +108,7 @@
   --rail-width: 64px;
   --topbar-height: 52px;
   --bottom-nav-height: 56px;
-  --app-gutter: 24px;
+  --app-gutter: 12px;
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, .32);
   --shadow-dialog: 0 12px 32px rgba(0, 0, 0, .40);
   /* Motion: shared durations and curves, so every movement feels alike.
@@ -264,8 +265,16 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  direction: ltr;
 }
+
+/* Which way the page reads: 1 to the right, -1 to the left. Moves and
+   gradients take their side from it. */
+:root, [dir="ltr"] { --flow: 1; }
+[dir="rtl"] { --flow: -1; }
+/* Arrows that point along the line turn with it (ui/Icon.tsx). */
+svg.is-directional:dir(rtl) { scale: -1 1; }
+/* Arabic letters are joined: spacing them breaks the word. */
+:lang(ar) * { letter-spacing: 0 !important; }
 
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible,

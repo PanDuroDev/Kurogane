@@ -7,6 +7,7 @@
 import { browseFilterLabel, browseOptionLabel } from "./browse-labels";
 import type { ProviderSection } from "./provider-definitions";
 import type { BrowseFilterOption, BrowseFilterOptions, BrowseSelection, BrowseSortOption, Card } from "./api";
+import { said, t } from "./i18n.ts";
 
 export type DiscoverPlan = {
   key: string;
@@ -64,17 +65,17 @@ export function discoverPlans(
   const plans: DiscoverPlan[] = [];
   const rating = findSortValue(sortOptions, [/^rate$/, /rat(e|ing)/, /score/]);
   if (rating) {
-    plans.push({ key: "top-rated", title: "Top rated", filters: NO_FILTERS, sortValue: rating, ascending: false, seeAll: { ...NO_FILTERS, sort: rating } });
+    plans.push({ key: "top-rated", title: t("Top rated"), filters: NO_FILTERS, sortValue: rating, ascending: false, seeAll: { ...NO_FILTERS, sort: rating } });
   }
   const release = findSortValue(sortOptions, [/^release_date$/, /release|aired|year/]);
   if (release) {
-    plans.push({ key: "new-releases", title: "New releases", filters: NO_FILTERS, sortValue: release, ascending: false, seeAll: { ...NO_FILTERS, sort: release } });
+    plans.push({ key: "new-releases", title: t("New releases"), filters: NO_FILTERS, sortValue: release, ascending: false, seeAll: { ...NO_FILTERS, sort: release } });
   }
   // Movies & TV's own shelves already include its movies.
   const movie = section === "anime" && filters?.types?.find((option) => /^movies?$/.test(option.value));
   if (movie) {
     const selection = { genre: null, catalogType: movie.value };
-    plans.push({ key: "movies", title: "Movies", filters: selection, sortValue: null, ascending: null, seeAll: selection });
+    plans.push({ key: "movies", title: t("Movies"), filters: selection, sortValue: null, ascending: null, seeAll: selection });
   }
   // Anime3rb names a genre by its slug; the others by a number or path of their own, with an English label.
   const genres = GENRE_SHELVES.flatMap((name) => {
@@ -85,7 +86,7 @@ export function discoverPlans(
     const selection = { genre, catalogType: null };
     plans.push({
       key: `genre-${genre}`,
-      title: section === "anime" ? `${browseOptionLabel(name)} anime` : browseOptionLabel(name),
+      title: section === "anime" ? t("{genre} anime", { genre: said(browseOptionLabel(name)) }) : browseOptionLabel(name),
       filters: selection,
       sortValue: null,
       ascending: null,
@@ -124,4 +125,13 @@ export function spotlightPick(items: readonly Card[], now = new Date()): Card | 
   if (!pool.length) return null;
   const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
   return pool[day % pool.length];
+}
+
+/** The spotlight's titles: the day's pick, then the ones after it. */
+export function spotlightPicks(items: readonly Card[], count = 4, now = new Date()): Card[] {
+  const first = spotlightPick(items, now);
+  if (!first) return [];
+  const pool = items.filter((item) => item.url && item.name).slice(0, 8);
+  const start = pool.indexOf(first);
+  return [...pool.slice(start), ...pool.slice(0, start)].slice(0, count);
 }

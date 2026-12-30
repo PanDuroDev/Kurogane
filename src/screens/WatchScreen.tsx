@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Player from "../components/player/Player";
 import EpisodeCard, { episodeTitle } from "../components/anime/EpisodeCard";
 import EpisodeDownloadButton from "../components/anime/EpisodeDownloadButton";
+import { Synopsis, TitleFacts, TitleGenres } from "../components/anime/TitleInfo";
 import { Icon } from "../ui/Icon";
 import { canMove } from "../lib/motion";
 import { readProgress, setEpisodeManualWatched, type Anime } from "../lib/api";
@@ -15,6 +16,7 @@ import { WatchSkeleton } from "./ScreenStates";
 import { useAnimeRequest } from "./useAnimeRequest";
 import { englishDescription, englishGenres, westernDigits } from "../lib/english-text";
 import { providerDefinition } from "../lib/provider-definitions";
+import { t } from "../lib/i18n";
 
 
 const normalizeEpisodeNumberQuery = (query: string) => westernDigits(query).trim();
@@ -23,16 +25,13 @@ const normalizeEpisodeNumberQuery = (query: string) => westernDigits(query).trim
 function WatchDetails({ data, heading }: { data: Anime; heading: string }) {
   const description = englishDescription(data.description, data.metadata?.synopsis, data.provider);
   const genres = englishGenres(data.genres, data.provider);
-  if (!description && genres.length === 0) return null;
+  if (!description && genres.length === 0 && !data.metadata) return null;
   return (
     <section className="watch-details" aria-labelledby="watch-details-heading">
       <h2 id="watch-details-heading">{heading}</h2>
-      {genres.length > 0 && (
-        <ul className="watch-details-genres" aria-label="Genres">
-          {genres.map((genre) => <li key={genre} dir="auto">{genre}</li>)}
-        </ul>
-      )}
-      {description && <p className="watch-details-desc" dir="auto">{description}</p>}
+      <TitleFacts metadata={data.metadata} />
+      <TitleGenres genres={genres} />
+      {description && <Synopsis text={description} />}
     </section>
   );
 }
@@ -142,20 +141,13 @@ export default function WatchScreen({
   if (mediaId) {
     const playbackEpisode = data.id === mediaId ? movieEpisode(data) : null;
     if (!playbackEpisode) {
-      return <div className="watch-page">{backBar}<ErrorState message="This movie has no video to play right now." onRetry={retry} /></div>;
+      return <div className="watch-page">{backBar}<ErrorState message={t("This movie has no video to play right now.")} onRetry={retry} /></div>;
     }
     return (
       <div className="watch-page">
-        <div className="watch-bar">
-          <BackButton label="Back to movie" onClick={onBack} />
-          <div className="watch-title">
-            <h1 dir="auto">{data.name}</h1>
-            <span>Movie</span>
-          </div>
-          <EpisodeDownloadButton anime={data} episode={playbackEpisode} />
-        </div>
         <div className="watch-layout is-single">
           <div className="watch-main">
+            <BackButton className="watch-back" label={t("Back to movie")} onClick={onBack} />
             <Player
               url={playbackEpisode.url}
               animeName={data.name}
@@ -167,8 +159,15 @@ export default function WatchScreen({
               progressIdentity={progressIdentityFor(data, playbackEpisode)}
               onProgressSaved={onProgressSaved}
             />
-            <WatchDetails data={data} heading="About this movie" />
+            <div className="watch-bar">
+              <div className="watch-title">
+                <h1 dir="auto">{data.name}</h1>
+                <span>{t("Movie")}</span>
+              </div>
+              <EpisodeDownloadButton anime={data} episode={playbackEpisode} />
+            </div>
           </div>
+          <WatchDetails data={data} heading={t("About this movie")} />
         </div>
       </div>
     );
@@ -176,7 +175,7 @@ export default function WatchScreen({
 
   const index = seasonEpisodes.findIndex((item) => item.number === episodeNumber);
   const current = seasonEpisodes[index];
-  if (!current) return <div className="watch-page">{backBar}<EmptyState icon="search" title="Episode not found">It may have been removed, or its number changed.</EmptyState></div>;
+  if (!current) return <div className="watch-page">{backBar}<EmptyState icon="search" title={t("Episode not found")}>{t("It may have been removed, or its number changed.")}</EmptyState></div>;
 
   const selectEpisode = (number: number, itemSeasonNumber?: number | null) => {
     const targetSeasonNumber = itemSeasonNumber ?? seasonNumber;
@@ -195,36 +194,9 @@ export default function WatchScreen({
 
   return (
     <div className="watch-page">
-      <div className="watch-bar">
-        <BackButton label={isAnime ? "Back to anime" : "Back to title"} onClick={onBack} />
-        <div className="watch-title">
-          <span className="watch-series" dir="auto">{data.name}</span>
-          <h1>Episode {current.number}</h1>
-          <span dir="auto">{episodeTitle(current.name, current.number, data.provider)}</span>
-        </div>
-        <EpisodeDownloadButton anime={data} episode={current} />
-        {!single && <nav className="watch-nav" aria-label="Episode navigation">
-          <button className="ghost" type="button" disabled={!previous || !onSelectEpisode} onClick={() => {
-            if (!previous) return;
-            armEpisodeAutoplay(previous.url);
-            selectEpisode(previous.number, previous.seasonNumber);
-          }}>
-            <span className="watch-nav-icon is-previous"><Icon name="chevron-right" size={16} /></span>
-            <span className="watch-nav-label">Previous</span>
-          </button>
-          <button className="ghost" type="button" disabled={!next || !onSelectEpisode} onClick={() => {
-            if (!next) return;
-            armEpisodeAutoplay(next.url);
-            selectEpisode(next.number, next.seasonNumber);
-          }}>
-            <span className="watch-nav-label">Next</span>
-            <span className="watch-nav-icon"><Icon name="chevron-right" size={16} /></span>
-          </button>
-        </nav>}
-      </div>
-
       <div className={single ? "watch-layout is-single" : "watch-layout"}>
         <div className="watch-main">
+          <BackButton className="watch-back" label={isAnime ? t("Back to anime") : t("Back to title")} onClick={onBack} />
           <Player
             url={current.url}
             animeName={data.name}
@@ -235,10 +207,36 @@ export default function WatchScreen({
             progressIdentity={progressIdentityFor(data, current)}
             onProgressSaved={onProgressSaved}
           />
-          <WatchDetails data={data} heading={isAnime ? "About this anime" : "About this title"} />
+          <div className="watch-bar">
+            <div className="watch-title">
+              <span className="watch-series" dir="auto">{data.name}</span>
+              <h1>{t("Episode {number}", { number: current.number })}</h1>
+              <span dir="auto">{episodeTitle(current.name, current.number, data.provider)}</span>
+            </div>
+            <EpisodeDownloadButton anime={data} episode={current} />
+          </div>
+          {!single && <nav className="watch-nav" aria-label={t("Episode navigation")}>
+            <button className="ghost" type="button" disabled={!previous || !onSelectEpisode} onClick={() => {
+              if (!previous) return;
+              armEpisodeAutoplay(previous.url);
+              selectEpisode(previous.number, previous.seasonNumber);
+            }}>
+              <span className="watch-nav-icon is-previous"><Icon name="chevron-right" size={16} /></span>
+              <span className="watch-nav-label">{t("Previous")}</span>
+            </button>
+            <button className="primary" type="button" disabled={!next || !onSelectEpisode} onClick={() => {
+              if (!next) return;
+              armEpisodeAutoplay(next.url);
+              selectEpisode(next.number, next.seasonNumber);
+            }}>
+              <span className="watch-nav-label">{t("Next")}</span>
+              <span className="watch-nav-icon"><Icon name="chevron-right" size={16} /></span>
+            </button>
+          </nav>}
         </div>
+        <WatchDetails data={data} heading={isAnime ? t("About this anime") : t("About this title")} />
         {!single && <aside className="watch-side" aria-labelledby="watch-episodes-heading">
-          <SectionHead id="watch-episodes-heading" title="Episodes" count={seasonEpisodes.length}>
+          <SectionHead id="watch-episodes-heading" title={t("Episodes")} count={seasonEpisodes.length}>
             <label className="side-episode-search">
               <input
                 type="search"
@@ -248,12 +246,12 @@ export default function WatchScreen({
                   setEpisodeQuery(event.currentTarget.value);
                   setSidebarPage(1);
                 }}
-                placeholder="Episode #"
-                aria-label="Search episodes by number"
+                placeholder={t("Episode #")}
+                aria-label={t("Search episodes by number")}
               />
             </label>
           </SectionHead>
-          <div className="side-list" ref={setSide} role="group" aria-label={`Episodes for ${data.name}`}>
+          <div className="side-list" ref={setSide} role="group" aria-label={t("Episodes for {name}", { name: data.name })}>
             {visibleSidebarEpisodes.length ? visibleSidebarEpisodes.map((item) => (
               <EpisodeCard
                 key={item.id ?? `${item.seasonNumber ?? "unknown"}:${item.number}:${item.url}`}
@@ -283,7 +281,7 @@ export default function WatchScreen({
               />
             )) : (
               <div className="side-episode-empty" role="status">
-                No episodes found
+                {t("No episodes found")}
               </div>
             )}
           </div>

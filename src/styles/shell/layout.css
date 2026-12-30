@@ -29,7 +29,7 @@
 }
 
 .app[data-shell="phone"] {
-  --app-gutter: 14px;
+  --app-gutter: 10px;
 }
 
 /* ---------- Persistent sidebar and compact rail ---------- */
@@ -85,12 +85,12 @@
   color: var(--selection-text);
 }
 
-.app[data-shell="rail"] .sidebar-groups {
+.app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-groups {
   gap: var(--space-4);
 }
 
-.app[data-shell="rail"] .sidebar-group-label,
-.app[data-shell="rail"] .sidebar-link-label {
+.app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-group-label,
+.app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-link-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -102,7 +102,7 @@
   border: 0;
 }
 
-.app[data-shell="rail"] .sidebar-link {
+.app[data-shell="rail"] .app-shell > .app-sidebar .sidebar-link {
   justify-content: center;
 }
 
@@ -124,6 +124,11 @@
 .topbar-start > .window-controls {
   display: none;
 }
+
+/* A Mac keeps its own buttons on the left, which in a right-to-left page is
+   the end of the toolbar. */
+html[dir="rtl"] .app[data-platform="macos"]:is([data-shell="desktop"], [data-shell="tablet"], [data-shell="phone"]) .topbar { padding-inline: var(--app-gutter) var(--window-chrome-space); }
+html[dir="rtl"] .app[data-platform="macos"][data-shell="rail"] .topbar { padding-inline: var(--app-gutter) var(--window-chrome-space); }
 
 /* Wide desktop: the controls sit above the sidebar, level with the toolbar. */
 
@@ -157,7 +162,7 @@
   padding-inline: var(--window-chrome-space) var(--app-gutter);
 }
 
-.app[data-shell="rail"][data-tauri-desktop="true"] .app-sidebar {
+.app[data-shell="rail"][data-tauri-desktop="true"] .app-shell > .app-sidebar {
   grid-column: 1;
   grid-row: 2;
   top: var(--rail-header-height);
@@ -663,7 +668,8 @@
 .browse-sort-select select {
   min-height: var(--control-height-sm);
   max-width: min(240px, 42vw);
-  padding: 6px 30px 6px var(--space-2);
+  padding-block: 6px;
+  padding-inline: var(--space-2) 30px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--surface);

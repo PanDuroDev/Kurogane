@@ -2,6 +2,9 @@ import { ICON_BODIES, type IconName } from "../lib/icons";
 
 export type { IconName };
 
+/** They point along the line, so they turn in a right-to-left page. */
+const DIRECTIONAL: ReadonlySet<IconName> = new Set(["chevron-left", "chevron-right"]);
+
 /**
  * The app's only icon renderer: MingCute, drawn in the text colour. Names are
  * listed in scripts/build-icons.mjs, so a misspelled one does not compile.
@@ -9,6 +12,7 @@ export type { IconName };
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return (
     <svg
+      className={DIRECTIONAL.has(name) ? "is-directional" : undefined}
       viewBox="0 0 24 24"
       width={size}
       height={size}

@@ -255,9 +255,9 @@ it("restores Search and Anime state through Watch and Android Back", { timeout: 
     await user.click(screen.getByRole("button", { name: "Play episode 1" }));
     expect(await screen.findByTestId("player")).toBeTruthy();
 
-    const watchBar = screen.getByRole("heading", { name: "Episode 1" }).closest(".watch-bar");
-    expect(watchBar).not.toBeNull();
-    await user.click(within(watchBar as HTMLElement).getByRole("button", { name: "Next" }));
+    const watchMain = screen.getByRole("heading", { name: "Episode 1" }).closest(".watch-main");
+    expect(watchMain).not.toBeNull();
+    await user.click(within(watchMain as HTMLElement).getByRole("button", { name: "Next" }));
     expect(await screen.findByRole("heading", { name: "Episode 2" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Back to anime" }));
@@ -792,6 +792,28 @@ it("keeps window controls in the full-width header at both rail target sizes", a
   }
 });
 
+it("makes the sidebar small or open with its button, and remembers it", async () => {
+  localStorage.removeItem("a3:device:sidebar");
+  configureRequests();
+  setViewport(1440, 900);
+  const user = userEvent.setup();
+  const first = render(<App />);
+  await screen.findByRole("heading", { name: "Latest Episodes" });
+  const app = () => document.querySelector(".app") as HTMLElement;
+  expect(app().dataset.sidebar).toBe("small");
+  expect(app().style.getPropertyValue("--sidebar-width")).toBe("100px");
+  await user.click(screen.getByRole("button", { name: "Expand sidebar" }));
+  expect(app().dataset.sidebar).toBe("open");
+  expect(app().style.getPropertyValue("--sidebar-width")).toBe("232px");
+  first.unmount();
+
+  render(<App />);
+  await screen.findByRole("heading", { name: "Latest Episodes" });
+  expect(app().dataset.sidebar).toBe("open");
+  await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+  expect(app().dataset.sidebar).toBe("small");
+});
+
 it("uses the overlay drawer instead of the rail on a short viewport", async () => {
   configureRequests();
   setViewport(1000, 480);
@@ -858,9 +880,9 @@ it("opens Library as a page on phones, and its lists lead back to it", async () 
   const library = (await screen.findByRole("heading", { name: "Library" })).closest("section")!;
   expect(window.location.pathname).toBe("/library");
   expect(within(library).getAllByRole("button").map((button) => button.textContent))
-    .toEqual(["ScheduleUpcoming", "History", "Favorites", "Watchlist", "Downloads"]);
+    .toEqual(["ScheduleUpcoming", "History0 episodes", "Favorites0 titles", "Watchlist0 titles", "Downloads"]);
 
-  await user.click(within(library).getByRole("button", { name: "History" }));
+  await user.click(within(library).getByRole("button", { name: /^History/ }));
   expect(await screen.findByRole("heading", { name: "Watch history" })).toBeTruthy();
   expect(window.location.pathname).toBe("/history");
   expect(tabs().getByRole("button", { name: "Library" }).getAttribute("aria-current")).toBe("page");

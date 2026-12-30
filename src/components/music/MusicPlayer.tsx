@@ -47,6 +47,8 @@ import { IS_MACOS } from "../../lib/platform";
 import { Icon, type IconName } from "../../ui/Icon";
 import MusicArt, { useArtworkAccent, useArtworkPalette, useMusicArt } from "./MusicArt";
 import { SungWords } from "./SungWords";
+import { REPEAT_LABELS } from "../../lib/repeat-labels";
+import { t } from "../../lib/i18n";
 
 /* ── Shared pieces ─────────────────────────────────────────────────────── */
 
@@ -83,9 +85,8 @@ export function Scrubber({ player, live = false, compact = false }: { player: Mu
   const at = (event: PointerEvent) => {
     const box = track.current?.getBoundingClientRect();
     if (!box || duration <= 0) return 0;
-    const rtl = getComputedStyle(track.current!).direction === "rtl";
     const ratio = (event.clientX - box.left) / box.width;
-    return Math.min(1, Math.max(0, rtl ? 1 - ratio : ratio)) * duration;
+    return Math.min(1, Math.max(0, ratio)) * duration;
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === "ArrowRight") seek(position + 5);
@@ -96,24 +97,24 @@ export function Scrubber({ player, live = false, compact = false }: { player: Mu
 
   if (isLive) {
     return (
-      <div className={`music-scrubber is-live${compact ? " is-compact" : ""}`}>
-        <span className="music-live-badge"><span aria-hidden="true" /> LIVE</span>
+      <div dir="ltr" className={`music-scrubber is-live${compact ? " is-compact" : ""}`}>
+        <span className="music-live-badge"><span aria-hidden="true" /> {t("LIVE")}</span>
       </div>
     );
   }
 
   return (
-    <div className={`music-scrubber${compact ? " is-compact" : ""}${dragAt != null ? " is-dragging" : ""}`}>
+    <div dir="ltr" className={`music-scrubber${compact ? " is-compact" : ""}${dragAt != null ? " is-dragging" : ""}`}>
       <div
         ref={track}
         className="music-scrubber-track"
         role="slider"
         tabIndex={0}
-        aria-label="Song position"
+        aria-label={t("Song position")}
         aria-valuemin={0}
         aria-valuemax={Math.round(duration)}
         aria-valuenow={Math.round(position)}
-        aria-valuetext={`${formatTime(position)} of ${formatTime(duration)}`}
+        aria-valuetext={t("{time} of {time2}", { time: formatTime(position), time2: formatTime(duration) })}
         onKeyDown={onKey}
         onPointerDown={(event) => {
           if (duration <= 0) return;
@@ -190,7 +191,7 @@ function PlayButton({ player, size = 22 }: { player: MusicPlayerState; size?: nu
     <button
       type="button"
       className={`music-control music-play${player.status === "loading" ? " is-loading" : ""}`}
-      aria-label={playing ? "Pause" : "Play"}
+      aria-label={playing ? t("Pause") : t("Play")}
       onClick={togglePlay}
     >
       <SwapIcon name={playing ? "pause" : "play"} size={size} />
@@ -201,8 +202,8 @@ function PlayButton({ player, size = 22 }: { player: MusicPlayerState; size?: nu
 function VolumeControl({ player }: { player: MusicPlayerState }) {
   const level = player.muted ? 0 : player.volume;
   return (
-    <div className="music-volume">
-      <button type="button" className="music-control is-small" aria-label={player.muted ? "Unmute" : "Mute"} onClick={toggleMute}>
+    <div className="music-volume" dir="ltr">
+      <button type="button" className="music-control is-small" aria-label={player.muted ? t("Unmute") : t("Mute")} onClick={toggleMute}>
         <Icon name={level === 0 ? "volume-mute" : "volume"} size={16} />
       </button>
       <input
@@ -211,7 +212,7 @@ function VolumeControl({ player }: { player: MusicPlayerState }) {
         max={1}
         step={0.01}
         value={level}
-        aria-label="Volume"
+        aria-label={t("Volume")}
         onChange={(event) => setVolume(Number(event.target.value))}
         style={{ "--level": `${level * 100}%` } as CSSProperties}
       />
@@ -226,7 +227,7 @@ function LikeButton({ item, size = 18 }: { item: PlayableItem; size?: number }) 
     <button
       type="button"
       className={`music-control is-small music-like${liked ? " is-on" : ""}`}
-      aria-label={liked ? "Remove from Liked" : "Add to Liked"}
+      aria-label={liked ? t("Remove from Liked") : t("Add to Liked")}
       aria-pressed={liked}
       onClick={(event) => {
         event.stopPropagation();
@@ -243,7 +244,7 @@ function DownloadButton({ item, size = 22 }: { item: PlayableItem; size?: number
   const { state, progress } = useDownload(itemId(item));
   if (item.kind !== "track" || (!canDownload(item.track) && state !== "saved")) return null;
   const busy = state === "waiting" || state === "downloading";
-  const label = state === "saved" ? "Downloaded" : busy ? "Downloading" : state === "failed" ? "Download failed. Try again" : "Download";
+  const label = state === "saved" ? t("Downloaded") : busy ? t("Downloading") : state === "failed" ? t("Download failed. Try again") : t("Download");
   return (
     <button
       type="button"
@@ -297,12 +298,12 @@ export function MiniPlayer() {
   return (
     <section
       className={`music-mini is-${player.status}`}
-      aria-label="Now playing"
+      aria-label={t("Now playing")}
       style={(accent ? { "--song-tint": accent } : {}) as CSSProperties}
       {...gestures}
     >
       <Scrubber player={player} compact />
-      <button id="music-mini-now" type="button" className="music-mini-now" onClick={() => open()} aria-label={`Open Now Playing: ${itemTitle(item)}`}>
+      <button id="music-mini-now" type="button" className="music-mini-now" onClick={() => open()} aria-label={t("Open Now Playing: {title}", { title: itemTitle(item) })}>
         <MusicArt src={itemArtwork(item)} icon={item.kind === "station" ? "radio" : "music"} className="music-mini-art" />
         <span key={itemId(item)} className="music-mini-copy">
           <span className="music-mini-title" dir="auto">{itemTitle(item)}</span>
@@ -311,34 +312,34 @@ export function MiniPlayer() {
           </span>
         </span>
       </button>
-      <div className="music-mini-controls">
-        <button type="button" className="music-control is-small music-optional" aria-label="Shuffle" aria-pressed={player.shuffle} onClick={toggleShuffle} disabled={live}>
+      <div className="music-mini-controls" dir="ltr">
+        <button type="button" className="music-control is-small music-optional" aria-label={t("Shuffle")} aria-pressed={player.shuffle} onClick={toggleShuffle} disabled={live}>
           <Icon name="shuffle" size={16} />
         </button>
-        <button type="button" className="music-control music-optional" aria-label="Previous" onClick={previous} disabled={live}>
+        <button type="button" className="music-control music-optional" aria-label={t("Previous")} onClick={previous} disabled={live}>
           <Icon name="skip-previous" size={18} />
         </button>
         <PlayButton player={player} size={20} />
-        <button type="button" className="music-control" aria-label="Next" onClick={next} disabled={!canNext}>
+        <button type="button" className="music-control" aria-label={t("Next")} onClick={next} disabled={!canNext}>
           <Icon name="skip-next" size={18} />
         </button>
-        <button type="button" className="music-control is-small music-optional" aria-label={`Repeat: ${player.repeat}`} aria-pressed={player.repeat !== "off"} onClick={cycleRepeat} disabled={live}>
+        <button type="button" className="music-control is-small music-optional" aria-label={REPEAT_LABELS[player.repeat]} aria-pressed={player.repeat !== "off"} onClick={cycleRepeat} disabled={live}>
           <Icon name={player.repeat === "one" ? "repeat-one" : "repeat"} size={16} />
         </button>
       </div>
       <div className="music-mini-extra">
         {item.kind === "track" && player.duration > 0 && (
-          <span className="music-mini-time">{formatTime(player.position)} / {formatTime(player.duration)}</span>
+          <span className="music-mini-time" dir="ltr">{formatTime(player.position)} / {formatTime(player.duration)}</span>
         )}
         <LikeButton item={item} />
-        <button type="button" className="music-control is-small" aria-label="Lyrics" onClick={() => open("lyrics")} disabled={item.kind === "station"}>
+        <button type="button" className="music-control is-small" aria-label={t("Lyrics")} onClick={() => open("lyrics")} disabled={item.kind === "station"}>
           <Icon name="lyrics" size={16} />
         </button>
-        <button type="button" className="music-control is-small" aria-label="Queue" onClick={() => open("queue")}>
+        <button type="button" className="music-control is-small" aria-label={t("Queue")} onClick={() => open("queue")}>
           <Icon name="queue" size={16} />
         </button>
         <VolumeControl player={player} />
-        <button type="button" className="music-control is-small music-mini-close" aria-label="Stop and close the player" onClick={stopMusic}>
+        <button type="button" className="music-control is-small music-mini-close" aria-label={t("Stop and close the player")} onClick={stopMusic}>
           <Icon name="close" size={14} />
         </button>
       </div>
@@ -418,41 +419,41 @@ function Lyrics({ item, playing, duration }: { item: PlayableItem; playing: bool
     box.scrollTo({ top: line.offsetTop - box.clientHeight * 0.32, behavior: "smooth" });
   }, [active]);
 
-  if (item.kind === "station") return <p className="music-lyrics-note">Live radio has no lyrics.</p>;
+  if (item.kind === "station") return <p className="music-lyrics-note">{t("Live radio has no lyrics.")}</p>;
   if (!state || state.id !== id || state.status === "loading") {
-    return <div className="music-lyrics-loading" aria-label="Loading lyrics"><span /><span /><span /></div>;
+    return <div className="music-lyrics-loading" aria-label={t("Loading lyrics")}><span /><span /><span /></div>;
   }
-  if (state.status === "error") return <p className="music-lyrics-note">Lyrics couldn't be loaded.</p>;
+  if (state.status === "error") return <p className="music-lyrics-note">{t("Lyrics couldn't be loaded.")}</p>;
   const lyrics = state.lyrics;
-  if (!lyrics) return <p className="music-lyrics-note">No lyrics for this song.</p>;
-  if (lyrics.instrumental) return <p className="music-lyrics-note"><Icon name="music" size={22} /> Instrumental</p>;
+  if (!lyrics) return <p className="music-lyrics-note">{t("No lyrics for this song.")}</p>;
+  if (lyrics.instrumental) return <p className="music-lyrics-note"><Icon name="music" size={22} /> {t("Instrumental")}</p>;
   if (!lines) {
     return <div className="music-lyrics-plain" dir="auto">{lyrics.plain}</div>;
   }
   return (
     <div className="music-lyrics-wrap">
-      <div className="music-lyrics-timing" role="group" aria-label="Lyrics timing">
+      <div className="music-lyrics-timing" role="group" aria-label={t("Lyrics timing")}>
         {following ? (
           <>
-            <span>Timing</span>
-            <button type="button" aria-label="Show lyrics earlier" onClick={() => changeOffset(shift - 500)}><Icon name="minimize" size={12} /></button>
+            <span>{t("Timing")}</span>
+            <button type="button" aria-label={t("Show lyrics earlier")} onClick={() => changeOffset(shift - 500)}><Icon name="minimize" size={12} /></button>
             <output aria-live="polite">{formatOffset(shift)}</output>
-            <button type="button" aria-label="Show lyrics later" onClick={() => changeOffset(shift + 500)}><Icon name="plus" size={12} /></button>
+            <button type="button" aria-label={t("Show lyrics later")} onClick={() => changeOffset(shift + 500)}><Icon name="plus" size={12} /></button>
             {offset !== undefined && (
-              <button type="button" className="is-text" onClick={() => changeOffset(undefined)}>Reset</button>
+              <button type="button" className="is-text" onClick={() => changeOffset(undefined)}>{t("Reset")}</button>
             )}
           </>
         ) : (
           <span className="music-lyrics-sync-note">
             <Icon name="lyrics" size={14} />
-            These lyrics were timed to another version of the song. Tap the line being sung to sync them.
+            {t("These lyrics were timed to another version of the song. Tap the line being sung to sync them.")}
           </span>
         )}
       </div>
     <ol
       ref={list}
       className={`music-lyrics${following ? "" : " is-unsynced"}`}
-      aria-label="Lyrics"
+      aria-label={t("Lyrics")}
       onWheel={() => { userScrolledAt.current = Date.now(); }}
       onTouchMove={() => { userScrolledAt.current = Date.now(); }}
     >
@@ -468,8 +469,8 @@ function Lyrics({ item, playing, duration }: { item: PlayableItem; playing: bool
             role="button"
             tabIndex={0}
             aria-label={following
-              ? `Seek to ${formatTime((line.timeMs + shift) / 1000)}: ${line.text}`
-              : `Sync lyrics using ${line.text}`}
+              ? t("Seek to {time}: {text}", { time: formatTime((line.timeMs + shift) / 1000), text: line.text })
+              : t("Sync lyrics using {text}", { text: line.text })}
             onClick={() => {
               userScrolledAt.current = 0;
               // Synced, a line jumps the song there; not yet, the line being
@@ -500,9 +501,9 @@ function Queue({ player }: { player: MusicPlayerState }) {
   const upcoming = player.queue.slice(player.index + 1);
   return (
     <div className="music-queue">
-      <h3>Playing next</h3>
+      <h3>{t("Playing next")}</h3>
       {upcoming.length === 0 ? (
-        <p className="music-lyrics-note is-small">Nothing else is queued.</p>
+        <p className="music-lyrics-note is-small">{t("Nothing else is queued.")}</p>
       ) : (
         <ol>
           {upcoming.map((item, offset) => {
@@ -516,7 +517,7 @@ function Queue({ player }: { player: MusicPlayerState }) {
                     <span dir="auto">{itemSubtitle(item)}</span>
                   </span>
                 </button>
-                <button type="button" className="music-control is-small" aria-label={`Remove ${itemTitle(item)} from the queue`} onClick={() => removeFromQueue(index)}>
+                <button type="button" className="music-control is-small" aria-label={t("Remove {title} from the queue", { title: itemTitle(item) })} onClick={() => removeFromQueue(index)}>
                   <Icon name="close" size={12} />
                 </button>
               </li>
@@ -612,7 +613,7 @@ export function NowPlaying() {
       aria-modal={!closing}
       aria-hidden={closing || undefined}
       inert={closing}
-      aria-label="Now Playing"
+      aria-label={t("Now Playing")}
       tabIndex={-1}
       style={style}
       data-platform={IS_MACOS && isTauri() ? "macos" : undefined}
@@ -626,15 +627,15 @@ export function NowPlaying() {
         <span className="now-playing-blob is-c" />
       </div>
       <header className="now-playing-header" data-tauri-drag-region>
-        <button type="button" className="music-control is-glass" aria-label="Close Now Playing" onClick={() => setExpanded(false)}>
+        <button type="button" className="music-control is-glass" aria-label={t("Close Now Playing")} onClick={() => setExpanded(false)}>
           <Icon name="chevron-down" size={22} />
         </button>
-        <div className="now-playing-tabs" role="group" aria-label="Side panel">
+        <div className="now-playing-tabs" role="group" aria-label={t("Side panel")}>
           <button type="button" aria-pressed={panel === "lyrics"} disabled={item.kind === "station"} onClick={() => setPanel(panel === "lyrics" ? null : "lyrics")}>
-            <span>Lyrics</span>
+            <span>{t("Lyrics")}</span>
           </button>
           <button type="button" aria-pressed={panel === "queue"} onClick={() => setPanel(panel === "queue" ? null : "queue")}>
-            <span>Up next</span>
+            <span>{t("Up next")}</span>
           </button>
         </div>
       </header>
@@ -654,27 +655,27 @@ export function NowPlaying() {
             <LikeButton item={item} size={22} />
           </div>
           <Scrubber player={player} live />
-          <div className="now-playing-controls">
-            <button type="button" className="music-control is-small" aria-label="Shuffle" aria-pressed={player.shuffle} onClick={toggleShuffle} disabled={live}>
+          <div className="now-playing-controls" dir="ltr">
+            <button type="button" className="music-control is-small" aria-label={t("Shuffle")} aria-pressed={player.shuffle} onClick={toggleShuffle} disabled={live}>
               <Icon name="shuffle" size={20} />
             </button>
-            <button type="button" className="music-control is-large" aria-label="Previous" onClick={previous} disabled={live}>
+            <button type="button" className="music-control is-large" aria-label={t("Previous")} onClick={previous} disabled={live}>
               <Icon name="skip-previous" size={30} />
             </button>
             <PlayButton player={player} size={40} />
-            <button type="button" className="music-control is-large" aria-label="Next" onClick={next} disabled={!canNext}>
+            <button type="button" className="music-control is-large" aria-label={t("Next")} onClick={next} disabled={!canNext}>
               <Icon name="skip-next" size={30} />
             </button>
-            <button type="button" className="music-control is-small" aria-label={`Repeat: ${player.repeat}`} aria-pressed={player.repeat !== "off"} onClick={cycleRepeat} disabled={live}>
+            <button type="button" className="music-control is-small" aria-label={REPEAT_LABELS[player.repeat]} aria-pressed={player.repeat !== "off"} onClick={cycleRepeat} disabled={live}>
               <Icon name={player.repeat === "one" ? "repeat-one" : "repeat"} size={20} />
             </button>
           </div>
           <VolumeControl player={player} />
           {!panel && following && (
-            <button type="button" className="now-playing-next" onClick={() => setPanel("queue")} aria-label={`Up next: ${itemTitle(following)}. Show the queue`}>
+            <button type="button" className="now-playing-next" onClick={() => setPanel("queue")} aria-label={t("Up next: {title}. Show the queue", { title: itemTitle(following) })}>
               <MusicArt src={itemArtwork(following)} icon={following.kind === "station" ? "radio" : "music"} className="now-playing-next-art" />
               <span className="now-playing-next-copy">
-                <span>Up next</span>
+                <span>{t("Up next")}</span>
                 <span dir="auto">{itemTitle(following)}</span>
               </span>
               <Icon name="queue" size={16} />
@@ -682,7 +683,7 @@ export function NowPlaying() {
           )}
         </div>
         {panel && (
-          <aside key={panel} className={`now-playing-panel is-${panel}`} aria-label={panel === "lyrics" ? "Lyrics" : "Up next"}>
+          <aside key={panel} className={`now-playing-panel is-${panel}`} aria-label={panel === "lyrics" ? t("Lyrics") : t("Up next")}>
             {panel === "lyrics" ? <Lyrics item={item} playing={playing} duration={player.duration} /> : <Queue player={player} />}
           </aside>
         )}

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { STORAGE_FULL_EVENT } from "../lib/storage-warning";
 import { dismissToast, notify, useToasts } from "../lib/toasts";
 import { Icon } from "../ui/Icon";
+import { t } from "../lib/i18n";
 
 /** Shows the app's short messages at the top of the window. */
 export default function Toasts() {
@@ -10,8 +11,8 @@ export default function Toasts() {
   useEffect(() => {
     const show = () => notify({
       id: "storage-full",
-      title: "Couldn't save your changes",
-      text: "Device storage is full. Free up space, or export a backup from Settings, so new progress isn't lost.",
+      title: t("Couldn't save your changes"),
+      text: t("Device storage is full. Free up space, or export a backup from Settings, so new progress isn't lost."),
       stays: true,
     });
     window.addEventListener(STORAGE_FULL_EVENT, show);
@@ -28,7 +29,7 @@ export default function Toasts() {
             <strong>{toast.title}</strong>
             {toast.text && <span>{toast.text}</span>}
           </div>
-          <button type="button" className="toast-close" aria-label="Dismiss" onClick={() => dismissToast(toast.id)}>
+          <button type="button" className="toast-close" aria-label={t("Dismiss")} onClick={() => dismissToast(toast.id)}>
             <Icon name="close" size={14} />
           </button>
         </div>

@@ -20,14 +20,14 @@ import { dismissDownload, downloadSong, removeDownload, useDownloads, type Downl
 import { listLocalTracks, removeLocalTrack, subscribeLocalTracks } from "../lib/music-library";
 import { formatBytes } from "../lib/update";
 import { PlayAll, Section, trackItems, TrackRows } from "../components/music/MusicLists";
-import { countOf, errorText } from "../lib/text";
-import { usePhoneWidth } from "../lib/phone-width";
+import { errorText } from "../lib/text";
 import { Button } from "../ui/Button";
 import { ConfirmSheet } from "../ui/ConfirmSheet";
 import { BrowseButton, EmptyState } from "../ui/EmptyState";
 import { Notice } from "../ui/Notice";
 import { PageHeader } from "../ui/Heading";
 import { ProgressBar } from "../ui/Poster";
+import { countOf, said, t } from "../lib/i18n";
 
 const songCount = (count: number) => countOf(count, "song");
 
@@ -64,7 +64,7 @@ const episodeJob = (job: EpisodeJob): Job => ({
   title: episodeLabel(job),
   episode: {
     anime: job.anime.name,
-    which: [...(job.anime.kind === "movie" ? [] : [`Episode ${job.episode.number}`]), qualityLabel(job.res)].join(" · "),
+    which: [...(job.anime.kind === "movie" ? [] : [t("Episode {number}", { number: job.episode.number })]), qualityLabel(job.res)].join(" · "),
   },
   art: <span className="downloads-job-art"><Img src={job.anime.image || undefined} /></span>,
   onRetry: () => void downloadEpisode(job.anime, job.episode, job.res),
@@ -72,12 +72,12 @@ const episodeJob = (job: EpisodeJob): Job => ({
 });
 
 function jobDetail(job: Job): string {
-  if (job.status === "failed") return job.error ?? "The download failed.";
-  if (job.status === "waiting") return "Waiting…";
-  if (job.status === "checking") return "Complete the site's check in the window that opens";
-  if (job.status === "finding") return "Looking for a server…";
-  if (!job.received) return "Starting…";
-  return job.total ? `${formatBytes(job.received)} of ${formatBytes(job.total)}` : formatBytes(job.received);
+  if (job.status === "failed") return job.error ? said(job.error) : t("The download failed.");
+  if (job.status === "waiting") return t("Waiting…");
+  if (job.status === "checking") return t("Complete the site's check in the window that opens");
+  if (job.status === "finding") return t("Looking for a server…");
+  if (!job.received) return t("Starting…");
+  return job.total ? t("{size} of {size2}", { size: formatBytes(job.received), size2: formatBytes(job.total) }) : formatBytes(job.received);
 }
 
 function Jobs({ jobs }: { jobs: Job[] }) {
@@ -86,8 +86,8 @@ function Jobs({ jobs }: { jobs: Job[] }) {
   const active = jobs.length - failed;
   return (
     <Section
-      title={active ? "Downloading" : "Failed downloads"}
-      note={active && failed ? `${countOf(active, "item")} · ${failed} failed` : countOf(jobs.length, "item")}
+      title={active ? t("Downloading") : t("Failed downloads")}
+      note={active && failed ? `${countOf(active, "item")} · ${t("{failed} failed", { failed })}` : countOf(jobs.length, "item")}
     >
       <ul className="library-list downloads-jobs">
         {jobs.map((job) => {
@@ -102,16 +102,16 @@ function Jobs({ jobs }: { jobs: Job[] }) {
                 <span className={`library-row-detail${job.status === "failed" ? " is-error" : ""}`} role={job.status === "failed" ? "alert" : undefined} title={jobDetail(job)}>
                   {jobDetail(job)}
                 </span>
-                {job.status === "downloading" && <ProgressBar label={`Downloading ${job.title}`} percent={percent} />}
+                {job.status === "downloading" && <ProgressBar label={t("Downloading {title}", { title: job.title })} percent={percent} />}
               </div>
               <div className="downloads-job-actions">
                 {job.status === "failed" && (
-                  <button type="button" className="music-control is-small" aria-label={`Try ${job.title} again`} title="Try again" onClick={job.onRetry}>
+                  <button type="button" className="music-control is-small" aria-label={t("Try {title} again", { title: job.title })} title={t("Try again")} onClick={job.onRetry}>
                     <Icon name="refresh" size={16} />
                   </button>
                 )}
                 {job.onCancel && (
-                  <button type="button" className="music-control is-small" aria-label={`Cancel ${job.title}`} title={job.status === "failed" ? "Remove" : "Cancel"} onClick={job.onCancel}>
+                  <button type="button" className="music-control is-small" aria-label={t("Cancel {title}", { title: job.title })} title={job.status === "failed" ? t("Remove") : t("Cancel")} onClick={job.onCancel}>
                     <Icon name="close" size={14} />
                   </button>
                 )}
@@ -124,14 +124,9 @@ function Jobs({ jobs }: { jobs: Job[] }) {
   );
 }
 
-/**
- * An episode row's Remove, which asks first: it turns into "Delete from this
- * device?" with Delete and Cancel. Focus goes to Delete; Cancel or Escape
- * puts it back on Remove. On phones the question comes up as a sheet.
- */
+/** An episode row's Remove, which asks first. Cancel or Escape puts the focus back on it. */
 function RemoveEpisode({ label, onRemove }: { label: string; onRemove: () => void }) {
   const [asking, setAsking] = useState(false);
-  const phone = usePhoneWidth();
   const remove = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   useEffect(() => {
@@ -142,29 +137,13 @@ function RemoveEpisode({ label, onRemove }: { label: string; onRemove: () => voi
     returning.current = true;
     setAsking(false);
   };
-  if (!asking || phone) {
-    return (
-      <>
-        <button ref={remove} type="button" className="music-control is-small" aria-label={`Remove ${label}`} title="Remove" onClick={() => setAsking(true)}>
-          <Icon name="delete" size={16} />
-        </button>
-        {asking && <ConfirmSheet question="Delete from this device?" note={label} action="Delete" onConfirm={onRemove} onCancel={cancel} />}
-      </>
-    );
-  }
   return (
-    <div
-      className="downloads-confirm"
-      role="group"
-      aria-label={`Delete ${label} from this device?`}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); cancel(); }
-      }}
-    >
-      <span className="downloads-confirm-question" aria-hidden="true">Delete from this device?</span>
-      <Button variant="pill" autoFocus onClick={onRemove}>Delete</Button>
-      <Button variant="pill" onClick={cancel}>Cancel</Button>
-    </div>
+    <>
+      <button ref={remove} type="button" className="music-control is-small" aria-label={t("Remove {label}", { label })} title={t("Remove")} onClick={() => setAsking(true)}>
+        <Icon name="delete" size={16} />
+      </button>
+      {asking && <ConfirmSheet question={t("Delete from this device?")} note={label} action={t("Delete")} onConfirm={onRemove} onCancel={cancel} />}
+    </>
   );
 }
 
@@ -181,14 +160,14 @@ function Episodes({ saved, onOpen, onRemove }: {
     const isMovie = anime.kind === "movie";
     const size = entries.reduce((total, entry) => total + entry.size, 0);
     return (
-      <Section key={url} title={anime.name} note={`${isMovie ? "Movie" : countOf(entries.length, "episode")} · ${formatBytes(size)}`}>
+      <Section key={url} title={anime.name} note={`${isMovie ? t("Movie") : countOf(entries.length, "episode")} · ${formatBytes(size)}`}>
         <ul className="library-list downloads-episodes">
           {[...entries].sort((a, b) => inWatchingOrder(a.episode, b.episode)).map((entry) => {
-            const name = isMovie ? "Movie" : `Episode ${entry.episode.number}`;
+            const name = isMovie ? t("Movie") : t("Episode {number}", { number: entry.episode.number });
             const title = isMovie ? "" : episodeTitle(entry.episode.name, entry.episode.number, anime.provider ?? providerIdFromUrl(anime.url));
             return (
               <li key={entry.file} className="library-row downloads-episode">
-                <button type="button" className="library-row-button" aria-label={`Play ${episodeLabel(entry)}`} onClick={() => onOpen(entry)}>
+                <button type="button" className="library-row-button" aria-label={t("Play {episodeLabel}", { episodeLabel: episodeLabel(entry) })} onClick={() => onOpen(entry)}>
                   <span className="library-row-art"><Img src={anime.image || undefined} /></span>
                   <span className="library-row-copy">
                     <span className="library-row-title" dir="auto">{title ? `${name} · ${title}` : name}</span>
@@ -245,7 +224,7 @@ export default function DownloadsScreen({ onOpenMusic, onBrowse, onOpenEpisode }
 
   return (
     <section className="results downloads-page" aria-labelledby="downloads-heading">
-      <PageHeader id="downloads-heading" title="Downloads" count={count > 0 && counts} />
+      <PageHeader id="downloads-heading" title={t("Downloads")} count={count > 0 && counts} />
       {problem && (
         <Notice tone="error" title={problem} />
       )}
@@ -268,22 +247,22 @@ export default function DownloadsScreen({ onOpenMusic, onBrowse, onOpenEpisode }
         );
       })}
       {local && local.length > 0 && (
-        <Section title="Added by you" note={songCount(local.length)} action={<PlayAll items={trackItems(local)} title="songs added by you" />}>
+        <Section title={t("Added by you")} note={songCount(local.length)} action={<PlayAll items={trackItems(local)} title={t("songs added by you")} />}>
           <TrackRows items={trackItems(local)} folded onRemove={(item) => remove(item, removeLocalTrack)} />
         </Section>
       )}
       {ready && episodes.ready && local && count === 0 && jobs.length === 0 && episodes.jobs.length === 0 && (
         <EmptyState
           icon="download"
-          title="No downloads yet"
+          title={t("No downloads yet")}
           actions={(
             <>
               <BrowseButton onClick={onBrowse} />
-              <Button variant="primary" onClick={onOpenMusic}>Open Music</Button>
+              <Button variant="primary" onClick={onOpenMusic}>{t("Open Music")}</Button>
             </>
           )}
         >
-          Episodes and songs you download play here without a connection.
+          {t("Episodes and songs you download play here without a connection.")}
         </EmptyState>
       )}
     </section>

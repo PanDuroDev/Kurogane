@@ -1,6 +1,7 @@
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import { glideBy, useDragScroll } from "../lib/use-drag-scroll";
 import { ArrowPair } from "./Button";
+import { t } from "../lib/i18n";
 
 type Scroller = { ref: (node: HTMLElement | null) => void; onScroll: () => void };
 
@@ -60,9 +61,9 @@ export function ShelfArrows({ title, edges, page, always = false }: {
   if (!always && edges.start && edges.end) return null;
   return (
     <ArrowPair
-      label={`Scroll ${title} shelf`}
-      back={{ label: `Scroll ${title} left`, disabled: edges.start, onClick: () => page(-1) }}
-      forward={{ label: `Scroll ${title} right`, disabled: edges.end, onClick: () => page(1) }}
+      label={t("Scroll {title} shelf", { title })}
+      back={{ label: t("Scroll {title} left", { title }), disabled: edges.start, onClick: () => page(-1) }}
+      forward={{ label: t("Scroll {title} right", { title }), disabled: edges.end, onClick: () => page(1) }}
     />
   );
 }

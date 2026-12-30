@@ -240,8 +240,7 @@ it("renders verified metadata while keeping the existing anime details and episo
 
   expect(await screen.findByRole("heading", { name: "Example Anime" })).toBeTruthy();
   expect(await screen.findByLabelText("Additional anime metadata")).toBeTruthy();
-  expect(screen.getByText("2024")).toBeTruthy();
-  expect(screen.getByText("Fall")).toBeTruthy();
+  expect(screen.getByText("Fall 2024")).toBeTruthy();
   expect(screen.getByText("Finished")).toBeTruthy();
   expect(screen.getByText("8.3 / 10")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Source: Kitsu" }).getAttribute("href")).toBe("https://kitsu.io/anime/123");
@@ -262,10 +261,9 @@ it("omits absent metadata fields instead of rendering empty labels", async () =>
 
   render(<AnimeScreen url={animeUrl} onSelectEpisode={vi.fn()} />);
 
-  expect(await screen.findByText("Currently Airing")).toBeTruthy();
-  expect(screen.queryByText("Year")).toBeNull();
-  expect(screen.queryByText("Season")).toBeNull();
-  expect(screen.queryByText("Studio")).toBeNull();
+  expect(await screen.findByText("Airing")).toBeTruthy();
+  expect(screen.queryByText(/undefined|null/)).toBeNull();
+  expect(screen.queryByText(/Studio/)).toBeNull();
   expect(screen.queryByText("Score")).toBeNull();
 });
 
@@ -417,4 +415,18 @@ it("shows a useful empty state when no verified related titles are available", a
 
   expect(await screen.findByRole("heading", { name: "No related anime available" })).toBeTruthy();
   expect(screen.getByText(/did not provide verified suggestions/)).toBeTruthy();
+});
+
+it("opens and closes a story that is too long for its lines", async () => {
+  const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(400);
+  try {
+    render(<AnimeScreen url={animeUrl} onSelectEpisode={vi.fn()} />);
+
+    const more = await screen.findByRole("button", { name: "Show more" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(more);
+    expect(screen.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded")).toBe("true");
+  } finally {
+    height.mockRestore();
+  }
 });

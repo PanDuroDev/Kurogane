@@ -6,6 +6,7 @@ import { checkForUpdate, useUpdateState, viewUpdate } from "../../lib/update-cen
 import { keepTabInside } from "../../ui/focus";
 import { Icon } from "../../ui/Icon";
 import UpdatePanel from "./UpdatePanel";
+import { t } from "../../lib/i18n";
 
 type UpdateWindowProps = {
   onClose: () => void;
@@ -65,7 +66,7 @@ export default function UpdateWindow({ onClose }: UpdateWindowProps) {
         aria-modal="true"
         aria-labelledby="update-window-title"
       >
-        <button ref={closeRef} className="update-window-close" type="button" aria-label="Close updates" onClick={onClose}>
+        <button ref={closeRef} className="update-window-close" type="button" aria-label={t("Close updates")} onClick={onClose}>
           <Icon name="close" size={14} />
         </button>
 
@@ -75,17 +76,17 @@ export default function UpdateWindow({ onClose }: UpdateWindowProps) {
               <img className="update-logo" src={appLogo} alt="" width={48} height={48} />
               <div className="update-text" role="status">
                 <h2 id="update-window-title">
-                  {phase === "current" ? "You're up to date" : phase === "check-failed" ? "Couldn't check for updates" : "Checking for updates…"}
+                  {phase === "current" ? t("You're up to date") : phase === "check-failed" ? t("Couldn't check for updates") : t("Checking for updates…")}
                 </h2>
-                {phase === "check-failed" ? <p>{error}</p> : <p>Kurogane {appVersion}</p>}
+                {phase === "check-failed" ? <p>{error}</p> : <p>{t("Kurogane {appVersion}", { appVersion })}</p>}
               </div>
             </div>
             {settled ? (
               <div className="update-actions">
                 <button className="update-later" type="button" onClick={() => void checkForUpdate()}>
-                  {phase === "current" ? "Check again" : "Try again"}
+                  {phase === "current" ? t("Check again") : t("Try again")}
                 </button>
-                <button className="update-install" type="button" onClick={onClose}>Done</button>
+                <button className="update-install" type="button" onClick={onClose}>{t("Done")}</button>
               </div>
             ) : (
               <div className="update-progress">

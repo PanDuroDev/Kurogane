@@ -88,7 +88,7 @@ img.img-fade.is-loaded { animation: motion-fade-in var(--motion-medium) ease-out
   width: var(--toggle-thumb-pressed);
 }
 .toggle-switch.is-on.is-pressed .toggle-switch-thumb {
-  transform: translateX(11px);
+  transform: translateX(calc(11px * var(--flow)));
 }
 .toggle-switch.is-dragging .toggle-switch-thumb {
   box-shadow: 0 3px 8px rgba(0, 0, 0, .38), 0 0 0 .5px rgba(0, 0, 0, .08);
@@ -116,6 +116,8 @@ html body .account-menu-toggle[aria-expanded="true"] {
 html body .browse-select-menu { transform-origin: top center; }
 html body .account-menu-popover { transform-origin: top right; }
 html body .search-provider-menu { transform-origin: top left; }
+html[dir="rtl"] body .account-menu-popover { transform-origin: top left; }
+html[dir="rtl"] body .search-provider-menu { transform-origin: top right; }
 html body .search-suggestions { transform-origin: top center; }
 .update-banner { animation: sheet-rise var(--motion-enter) var(--spring); }
 .update-window-backdrop { animation: motion-fade-in var(--motion-medium) ease-out; }

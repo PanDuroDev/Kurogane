@@ -9,7 +9,7 @@ import type {
   LoaderStats,
   PlaylistLoaderContext,
 } from "hls.js";
-import { errorText } from "./text.ts";
+import { rawErrorText } from "./text.ts";
 
 function emptyStats(): LoaderStats {
   return {
@@ -100,7 +100,7 @@ export class StreamMediaLoader<T extends LoaderContext = LoaderContext> implemen
           callbacks.onAbort?.(this.stats, context, null);
           return;
         }
-        const text = errorText(error);
+        const text = rawErrorText(error);
         callbacks.onError({ code: 0, text }, context, null, this.stats);
       })
       .finally(() => {

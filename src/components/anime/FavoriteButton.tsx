@@ -1,6 +1,7 @@
 import { notify } from "../../lib/toasts";
 import { Icon } from "../../ui/Icon";
 import { usePersonalLibrary, type PersonalLibraryAnime } from "../../lib/use-personal-library";
+import { t } from "../../lib/i18n";
 
 type FavoriteButtonProps = {
   anime: PersonalLibraryAnime;
@@ -15,16 +16,16 @@ export default function FavoriteButton({
 }: FavoriteButtonProps) {
   const library = usePersonalLibrary();
   const isFavorite = library.has("favorites", anime);
-  const title = anime.name?.trim() || "this anime";
+  const title = anime.name?.trim() || t("this anime");
   const label = isFavorite
-    ? "Remove " + title + " from Favorites"
-    : "Add " + title + " to Favorites";
+    ? t("Remove {title} from Favorites", { title })
+    : t("Add {title} to Favorites", { title });
 
   const toggle = () => {
     const saved = isFavorite
       ? library.remove("favorites", anime)
       : library.add("favorites", anime);
-    if (!saved) notify({ id: "favorites", title: "Couldn't save your Favorites", text: "They could not be saved on this device." });
+    if (!saved) notify({ id: "favorites", title: t("Couldn't save your Favorites"), text: t("They could not be saved on this device.") });
   };
 
   return (
@@ -40,7 +41,7 @@ export default function FavoriteButton({
         {labelled ? (
           <>
             <Icon name="heart" size={16} />
-            <span><span className="action-verb">{isFavorite ? "Remove from " : "Add to "}</span>Favorites</span>
+            {t("Favorites")}
           </>
         ) : (
           <Icon name="heart" size={20} />

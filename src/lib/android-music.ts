@@ -22,6 +22,8 @@ import {
   togglePlay,
   toggleShuffle,
 } from "./music-player";
+import { t } from "./i18n.ts";
+import { REPEAT_LABELS } from "./repeat-labels";
 
 /*
  * Music that plays on when the app leaves the screen on Android, with the
@@ -37,6 +39,17 @@ const ART_SIZE = 320;
 const ACCENT_SIZE = 24;
 /** Further than this from where the clock should be, the song was moved. */
 const JUMP_SECONDS = 1.5;
+
+/** What Android's own buttons are called, in the app's language. */
+const WORDS = {
+  previous: t("Previous"),
+  play: t("Play"),
+  pause: t("Pause"),
+  next: t("Next"),
+  shuffle: t("Shuffle"),
+  open: t("Open in Kurogane"),
+  music: t("Music"),
+};
 
 type MusicNow = {
   id: string;
@@ -54,6 +67,7 @@ type MusicNow = {
   island: boolean;
   /** The cover's colour, as "hsl(210 80% 66%)". */
   accent: string | null;
+  words: typeof WORDS & { repeat: string };
   /** The sung lines, for the island; an empty one is a rest. */
   lines: { at: number; text: string }[];
   /** Milliseconds. */
@@ -104,6 +118,7 @@ function now(): MusicNow | null {
     accent: cover?.accent ?? null,
     shuffle,
     repeat,
+    words: { ...WORDS, repeat: REPEAT_LABELS[repeat] },
     island: readFloatingIslandPreference(),
     lines: item.kind === "track" ? sungLines(item.track.id) : [],
     playing: isPlaying(),

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sleepVolume, type SleepState } from "../../lib/sleep-mode";
 import { YOUTUBE_EMBED_ORIGIN } from "../../lib/youtube-player";
 import { IS_LINUX_DESKTOP } from "../../lib/platform";
+import { t } from "../../lib/i18n";
 
 /*
  * An episode in YouTube's own player, visible and with YouTube's controls.
@@ -46,9 +47,9 @@ function playerUrl(url: string, startAt: number): string {
 }
 
 function problem(code: number): string {
-  if (code === 101 || code === 150) return "This episode's channel only allows it on YouTube's own site.";
-  if (code === 100) return "This episode was removed from YouTube or made private.";
-  return "YouTube could not play this episode. Check the connection or try again.";
+  if (code === 101 || code === 150) return t("This episode's channel only allows it on YouTube's own site.");
+  if (code === 100) return t("This episode was removed from YouTube or made private.");
+  return t("YouTube could not play this episode. Check the connection or try again.");
 }
 
 const seconds = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -204,14 +205,14 @@ export function YouTubeEmbed(props: Props) {
               setAttempt((count) => count + 1);
             }}
           >
-            Try again
+            {t("Try again")}
           </button>
           <button className="btn player-error-retry" type="button" onClick={() => void openUrl(episodeUrl)}>
-            Open on YouTube
+            {t("Open on YouTube")}
           </button>
           {props.onChooseServer && (
             <button className="btn player-error-retry" type="button" onClick={props.onChooseServer}>
-              Try another server
+              {t("Try another server")}
             </button>
           )}
         </div>

@@ -1,9 +1,11 @@
-/** What went wrong, in words: the error's own message, else `fallback`, else the thing itself. */
-export function errorText(reason: unknown, fallback?: string): string {
-  return reason instanceof Error ? reason.message : fallback ?? String(reason);
+import { said } from "./i18n.ts";
+
+/** An error's own message as it was written, for code that reads it or keeps it. */
+export function rawErrorText(reason: unknown): string {
+  return reason instanceof Error ? reason.message : String(reason);
 }
 
-/** "1 song", "12 songs". Give `many` when the plural isn't the noun with an s. */
-export function countOf(count: number, one: string, many = `${one}s`): string {
-  return `${count} ${count === 1 ? one : many}`;
+/** What went wrong, in the interface's language: the error's own message, else `fallback`, else the thing itself. */
+export function errorText(reason: unknown, fallback?: string): string {
+  return said(reason instanceof Error ? reason.message : fallback ?? String(reason));
 }

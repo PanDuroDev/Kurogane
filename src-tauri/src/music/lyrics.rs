@@ -163,13 +163,25 @@ fn has_words(lyrics: &MusicLyrics) -> bool {
     lyrics.synced.as_ref().is_some_and(|lines| lines.iter().any(|line| !line.words.is_empty()))
 }
 
+/// Letters a second. The fastest rap stays near 25.
+const FASTEST_SINGING: u64 = 40;
+
+/// Times nobody could sing to: some records have a whole song's lines squeezed
+/// into a few seconds. Such times are worse than none.
+fn rushed(lines: &[LyricLine]) -> bool {
+    let sung: Vec<&LyricLine> = lines.iter().filter(|line| !line.text.is_empty()).collect();
+    let [first, .., last] = sung.as_slice() else { return false };
+    let letters: usize = sung[..sung.len() - 1].iter().map(|line| line.text.chars().count()).sum();
+    sung.len() >= 8 && letters as u64 * 1000 > FASTEST_SINGING * last.time_ms.saturating_sub(first.time_ms)
+}
+
 /// Lyrics from one LRCLIB record, or `None` when it holds nothing usable.
 pub(super) fn map_record(value: &Value) -> Option<MusicLyrics> {
     let instrumental = flag(value, "instrumental").unwrap_or(false);
     let synced = text(value, "lyricsfile")
         .and_then(|file| parse_lyrics_file(&file))
         .or_else(|| text(value, "syncedLyrics").map(|lrc| parse_lrc(&lrc)))
-        .filter(|lines| !lines.is_empty());
+        .filter(|lines| !lines.is_empty() && !rushed(lines));
     let plain = text(value, "plainLyrics");
     (instrumental || synced.is_some() || plain.is_some()).then_some(MusicLyrics {
         synced,
@@ -347,6 +359,33 @@ fn timed_record(records: &[Value], title: &str, artist: &str, duration: Option<f
     best_search_record(&same, title, Some(duration)).filter(|lyrics| lyrics.synced.is_some() && !lyrics.other_version)
 }
 
+/// Most of `other`'s lines start when one of `known`'s does.
+fn lines_up(known: &[LyricLine], other: &[LyricLine]) -> bool {
+    let sung: Vec<&LyricLine> = other.iter().filter(|line| !line.text.is_empty()).collect();
+    let together = sung.iter().filter(|line| known.iter().any(|own| own.time_ms.abs_diff(line.time_ms) <= 1000)).count();
+    !sung.is_empty() && together * 10 >= sung.len() * 7
+}
+
+/// The song's whole words with their times, when the timed record of the same
+/// length leaves some out. Another release's record will do when it has exactly
+/// the known words and its lines start when the timed ones do.
+fn whole_record(records: &[Value], title: &str, artist: &str, known: &MusicLyrics, timed: &MusicLyrics) -> Option<MusicLyrics> {
+    let words = fold(known.plain.as_deref()?);
+    let own = timed.synced.as_ref()?;
+    let sung = |lines: &[LyricLine]| lines.iter().map(|line| fold(&line.text)).collect::<String>();
+    if words.is_empty() || sung(own) == words {
+        return None;
+    }
+    matching_records(records, &plain_title(title), artist)
+        .iter()
+        .filter(|record| same_name(&text(record, "artistName").unwrap_or_default(), artist))
+        .filter(|record| version_tags(&text(record, "trackName").unwrap_or_default()) == version_tags(title))
+        .filter_map(map_record)
+        .filter(|lyrics| lyrics.synced.as_ref().is_some_and(|lines| sung(lines) == words && lines_up(lines, own)))
+        .min_by_key(|lyrics| !has_words(lyrics))
+        .map(|lyrics| MusicLyrics { duration_seconds: timed.duration_seconds, ..lyrics })
+}
+
 fn latin_only(lines: &[LyricLine]) -> bool {
     lines.iter().all(|line| line.text.chars().all(|c| !c.is_alphabetic() || (c as u32) < 0x250))
 }
@@ -359,14 +398,6 @@ fn latin_only(lines: &[LyricLine]) -> bool {
 pub(super) fn word_timed_record(records: &[Value], title: &str, artist: &str, known: &MusicLyrics) -> Option<MusicLyrics> {
     let length = known.duration_seconds?;
     let lines = known.synced.as_ref()?;
-    let aligned = |other: &[LyricLine]| {
-        let sung: Vec<&LyricLine> = other.iter().filter(|line| !line.text.is_empty()).collect();
-        let together = sung
-            .iter()
-            .filter(|line| lines.iter().any(|own| own.time_ms.abs_diff(line.time_ms) <= 1000))
-            .count();
-        !sung.is_empty() && together * 10 >= sung.len() * 7
-    };
     let artist = fold(artist);
     records
         .iter()
@@ -378,7 +409,7 @@ pub(super) fn word_timed_record(records: &[Value], title: &str, artist: &str, kn
         .filter(|record| version_tags(&text(record, "trackName").unwrap_or_default()) == version_tags(title))
         .filter(|record| number(record, "duration").is_some_and(|found| (found - length).abs() <= SAME_LENGTH_S))
         .filter_map(map_record)
-        .filter(|lyrics| has_words(lyrics) && lyrics.synced.as_ref().is_some_and(|other| aligned(other)))
+        .filter(|lyrics| has_words(lyrics) && lyrics.synced.as_ref().is_some_and(|other| lines_up(lines, other)))
         .min_by_key(|lyrics| lyrics.synced.as_ref().is_some_and(|other| latin_only(other) != latin_only(lines)))
 }
 
@@ -436,6 +467,7 @@ pub(super) async fn find(
                 word_timed_record(&records, title, artist, &lyrics)
             } else {
                 timed_record(&records, title, artist, duration.or(lyrics.duration_seconds))
+                    .map(|timed| whole_record(&records, title, artist, &lyrics, &timed).unwrap_or(timed))
             };
             return Ok(Some(better.unwrap_or(lyrics)));
         }
@@ -548,6 +580,34 @@ mod tests {
         assert!(pick(&[record("LiSA", 89.0, file(0, "強く"))]).is_none(), "another length");
         assert!(pick(&[record("LiSA", 235.0, file(4000, "強く"))]).is_none(), "another timing");
         assert!(pick(&[record("Someone", 235.0, file(0, "強く"))]).is_none(), "another artist");
+    }
+
+    /// "Broken Angel - Feat. Helena": the record of the exact name and length
+    /// has every line between 2:22 and 2:35.
+    #[test]
+    fn times_nobody_could_sing_to_are_left_out() {
+        let lrc = |first: u64, gap: u64, lines: usize| {
+            (0..lines)
+                .map(|at| {
+                    let ms = first + gap * at as u64;
+                    format!("[{:02}:{:02}.{:03}]words of line number {at}\n", ms / 60_000, ms / 1000 % 60, ms % 1000)
+                })
+                .collect::<String>()
+        };
+        let plain: String = (0..20).map(|at| format!("words of line number {at}\n")).collect();
+        let record = |duration: f64, synced: String| {
+            json!({ "trackName": "Song - Feat. Two (feat. Two)", "artistName": "One", "duration": duration, "syncedLyrics": synced, "plainLyrics": plain })
+        };
+        let squeezed = map_record(&record(194.0, lrc(142_900, 400, 20))).unwrap();
+        assert!(squeezed.synced.is_none() && squeezed.plain.is_some());
+        assert!(map_record(&record(194.0, lrc(3000, 1000, 20))).unwrap().synced.is_some(), "fast rap keeps its times");
+
+        let records = [record(194.0, lrc(142_900, 400, 20)), record(193.0, lrc(3500, 5000, 15)), record(191.0, lrc(3000, 5000, 20))];
+        let title = "Song - Feat. Two (feat. Two)";
+        let timed = timed_record(&records, title, "One", Some(194.0)).unwrap();
+        assert_eq!(timed.synced.as_ref().unwrap().len(), 15);
+        let whole = whole_record(&records, title, "One", &squeezed, &timed).unwrap();
+        assert_eq!((whole.synced.unwrap().len(), whole.duration_seconds), (20, Some(193.0)));
     }
 
     /// Real LRCLIB lookups for YouTube-style titles; run with --ignored.

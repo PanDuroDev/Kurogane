@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { readProgress, removeProgress, type Progress } from "../lib/api";
 import HistoryScreen from "./HistoryScreen";
-import { render, screen, userEvent } from "../test/test-utils";
+import { render, screen, userEvent, within } from "../test/test-utils";
 
 vi.mock("../lib/api", async () => {
   const actual = await vi.importActual<typeof import("../lib/api")>("../lib/api");
@@ -146,7 +146,7 @@ it("removes chosen episodes, and every episode with Clear all, after asking", as
   await user.click(screen.getByRole("button", { name: "Remove" }));
   expect(screen.getByText("Remove 1 episode from Watch history?")).toBeTruthy();
   mockReadProgress.mockReturnValue([rows[1]]);
-  await user.click(screen.getByRole("button", { name: "Remove" }));
+  await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
   expect(vi.mocked(removeProgress)).toHaveBeenLastCalledWith(["https://anime3rb.com/episode/example/1"]);
   expect(screen.queryByRole("button", { name: "Open Episode 1 from Example Anime" })).toBeNull();
   expect(screen.queryByRole("checkbox")).toBeNull();

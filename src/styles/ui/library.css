@@ -92,7 +92,7 @@
   overflow: hidden;
   /* An Arabic title starts where the line under it does. */
   text-align: -webkit-match-parent;
-  text-align: match-parent;
+  text-align: -webkit-match-parent; text-align: match-parent;
   font-size: var(--font-size-md);
   font-weight: 600;
   letter-spacing: -.01em;
@@ -179,11 +179,6 @@ html body .schedule-page > .schedule-intro { margin: 0 0 20px; color: var(--mute
 }
 .schedule-feedback > svg { flex: 0 0 auto; }
 .schedule-feedback p { flex: 1 1 auto; min-width: 0; margin: 0; overflow-wrap: anywhere; }
-/* ---------- Favorites and Watchlist: one grid ---------- */
-html body :is(.favorites-page .grid, .watchlist-grid) {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 164px), 1fr));
-  gap: 16px;
-}
 /* Every title here is a favorite, so the heart stays quiet. */
 html body .favorites-page .catalog-card:not(#__overlay) .card-favorite[aria-pressed="true"] {
   background: rgba(30, 30, 34, .68);
@@ -199,11 +194,7 @@ html body .favorites-page .catalog-card:not(#__overlay) .card-favorite[aria-pres
   /* The progress bar already says it. */
   .history-state:not(:last-child) { display: none; }
   .history-time { align-self: start; }
-  .history-list .library-row-title { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-  html body :is(.favorites-page .grid, .watchlist-grid) {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 138px), 1fr));
-    gap: 12px;
-  }
+  :is(.history-list, .schedule-list, .downloads-jobs, .downloads-episodes) .library-row-title { display: -webkit-box; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }
 @media (prefers-reduced-motion: reduce) {
   .library-row-button,

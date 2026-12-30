@@ -18,11 +18,12 @@ import { isLetterboxed, useArtworkAccent, useMusicArt } from "./MusicArt";
 import { IslandLyrics } from "./IslandLyrics";
 import { LyricLine } from "./LyricLine";
 import { SungWords } from "./SungWords";
+import { t } from "../../lib/i18n";
 
 /** Buttons go through Rust, which owns this window, to the main window. */
 const send = (command: IslandCommand) => void invoke("music_island_command", { command }).catch(() => {});
 
-const REPEAT_LABELS = { off: "Repeat: off", all: "Repeat: all", one: "Repeat: one song" } as const;
+import { REPEAT_LABELS } from "../../lib/repeat-labels";
 
 /** Whether the listener wants lyrics in the island: "on", or off until they ask. */
 const LYRICS_KEY = "kurogane-island-lyrics";
@@ -408,7 +409,7 @@ function IslandPill({ state, stage, send, onState }: {
           {/* Open: the song, its progress and the controls. */}
           <div className="island-expanded" aria-hidden={!open}>
             <div className="island-head">
-              <button type="button" className="island-song" tabIndex={open ? 0 : -1} onClick={() => send("open")} title="Open in Kurogane">
+              <button type="button" className="island-song" tabIndex={open ? 0 : -1} onClick={() => send("open")} title={t("Open in Kurogane")}>
                 <span key={state.title} className="island-titles">
                   <span className="island-title" dir="auto">{state.title}</span>
                   <span className="island-subtitle" dir="auto">{state.subtitle}</span>
@@ -416,7 +417,7 @@ function IslandPill({ state, stage, send, onState }: {
               </button>
             </div>
             {state.live ? (
-              <div className="island-live"><span />LIVE</div>
+              <div className="island-live"><span />{t("LIVE")}</div>
             ) : (
               <div className="island-progress">
                 <span>{formatTime(shownTime)}</span>
@@ -424,7 +425,7 @@ function IslandPill({ state, stage, send, onState }: {
                   className={`island-bar${dragAt != null ? " is-dragging" : ""}`}
                   role="slider"
                   tabIndex={open ? 0 : -1}
-                  aria-label="Song position"
+                  aria-label={t("Song position")}
                   aria-valuemin={0}
                   aria-valuemax={Math.round(state.duration)}
                   aria-valuenow={Math.round(shownTime)}
@@ -459,8 +460,8 @@ function IslandPill({ state, stage, send, onState }: {
                 type="button"
                 tabIndex={open ? 0 : -1}
                 className="is-mode is-lyrics"
-                aria-label="Lyrics"
-                title={hasLyrics ? wantsLyrics ? "Hide lyrics" : "Show lyrics" : "No lyrics for this song"}
+                aria-label={t("Lyrics")}
+                title={hasLyrics ? wantsLyrics ? t("Hide lyrics") : t("Show lyrics") : t("No lyrics for this song")}
                 aria-pressed={showsLyrics}
                 disabled={!hasLyrics}
                 onClick={() => {
@@ -470,22 +471,22 @@ function IslandPill({ state, stage, send, onState }: {
               >
                 <Icon name="lyrics" size={16} />
               </button>
-              <button type="button" tabIndex={open ? 0 : -1} className="is-mode" aria-label="Shuffle" title="Shuffle" aria-pressed={state.shuffle} disabled={state.live} onClick={() => send("shuffle")}>
+              <button type="button" tabIndex={open ? 0 : -1} className="is-mode" aria-label={t("Shuffle")} title={t("Shuffle")} aria-pressed={state.shuffle} disabled={state.live} onClick={() => send("shuffle")}>
                 <Icon name="shuffle" size={16} />
               </button>
-              <button type="button" tabIndex={open ? 0 : -1} aria-label="Previous" disabled={state.live} onClick={() => send("previous")}>
+              <button type="button" tabIndex={open ? 0 : -1} aria-label={t("Previous")} disabled={state.live} onClick={() => send("previous")}>
                 <Icon name="skip-previous" size={20} />
               </button>
-              <button type="button" tabIndex={open ? 0 : -1} className="is-main" aria-label={playing ? "Pause" : "Play"} onClick={() => send("toggle")}>
+              <button type="button" tabIndex={open ? 0 : -1} className="is-main" aria-label={playing ? t("Pause") : t("Play")} onClick={() => send("toggle")}>
                 <span key={playing ? "pause" : "play"} className="island-swap"><Icon name={playing ? "pause" : "play"} size={24} /></span>
               </button>
-              <button type="button" tabIndex={open ? 0 : -1} aria-label="Next" disabled={state.live} onClick={() => send("next")}>
+              <button type="button" tabIndex={open ? 0 : -1} aria-label={t("Next")} disabled={state.live} onClick={() => send("next")}>
                 <Icon name="skip-next" size={20} />
               </button>
               <button type="button" tabIndex={open ? 0 : -1} className="is-mode" aria-label={REPEAT_LABELS[state.repeat]} title={REPEAT_LABELS[state.repeat]} aria-pressed={state.repeat !== "off"} disabled={state.live} onClick={() => send("repeat")}>
                 <span key={state.repeat === "one" ? "one" : "all"} className="island-swap"><Icon name={state.repeat === "one" ? "repeat-one" : "repeat"} size={16} /></span>
               </button>
-              <button type="button" tabIndex={open ? 0 : -1} className="island-close" aria-label="Hide until the next song" title="Hide until the next song" onClick={() => send("dismiss")}>
+              <button type="button" tabIndex={open ? 0 : -1} className="island-close" aria-label={t("Hide until the next song")} title={t("Hide until the next song")} onClick={() => send("dismiss")}>
                 <Icon name="close" size={12} />
               </button>
             </div>

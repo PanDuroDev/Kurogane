@@ -48,11 +48,15 @@ class MusicNow(json: JSONObject) {
   val repeat: String = json.optString("repeat", "off")
   /** Whether Settings asks for the island over other apps. */
   val island: Boolean = json.optBoolean("island")
+  private val words: JSONObject? = json.optJSONObject("words")
   val accent: Int = colour(json.optString("accent"))
   private val lines: List<Pair<Long, String>> = json.optJSONArray("lines")?.let { all ->
     (0 until all.length()).map { all.getJSONObject(it).run { optLong("at") to optString("text") } }
   } ?: emptyList()
   val art: Bitmap? = if (json.isNull("art")) null else decode(json.optString("art"))
+
+  /** What a button is called in the app's language, or in English. */
+  fun word(key: String, english: String): String = words?.optString(key).orEmpty().ifEmpty { english }
 
   /** Where the song is now, in milliseconds. */
   fun time(): Long {
@@ -113,7 +117,7 @@ class MusicService : Service() {
     awake = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kurogane:music")
     awake.setReferenceCounted(false)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      val channel = NotificationChannel(CHANNEL, "Music", NotificationManager.IMPORTANCE_LOW)
+      val channel = NotificationChannel(CHANNEL, now?.word("music", "Music") ?: "Music", NotificationManager.IMPORTANCE_LOW)
       channel.setShowBadge(false)
       notifications().createNotificationChannel(channel)
     }
@@ -237,16 +241,16 @@ class MusicService : Service() {
     }
     var shown = 0
     if (!song.live) {
-      builder.addAction(button("previous", "Previous", R.drawable.ic_music_skip_previous))
+      builder.addAction(button("previous", song.word("previous", "Previous"), R.drawable.ic_music_skip_previous))
       shown += 1
     }
     builder.addAction(
-      if (song.playing) button("pause", "Pause", R.drawable.ic_music_pause)
-      else button("play", "Play", R.drawable.ic_music_play)
+      if (song.playing) button("pause", song.word("pause", "Pause"), R.drawable.ic_music_pause)
+      else button("play", song.word("play", "Play"), R.drawable.ic_music_play)
     )
     shown += 1
     if (song.hasNext) {
-      builder.addAction(button("next", "Next", R.drawable.ic_music_skip_next))
+      builder.addAction(button("next", song.word("next", "Next"), R.drawable.ic_music_skip_next))
       shown += 1
     }
     packageManager.getLaunchIntentForPackage(packageName)?.let {

@@ -2,6 +2,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, ty
 import { canMove, EASE, exits } from "../lib/motion";
 import { Highlighted } from "./Highlighted";
 import { Icon } from "./Icon";
+import { words } from "./words";
+import { isRtl } from "../lib/i18n";
 
 /** The field's glide between the top bar and the top centre. */
 const MOVE_MS = 360;
@@ -39,7 +41,7 @@ export function useSearchField({ onLift }: { onLift?: () => void } = {}) {
     if (!to.width || (from.left === to.left && from.top === to.top && from.width === to.width)) return;
     const dx = active
       ? (from.left + from.width / 2) - (to.left + to.width / 2)
-      : from.left - to.left;
+      : isRtl() ? from.right - to.right : from.left - to.left;
     node.animate(
       [
         { translate: `${dx}px ${from.top - to.top}px`, width: `${from.width}px` },
@@ -274,7 +276,7 @@ export function SearchField<Scope extends string | null>({
             <div {...rowProps(0, "is-query")} onClick={runSearch}>
               <span className="search-suggestion-icon" aria-hidden="true"><Icon name="search" size={16} /></span>
               <span className="search-suggestion-text">
-                Search for “<bdi>{query}</bdi>”
+                {words("Search for “{query}”", { query: <bdi>{query}</bdi> })}
               </span>
             </div>
             {suggestions.map((suggestion, index) => (

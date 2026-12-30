@@ -7,10 +7,11 @@ import { installNativeContextMenuGuard } from "./lib/native-context-menu";
 import { lockProfileForNewSession, splitSharedProfileData } from "./lib/accounts";
 import { replayJournal } from "./lib/write-journal";
 import { clearEmptyWindow, showSplash } from "./lib/splash";
+import { applyDocumentLocale } from "./lib/i18n";
 import { startTooltips } from "./lib/tooltips";
 import { startVisualEffects } from "./lib/visual-effects";
 import "./styles.css";
-import { errorText } from "./lib/text";
+import { rawErrorText } from "./lib/text";
 
 // A computer never shows the phone's keyboard, and the app itself never shows its setup.
 const PhoneKeyboard = lazy(() => import("./components/keyboard/PhoneKeyboard"));
@@ -34,6 +35,7 @@ async function waitForE2EHarness(): Promise<void> {
 }
 
 async function start(): Promise<void> {
+  applyDocumentLocale();
   // Before anything moves: Settings → Animations and Glass decide how.
   startVisualEffects();
   clearEmptyWindow();
@@ -64,7 +66,7 @@ async function start(): Promise<void> {
 }
 
 void start().catch((error: unknown) => {
-  const message = errorText(error);
+  const message = rawErrorText(error);
   const root = document.getElementById("root");
   if (root) root.textContent = message;
   console.error("Kurogane failed to start:", error);

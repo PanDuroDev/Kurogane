@@ -84,3 +84,20 @@ it("keeps everything when a press outside or Escape closes Clear all", async () 
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(onRemove).not.toHaveBeenCalled();
 });
+
+it("has the same bar and question on computers, with Select and Clear all in the page", async () => {
+  window.innerWidth = 1280;
+  const onRemove = vi.fn();
+  render(<List onRemove={onRemove} />);
+  await userEvent.click(screen.getByRole("button", { name: "Select" }));
+  expect(screen.queryByRole("button", { name: "Clear all" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Select all" }));
+  expect(document.querySelector(".selection-bar")?.textContent).toContain("3 selected");
+  await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+  expect(screen.getByRole("alertdialog", { name: "Remove 3 items from Recently played?" })).toBeTruthy();
+  await userEvent.keyboard("{Escape}");
+  expect(screen.getByText("3 selected")).toBeTruthy();
+  await userEvent.keyboard("{Escape}");
+  expect(document.querySelector(".selection-bar")).toBeNull();
+  expect(onRemove).not.toHaveBeenCalled();
+});

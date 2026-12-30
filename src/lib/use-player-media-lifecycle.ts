@@ -46,10 +46,11 @@ import {
   shouldRefreshSources,
 } from "./source-refresh-policy";
 import { YouTubeMedia } from "./youtube-media";
+import { t } from "./i18n.ts";
 
 /** Shown while falling back; cleared once the next source is ready. */
-const SOURCE_FALLBACK_MESSAGE = "This source failed. Trying another server or quality…";
-const PROXIED_RECONNECT_MESSAGE = "Reconnecting to the video server…";
+const SOURCE_FALLBACK_MESSAGE = t("This source failed. Trying another server or quality…");
+const PROXIED_RECONNECT_MESSAGE = t("Reconnecting to the video server…");
 const PROXIED_RECONNECT_ATTEMPTS = 3;
 
 type ProgressMeta = {
@@ -117,17 +118,17 @@ export function buildPlayerHlsLevels(
       const height = level.height != null && level.height > 0 ? level.height : null;
       const bitrate = level.bitrate ?? 0;
       const bitrateLabel = bitrate >= 1_000_000
-        ? `${(bitrate / 1_000_000).toFixed(1)} Mbps`
-        : `${Math.round(bitrate / 1_000)} kbps`;
+        ? t("{value} Mbps", { value: (bitrate / 1_000_000).toFixed(1) })
+        : t("{percent} kbps", { percent: Math.round(bitrate / 1_000) });
       let label = height !== null
         ? heightCounts.get(height)! > 1
-          ? `${height}p · ${bitrate > 0 ? bitrateLabel : `Variant ${index + 1}`}`
+          ? `${height}p · ${bitrate > 0 ? bitrateLabel : t("Variant {index}", { index: index + 1 })}`
           : `${height}p`
         : bitrate > 0
           ? bitrateLabel
-          : `Quality ${index + 1}`;
+          : t("Quality {index}", { index: index + 1 });
 
-      if (labels.has(label)) label = `${label} · Variant ${index + 1}`;
+      if (labels.has(label)) label = t("{label} · Variant {index}", { label, index: index + 1 });
       labels.add(label);
       return { index, height, label };
     })
@@ -533,7 +534,7 @@ export function usePlayerMediaLifecycle({
         if (!live) return;
         dataEpisodeUrl.current = url;
         if (!result.sources.length) {
-          setError("No free video sources are available for this episode.");
+          setError(t("No free video sources are available for this episode."));
           return;
         }
         const preferenceProviderId = providerIdRef.current || ANIME3RB_PROVIDER_ID;
@@ -560,7 +561,7 @@ export function usePlayerMediaLifecycle({
         setData(result);
         setSource(best);
       })
-      .catch(() => live && setError("Could not load this episode. Check your connection and try again."));
+      .catch(() => live && setError(t("Could not load this episode. Check your connection and try again.")));
     return () => {
       live = false;
     };
@@ -649,7 +650,7 @@ export function usePlayerMediaLifecycle({
         sourceRefreshAttemptedRef.current,
       );
       if (sourceRefreshNeededRef.current) {
-        setPlaybackMessage("All video sources failed. Tap Play to refresh the source list.");
+        setPlaybackMessage(t("All video sources failed. Tap Play to refresh the source list."));
       }
       return;
     }
@@ -686,8 +687,8 @@ export function usePlayerMediaLifecycle({
       sourceRefreshAttemptedRef.current,
     );
     setPlaybackMessage(missingDecoderHint() ?? (sourceRefreshNeededRef.current
-      ? "All video sources failed. Tap Play to refresh the source list."
-      : "Unable to play this video. Select another quality or tap Play to retry."));
+      ? t("All video sources failed. Tap Play to refresh the source list.")
+      : t("Unable to play this video. Select another quality or tap Play to retry.")));
   }, [reconnectProxiedFile]);
   failSourceRef.current = failSource;
 
@@ -723,7 +724,7 @@ export function usePlayerMediaLifecycle({
       resumeAfterSourceSwitchRef.current = false;
       setPlaying(false);
       setBuffering(false);
-      setPlaybackMessage("Playback is paused. Tap Play to start.");
+      setPlaybackMessage(t("Playback is paused. Tap Play to start."));
     });
   }, [failSource]);
 
@@ -750,7 +751,7 @@ export function usePlayerMediaLifecycle({
     const savedPosition = progressFor(episodeUrl);
     const resumePosition = Math.max(mediaPosition, Number.isFinite(savedPosition) ? savedPosition : 0);
     clearStalledTimer();
-    setPlaybackMessage("Refreshing video sources…");
+    setPlaybackMessage(t("Refreshing video sources…"));
     setBuffering(true);
 
     try {
@@ -764,7 +765,7 @@ export function usePlayerMediaLifecycle({
       if (!refreshed.sources.length || !hasFreshSourceUrls(previousData.sources, refreshed.sources)) {
         setBuffering(false);
         sourceRefreshNeededRef.current = true;
-        setPlaybackMessage("No fresh video URLs were returned. Select a quality or try Play again.");
+        setPlaybackMessage(t("No fresh video URLs were returned. Select a quality or try Play again."));
         return false;
       }
 
@@ -793,7 +794,7 @@ export function usePlayerMediaLifecycle({
       if (first === undefined) {
         setBuffering(false);
         sourceRefreshNeededRef.current = true;
-        setPlaybackMessage("No playable video sources were found after refreshing.");
+        setPlaybackMessage(t("No playable video sources were found after refreshing."));
         return false;
       }
 
@@ -810,7 +811,7 @@ export function usePlayerMediaLifecycle({
       setData(refreshed);
       setSource(first);
       setSourceRetryKey((key) => key + 1);
-      setPlaybackMessage("Fresh video sources loaded. Resuming playback…");
+      setPlaybackMessage(t("Fresh video sources loaded. Resuming playback…"));
       return true;
     } catch {
       if (
@@ -822,7 +823,7 @@ export function usePlayerMediaLifecycle({
         resumeAfterSourceSwitchRef.current = false;
         setBuffering(false);
         sourceRefreshNeededRef.current = true;
-        setPlaybackMessage("Could not refresh video sources. Select a quality or try again later.");
+        setPlaybackMessage(t("Could not refresh video sources. Select a quality or try again later."));
       }
       return false;
     } finally {
@@ -845,7 +846,7 @@ export function usePlayerMediaLifecycle({
     if (!node.paused) node.pause();
     setPlaying(false);
     setBuffering(true);
-    setPlaybackMessage("Refreshing video source…");
+    setPlaybackMessage(t("Refreshing video source…"));
     void refreshEpisodeSources(true, failedIndex).then((refreshed) => {
       if (refreshed) return;
       if (
@@ -889,7 +890,7 @@ export function usePlayerMediaLifecycle({
     }
     if (!inAppPlayer && playbackTarget?.type !== "direct") {
       setBuffering(false);
-      setPlaybackMessage("This video source is invalid. Select another source.");
+      setPlaybackMessage(t("This video source is invalid. Select another source."));
       return;
     }
 
@@ -939,17 +940,17 @@ export function usePlayerMediaLifecycle({
     const hasRequestOverrides = hasPlaybackRequestOverrides(sourceData);
     if (kind === "dash") {
       setBuffering(false);
-      setPlaybackMessage("DASH playback is not configured for the current provider. Select another source format.");
+      setPlaybackMessage(t("DASH playback is not configured for the current provider. Select another source format."));
       return;
     }
     if (kind === "matroska") {
       setBuffering(false);
-      setPlaybackMessage("This WebView cannot decode Matroska (.mkv) sources. The provider must offer HLS or a browser-supported MP4/WebM stream.");
+      setPlaybackMessage(t("This WebView cannot decode Matroska (.mkv) sources. The provider must offer HLS or a browser-supported MP4/WebM stream."));
       return;
     }
     if (kind !== "hls" && hasRequestOverrides) {
       setBuffering(false);
-      setPlaybackMessage("This direct video source requires request headers that the native video loader cannot apply. Select an HLS source instead.");
+      setPlaybackMessage(t("This direct video source requires request headers that the native video loader cannot apply. Select an HLS source instead."));
       return;
     }
 
@@ -1000,7 +1001,7 @@ export function usePlayerMediaLifecycle({
           if (hlsRef.current !== activeHls || dataEpisodeUrl.current !== url) return;
           setHlsAudioTracks(data.audioTracks.map((track, index) => ({
             id: String(track.id ?? index),
-            label: track.name || track.lang || `Audio ${index + 1}`,
+            label: track.name || track.lang || t("Audio {index}", { index: index + 1 }),
             language: track.lang || "",
             isDefault: track.default === true,
             index,
@@ -1010,7 +1011,7 @@ export function usePlayerMediaLifecycle({
           if (hlsRef.current !== activeHls || dataEpisodeUrl.current !== url) return;
           setHlsSubtitleTracks(data.subtitleTracks.map((track, index) => ({
             id: String(track.id ?? index),
-            label: track.name || track.lang || `Subtitle ${index + 1}`,
+            label: track.name || track.lang || t("Subtitle {index}", { index: index + 1 }),
             language: track.lang || "",
             isDefault: track.default === true,
             index,
@@ -1038,7 +1039,7 @@ export function usePlayerMediaLifecycle({
           );
           failSource(failedIndex, data.type === Hls.ErrorTypes.NETWORK_ERROR ? "network" : "other");
           if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !hasAlternative) {
-            setPlaybackMessage("This HLS stream uses a codec or container that this WebView cannot decode.");
+            setPlaybackMessage(t("This HLS stream uses a codec or container that this WebView cannot decode."));
           }
         });
         activeHls.attachMedia(node);
@@ -1058,8 +1059,8 @@ export function usePlayerMediaLifecycle({
         setBuffering(false);
         setPlaybackMessage(
           hasRequestOverrides
-            ? "This WebView cannot apply the required HLS request headers. Its HLS engine does not support the required media loader."
-            : "This WebView cannot play this HLS stream. It has no compatible HLS or MediaSource support.",
+            ? t("This WebView cannot apply the required HLS request headers. Its HLS engine does not support the required media loader.")
+            : t("This WebView cannot play this HLS stream. It has no compatible HLS or MediaSource support."),
         );
         return;
       }
@@ -1248,7 +1249,7 @@ export function usePlayerMediaLifecycle({
           resumeAfterSourceSwitchRef.current = false;
           setPlaying(false);
           setBuffering(false);
-          setPlaybackMessage("Playback was interrupted. Select this quality again to retry.");
+          setPlaybackMessage(t("Playback was interrupted. Select this quality again to retry."));
         }
         return;
       }
@@ -1268,7 +1269,7 @@ export function usePlayerMediaLifecycle({
       resumeAfterSourceSwitchRef.current = false;
       setPlaying(false);
       setBuffering(false);
-      setPlaybackMessage("Playback was interrupted. Select this quality again to retry.");
+      setPlaybackMessage(t("Playback was interrupted. Select this quality again to retry."));
     };
     const onEnd = () => {
       if (!isCurrentSource(true) || !node.ended) return;
@@ -1373,7 +1374,7 @@ export function usePlayerMediaLifecycle({
         setFailedSources(Array.from(failed));
         playbackIntentRef.current = true;
         resumeAfterSourceSwitchRef.current = true;
-        setPlaybackMessage("Retrying video source…");
+        setPlaybackMessage(t("Retrying video source…"));
         setBuffering(true);
         setSourceRetryKey((key) => key + 1);
       } else {

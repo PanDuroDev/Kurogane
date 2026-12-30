@@ -1,5 +1,6 @@
 import mark from "../assets/refresh-mark.svg?raw";
 import { pageScroller } from "./motion.ts";
+import { t } from "./i18n.ts";
 
 /** Finger or mouse travel, in pixels, that completes the mark. */
 export const PULL_DISTANCE = 170;
@@ -129,7 +130,7 @@ export function startPullRefresh({ canPull, refresh }: Options): () => void {
     loading = true;
     main?.classList.add("is-settling");
     icon.classList.add("is-loading");
-    icon.append(Object.assign(document.createElement("span"), { className: "sr-only", textContent: "Refreshing" }));
+    icon.append(Object.assign(document.createElement("span"), { className: "sr-only", textContent: t("Refreshing") }));
     paint(1);
     const shown = new Promise((done) => window.setTimeout(done, MIN_LOADING_MS));
     void Promise.allSettled([refresh(), shown]).then(() => {

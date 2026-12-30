@@ -11,6 +11,7 @@
 
 import catalog from "./provider-catalog.json" with { type: "json" };
 import type { Capabilities } from "./providers";
+import { t } from "./i18n.ts";
 
 export type ProviderUrlIdentity = {
   mediaId: string;
@@ -23,7 +24,7 @@ export const PROVIDER_CATEGORIES = ["Anime", "Movies and series", "Turkish and A
 /** The app's two catalogue pages: Anime, and Movies & TV. Each has its own providers. */
 export type ProviderSection = "anime" | "movies";
 export const PROVIDER_SECTIONS: readonly ProviderSection[] = ["anime", "movies"];
-export const SECTION_NAMES: Readonly<Record<ProviderSection, string>> = { anime: "Anime", movies: "Movies & TV" };
+export const SECTION_NAMES: Readonly<Record<ProviderSection, string>> = { anime: t("Anime"), movies: t("Movies & TV") };
 
 /** One provider's entry in `provider-catalog.json`. */
 export type ProviderFacts = {
@@ -357,7 +358,7 @@ export function retiredProviderNotice(providerId?: string | null, url?: string |
     retired = Object.values(RETIRED_PROVIDERS)
       .find(({ hosts }) => hosts.some((base) => host === base || host.endsWith("." + base)));
   }
-  return retired ? `${retired.name} is no longer available: the site was shut down, so this title can't be opened.` : null;
+  return retired ? t("{name} is no longer available: the site was shut down, so this title can't be opened.", { name: retired.name }) : null;
 }
 
 /** A provider's facts and its addresses, together. */

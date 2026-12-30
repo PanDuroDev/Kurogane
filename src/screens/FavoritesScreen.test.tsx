@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import FavoritesScreen from "./FavoritesScreen";
 import { addPersonalLibraryRecord } from "../lib/personal-library";
 import { readPersonalLibrary } from "../lib/personal-library";
-import { render, screen, userEvent } from "../test/test-utils";
+import { render, screen, userEvent, within } from "../test/test-utils";
 
 const savedAnime = {
   name: "Saved Fixture",
@@ -103,7 +103,7 @@ it("removes chosen favorites, and all of them, and keeps them in the Watchlist",
   await user.click(await screen.findByRole("button", { name: "Select" }));
   await user.click(screen.getByRole("checkbox", { name: "Select Second Fixture" }));
   await user.click(screen.getByRole("button", { name: "Remove" }));
-  await user.click(screen.getByRole("button", { name: "Remove" }));
+  await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
   expect(readPersonalLibrary().some((record) => record.url.includes("second-fixture"))).toBe(false);
   expect(await screen.findByRole("button", { name: "Saved Fixture" })).toBeTruthy();
 

@@ -19,7 +19,6 @@
   padding-block-end: var(--space-2, 8px);
 }
 
-.home-page .section-head.rail-head h2,
 .catalog-page .section-head h1 {
   min-width: 0;
   color: var(--text);
@@ -27,12 +26,6 @@
   font-weight: var(--font-weight-semibold, 600);
   line-height: var(--line-height-tight, 1.35);
   letter-spacing: -0.015em;
-}
-
-.catalog-page .grid,
-.related-anime .grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 132px), 1fr));
-  gap: var(--space-4, 16px) var(--space-3, 12px);
 }
 
 .catalog-page .section-head .count {

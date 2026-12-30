@@ -14,6 +14,7 @@ import { Highlighted } from "../../ui/Highlighted";
 import { Icon } from "../../ui/Icon";
 import { SearchField, useSearchField } from "../../ui/SearchField";
 import MusicArt from "./MusicArt";
+import { t } from "../../lib/i18n";
 
 /** Songs shown under the field while typing. */
 export const MUSIC_SUGGESTION_LIMIT = 6;
@@ -29,11 +30,11 @@ export const MUSIC_SUGGESTION_DELAY_WITH_SONGS_MS = 700;
 export type MusicSearchScope = MusicSearchSource | "all";
 
 export const MUSIC_SEARCH_SOURCES: { value: MusicSearchScope; label: string }[] = [
-  { value: "all", label: "All music" },
+  { value: "all", label: t("All music") },
   { value: "youtube", label: "YouTube" },
-  { value: "animethemes", label: "Anime themes" },
+  { value: "animethemes", label: t("Anime themes") },
   { value: "audius", label: "Audius" },
-  { value: "radio", label: "Radio" },
+  { value: "radio", label: t("Radio") },
 ];
 
 /** Songs first (YouTube's ahead of the rest), then stations. */
@@ -43,8 +44,8 @@ function suggestedItems(items: readonly PlayableItem[]): PlayableItem[] {
 }
 
 function suggestionMeta(item: PlayableItem): string {
-  if (item.kind === "station") return `Radio · ${itemSubtitle(item)}`;
-  const kind = item.track.source === "animethemes" ? "Anime theme" : SOURCE_LABELS[item.track.source] ?? "Song";
+  if (item.kind === "station") return t("Radio · {artist}", { artist: itemSubtitle(item) });
+  const kind = item.track.source === "animethemes" ? t("Anime theme") : SOURCE_LABELS[item.track.source] ?? t("Song");
   return `${itemSubtitle(item)} · ${kind}`;
 }
 
@@ -89,23 +90,23 @@ export default function MusicSearchBox({
       className="is-music"
       value={value}
       query={query}
-      formLabel="Music search"
-      label="Search music"
-      placeholder="Search songs, artists, anime themes, radio…"
+      formLabel={t("Music search")}
+      label={t("Search music")}
+      placeholder={t("Search songs, artists, anime themes, radio…")}
       onChange={setValue}
       onSearch={() => onSearch(query, scope)}
       scopes={{
-        label: "Search in",
-        buttonLabel: "Search in",
+        label: t("Search in"),
+        buttonLabel: t("Search in"),
         options: MUSIC_SEARCH_SOURCES,
         value: scope,
         everything: "all",
         onPick: setScope,
       }}
-      suggestionsLabel="Music suggestions"
+      suggestionsLabel={t("Music suggestions")}
       suggestions={songs.map((item, index) => ({
         key: itemId(item),
-        label: `Play ${itemTitle(item)} by ${itemSubtitle(item)}`,
+        label: t("Play {title} by {artist}", { title: itemTitle(item), artist: itemSubtitle(item) }),
         className: "is-song",
         squareArt: true,
         art: (
@@ -121,8 +122,8 @@ export default function MusicSearchBox({
       }))}
       loading={wantsSongs && search.status === "loading"}
       note={!wantsSongs || songs.length > 0 ? null
-        : search.status === "error" ? "Songs could not be loaded. Press Enter to search."
-        : "No songs match yet. Press Enter to search."}
+        : search.status === "error" ? t("Songs could not be loaded. Press Enter to search.")
+        : t("No songs match yet. Press Enter to search.")}
     />
   );
 }

@@ -73,13 +73,6 @@ input[type="file"]::file-selector-button:hover { background: var(--line-strong);
   border-radius: var(--radius-card);
 }
 
-/* ---------- Small labels in sentence case, like macOS ---------- */
-.anime-extra-meta-item dt {
-  font-size: var(--font-size-2xs);
-  letter-spacing: 0;
-  text-transform: none;
-}
-
 /* ---------- Watchlist entries: the same card surface as the rest of the app ---------- */
 .watchlist-entry {
   border: 0;
@@ -148,56 +141,6 @@ html body .app.app:is([data-tauri-windows="true"][data-shell="rail"], [data-shel
 }
 .avatar-poster-choice > .image-fallback .image-fallback-label { display: none; }
 .avatar-poster-choice:disabled { opacity: .55; cursor: progress; }
-
-/* ---------- Watchlist and Favorites actions on the title page ----------
-   Frosted glass buttons with an icon, like the Spotlight's secondary action.
-   When active they take a coloured tint instead of only a coloured label. */
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .watchlist-toggle,
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, .14);
-  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .22);
-  color: #fff;
-  font-size: var(--font-size-md);
-  font-weight: 600;
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  transition: background-color var(--motion-fast) ease, transform var(--motion-fast) ease, color var(--motion-fast) ease;
-}
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite > svg { width: 16px; height: 16px; }
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .watchlist-toggle:hover:not(:disabled),
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite:hover:not(:disabled) {
-  border: 0;
-  background: rgba(255, 255, 255, .24);
-  color: #fff;
-}
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .watchlist-toggle[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent) 34%, rgba(255, 255, 255, .08));
-  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--accent) 70%, transparent);
-  color: #fff;
-}
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite[aria-pressed="true"] {
-  background: rgba(255, 55, 95, .26);
-  box-shadow: inset 0 0 0 .5px rgba(255, 55, 95, .6);
-  color: #fff;
-}
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite[aria-pressed="true"] > svg { color: #ff375f; }
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .watchlist-toggle[aria-pressed="true"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 44%, rgba(255, 255, 255, .08));
-}
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite[aria-pressed="true"]:hover:not(:disabled) {
-  background: rgba(255, 55, 95, .34);
-}
-@media (pointer: coarse) {
-  .anime-page .anime-head.anime-head.anime-head .anime-actions > .watchlist-toggle,
-  .anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite { min-height: 44px; }
-}
 
 /* ---------- Card overlay actions (Favorite, Watchlist, Remove) ----------
    Round frosted buttons with icons, like iOS media overlays, instead of
@@ -300,7 +243,8 @@ html body .searchbox {
   gap: 2px;
   width: clamp(200px, 38vw, 440px);
   min-height: 34px;
-  padding: 0 12px 0 4px;
+  padding-block: 0;
+  padding-inline: 4px 12px;
   border: 0;
   border-radius: var(--radius-media);
   background: color-mix(in srgb, var(--text) 9%, transparent);
@@ -379,7 +323,8 @@ html body :is(.browse-page, .settings-page, .anime-page) .browse-select-trigger 
   gap: 10px;
   min-height: 30px;
   height: 30px;
-  padding: 0 4px 0 12px;
+  padding-block: 0;
+  padding-inline: 12px 4px;
   border: 0;
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--text) 10%, transparent);
@@ -434,7 +379,8 @@ html body :is(.browse-page, .settings-page, .anime-page) .browse-select-option {
   justify-content: flex-start;
   gap: 6px;
   min-height: 28px;
-  padding: 4px 10px 4px 6px;
+  padding-block: 4px;
+  padding-inline: 6px 10px;
   border-radius: var(--radius-badge);
   font-size: var(--font-size-sm);
 }
@@ -839,15 +785,18 @@ html body .account-menu-popover button[role="menuitem"]:focus-visible {
 }
 html body .account-menu-popover button[role="menuitem"]:is(:hover, :focus-visible) svg { color: #fff; }
 
-/* Card menu: opens where the card was pressed. The layer catches the press
+/* Card menu: opens beside the card it is about. The layer catches the press
    that closes it so that press never reaches the page underneath. */
 .card-menu-layer {
   position: fixed;
   inset: 0;
   z-index: 1200;
+  /* Read by the menu (ui/ContextMenu.tsx): the card stays under it. */
+  padding-top: env(safe-area-inset-top, 0px);
 }
 html body .card-context-menu {
   position: fixed;
+  z-index: 1;
   display: grid;
   width: max-content;
   min-width: 200px;
@@ -904,6 +853,31 @@ html body .card-context-menu > button.is-destructive:is(:hover, :focus-visible, 
   html body .card-context-menu > button { min-height: 44px; padding: 8px 12px; font-size: var(--font-size-callout); border-radius: 9px; }
   html body .account-menu-popover button[role="menuitem"] { min-height: 44px; font-size: var(--font-size-callout); }
 }
+/* On phones a card's menu is always at the bottom, with the card over it. */
+html body .card-menu-layer.is-docked .card-context-menu {
+  inset-inline: 10px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  width: auto;
+  max-width: 420px;
+  margin-inline: auto;
+  padding: 6px;
+  border-radius: 22px;
+}
+html body .card-menu-layer.is-docked .card-context-menu > button { min-height: 48px; padding-inline: 14px; border-radius: 16px; font-size: var(--font-size-callout); }
+.card-menu-layer.is-docked .card-context-title { padding: 8px 14px 10px; }
+/* The card itself, sharp over the blur. */
+.card-menu-card {
+  position: fixed;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+/* A row, and a card with its name under the picture, have no surface of their own. */
+.card-menu-card:is(.is-row, :has(.rail.is-wide)) {
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  box-shadow: 0 0 0 6px var(--panel), 0 12px 32px rgba(0, 0, 0, .35);
+}
+.card-menu-layer.is-next::before { animation: none; }
 /* A phone on its side fits the whole menu, Sign in included. */
 @media (max-height: 480px) {
   html body .account-menu-popover button[role="menuitem"] { min-height: 38px; }
@@ -1216,7 +1190,6 @@ html body .app .topbar form.searchbox.is-active[role="search"]::before {
 html body .app .topbar form.searchbox.is-active[role="search"] input { font-size: var(--font-size-base); padding-block: 10px; }
 
 html body .searchbox input { text-align: start; }
-html body .searchbox input:placeholder-shown { direction: ltr; }
 
 /* Same material as the card menu (shared rules above); only its place here. */
 html body .search-suggestions {
@@ -1375,7 +1348,8 @@ html body .searchbox button.search-provider-option {
   width: 100%;
   height: auto;
   min-height: 34px;
-  padding: 6px 10px 6px 6px;
+  padding-block: 6px;
+  padding-inline: 6px 10px;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
@@ -1416,6 +1390,8 @@ html body .card-sources button.card-source.is-primary {
   background: var(--surface-raised);
   color: var(--text, #fff);
 }
+/* One provider only: a word under the card, not a button that repeats it. */
+html body .card-sources button.card-source:only-child:not(:hover, :focus-visible) { padding-inline: 2px; background: none; color: var(--muted); }
 html body .card-sources button.card-source:is(:hover, :focus-visible) {
   border-color: var(--accent);
   background: var(--accent-fill);

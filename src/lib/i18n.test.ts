@@ -1,77 +1,65 @@
-// @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
-import {
-  RESOURCES,
-  applyDocumentLocale,
-  currentLocale,
-  formatNumber,
-  localeDirection,
-  plural,
-  resetLocaleCache,
-  translate,
-  t,
-  type TranslationKey,
-} from "./i18n";
-import { DEVICE_PREFERENCES_STORAGE_KEY, SUPPORTED_LOCALES } from "./preferences";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { applyDocumentLocale, countOf, currentLocale, dateLocale, resetLocaleCache, said, t } from "./i18n.ts";
+import { DEVICE_PREFERENCES_STORAGE_KEY, setPreference } from "./preferences";
 
-beforeEach(() => {
-  localStorage.clear();
+function speak(locale: "en" | "ar") {
+  localStorage.setItem(DEVICE_PREFERENCES_STORAGE_KEY, JSON.stringify({ locale }));
   resetLocaleCache();
-  applyDocumentLocale("en");
-});
+}
 
-describe("English-only interface", () => {
-  it("ships English as the only interface language", () => {
-    expect(SUPPORTED_LOCALES).toEqual(["en"]);
-    expect(Object.keys(RESOURCES)).toEqual(["en"]);
-  });
+describe("the interface's language", () => {
+  beforeEach(() => { localStorage.clear(); resetLocaleCache(); });
+  afterEach(() => { localStorage.clear(); resetLocaleCache(); applyDocumentLocale("en"); });
 
-  it("contains no Arabic text in any interface string", () => {
-    for (const value of Object.values(RESOURCES.en)) {
-      expect(value).not.toMatch(/[\u0600-\u06FF]/);
-    }
-  });
-
-  it("falls back to English when an older Arabic locale is stored", () => {
-    localStorage.setItem(DEVICE_PREFERENCES_STORAGE_KEY, JSON.stringify({ theme: "dark", locale: "ar" }));
-    resetLocaleCache();
-
+  it("is English until another is chosen, and ignores damaged data", () => {
     expect(currentLocale()).toBe("en");
-    expect(t("nav.home")).toBe("Home");
+    localStorage.setItem(DEVICE_PREFERENCES_STORAGE_KEY, "{");
+    resetLocaleCache();
+    expect(currentLocale()).toBe("en");
   });
 
-  it("keeps the document left-to-right", () => {
-    applyDocumentLocale("en");
+  it("follows the choice made in Settings after a reload", () => {
+    expect(currentLocale()).toBe("en");
+    setPreference("locale", "ar");
+    expect(currentLocale()).toBe("en");
+    resetLocaleCache();
+    expect(currentLocale()).toBe("ar");
+  });
 
-    expect(localeDirection("en")).toBe("ltr");
-    expect(document.documentElement.lang).toBe("en");
+  it("sets the page's language and direction", () => {
+    speak("ar");
+    applyDocumentLocale();
+    expect(document.documentElement.lang).toBe("ar");
+    expect(document.documentElement.dir).toBe("rtl");
+    applyDocumentLocale("en");
     expect(document.documentElement.dir).toBe("ltr");
   });
-});
 
-describe("translation lookup", () => {
-  it("returns the English text", () => {
-    expect(translate("en", "nav.home")).toBe("Home");
+  it("fills names in and keeps Latin ones in their own direction", () => {
+    expect(t("Episode {number}", { number: 3 })).toBe("Episode 3");
+    speak("ar");
+    expect(t("Episode {number}", { number: 3 })).toBe("الحلقة 3");
+    expect(t("Open on {name}", { name: "Akwam" })).toContain("\u2068Akwam\u2069");
   });
 
-  it("never renders an unknown key as a crash", () => {
-    expect(translate("en", "missing.key" as TranslationKey)).toBe("missing.key");
+  it("translates words from elsewhere, and leaves unknown ones", () => {
+    expect(said("Episode 12")).toBe("Episode 12");
+    speak("ar");
+    expect(said("Episode 12")).toBe("الحلقة 12");
+    expect(said("Action")).toBe("أكشن");
+    expect(said("One Piece")).toBe("One Piece");
   });
 
-  it("interpolates named placeholders and leaves unknown ones alone", () => {
-    expect(translate("en", "state.errorDetail", { message: "Timeout" })).toBe("Timeout");
-    expect(translate("en", "state.errorDetail", { other: "x" })).toBe("{message}");
-  });
-});
-
-describe("formatting", () => {
-  it("uses English plural categories", () => {
-    const forms = { one: "{count} item", other: "{count} items" };
-    expect(plural("en", 1, forms)).toBe("1 item");
-    expect(plural("en", 2, forms)).toBe("2 items");
+  it("counts by each language's rules", () => {
+    expect([0, 1, 2].map((count) => countOf(count, "song"))).toEqual(["0 songs", "1 song", "2 songs"]);
+    speak("ar");
+    expect([0, 1, 2, 3, 10, 11, 100, 103].map((count) => countOf(count, "song"))).toEqual([
+      "0 أغانٍ", "أغنية واحدة", "أغنيتان", "3 أغانٍ", "10 أغانٍ", "11 أغنية", "100 أغنية", "103 أغانٍ",
+    ]);
   });
 
-  it("groups English numbers", () => {
-    expect(formatNumber("en", 1234)).toBe("1,234");
+  it("writes Arabic dates with Western digits", () => {
+    speak("ar");
+    expect(new Date(2026, 0, 5).toLocaleDateString(dateLocale(), { month: "long", day: "numeric" })).toBe("5 يناير");
   });
 });

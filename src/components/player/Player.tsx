@@ -84,6 +84,8 @@ import {
   setSleepSettings,
   useSleep,
 } from "../../lib/sleep-mode";
+import { englishEpisodeName } from "../../lib/english-text";
+import { countOf, isRtl, t } from "../../lib/i18n";
 
 declare global {
   interface Window {
@@ -169,7 +171,7 @@ type PlayerAudioChoice = {
 };
 
 const DOUBLE_TAP_MS = 300;
-const SKIP_LABELS = { opening: "Skip opening", ending: "Skip ending", recap: "Skip recap", preview: "Skip preview" } as const;
+const SKIP_LABELS = { opening: t("Skip opening"), ending: t("Skip ending"), recap: t("Skip recap"), preview: t("Skip preview") } as const;
 /** Canvas-pixel blur for the phone glow: about the desktop 72px CSS blur once scaled up. */
 const GLOW_LITE_BLUR_PX = 4;
 /** How often Cinematic light copies the current frame (10 times a second). */
@@ -349,11 +351,11 @@ export default function Player({
   // Shown beside "Quality" in the settings menu, like the playback speed value.
   const currentQualityLabel = showNativeQualities
     ? hlsLevel < 0
-      ? "Auto"
-      : nativeQualityOptions.find((level) => level.index === hlsLevel)?.label ?? "Auto"
+      ? t("Auto")
+      : nativeQualityOptions.find((level) => level.index === hlsLevel)?.label ?? t("Auto")
     : current
       ? current.premium && !/premium/i.test(sourceQualityLabel(current))
-        ? `${sourceQualityLabel(current)} Premium`
+        ? t("{quality} Premium", { quality: sourceQualityLabel(current) })
         : sourceQualityLabel(current)
       : "";
 
@@ -391,7 +393,7 @@ export default function Player({
     })),
     ...(hlsSubtitleTracks.length ? [] : nativeTextTracks.map((track, index) => ({
       id: "native:" + (track.id || `${track.language}:${track.label}:${index}`),
-      label: track.label || track.language || `Subtitle ${index + 1}`,
+      label: track.label || track.language || t("Subtitle {index}", { index: index + 1 }),
       language: track.language,
       isDefault: track.mode === "showing",
       kind: "native" as const,
@@ -412,7 +414,7 @@ export default function Player({
     }
     return nativeAudioTracks.map((track, index) => ({
       id: "audio:native:" + (track.id || String(index)),
-      label: track.label || track.language || `Audio ${index + 1}`,
+      label: track.label || track.language || t("Audio {index}", { index: index + 1 }),
       language: track.language || "",
       isDefault: track.enabled,
       index,
@@ -557,7 +559,7 @@ export default function Player({
       })
       .catch(() => {
         if (!cancelled) {
-          setSubtitleError("Could not load this subtitle track. Select another track or turn subtitles off.");
+          setSubtitleError(t("Could not load this subtitle track. Select another track or turn subtitles off."));
           setLoadedTranscriptCues([]);
         }
       });
@@ -673,7 +675,7 @@ export default function Player({
     if (!node) return;
 
     if (!applyPlaybackRate(node, playbackRate)) {
-      setPlaybackSpeedError("This video source does not support that speed. The player has reset to 1×.");
+      setPlaybackSpeedError(t("This video source does not support that speed. The player has reset to 1×."));
       if (playbackRate !== DEFAULT_PLAYBACK_RATE) {
         setPlaybackRate(DEFAULT_PLAYBACK_RATE);
       }
@@ -715,7 +717,7 @@ export default function Player({
       }
     } catch (error) {
       console.error("Unable to restore the app window after theater mode.", error);
-      setFullscreenError("The app could not leave fullscreen after theater mode.");
+      setFullscreenError(t("The app could not leave fullscreen after theater mode."));
     }
   }, []);
 
@@ -811,7 +813,7 @@ export default function Player({
       setTheater(true);
     } catch (error) {
       console.error("Unable to enter fullscreen for theater mode.", error);
-      setFullscreenError("Theater mode could not make the app fill the screen.");
+      setFullscreenError(t("Theater mode could not make the app fill the screen."));
     }
   }, [fullscreen, theater]);
 
@@ -1302,7 +1304,7 @@ export default function Player({
         } else {
           console.error("Unable to exit player fullscreen.", error);
         }
-        setFullscreenError("Fullscreen could not be closed. Press Escape and try again.");
+        setFullscreenError(t("Fullscreen could not be closed. Press Escape and try again."));
         return;
       }
     }
@@ -1329,7 +1331,7 @@ export default function Player({
         await setNativeFullscreen(true);
       } catch (error) {
         console.error("The app window rejected the fullscreen request.", error);
-        setFullscreenError("Fullscreen is unavailable. The app window rejected the fullscreen request.");
+        setFullscreenError(t("Fullscreen is unavailable. The app window rejected the fullscreen request."));
       }
       return;
     }
@@ -1370,13 +1372,13 @@ export default function Player({
           domFullscreenError,
           nativeError,
         });
-        setFullscreenError("Fullscreen is unavailable. The app window rejected the fullscreen request.");
+        setFullscreenError(t("Fullscreen is unavailable. The app window rejected the fullscreen request."));
         return;
       }
     }
 
     console.error("The browser rejected the player fullscreen request.", domFullscreenError);
-    setFullscreenError("Fullscreen is unavailable in this window.");
+    setFullscreenError(t("Fullscreen is unavailable in this window."));
   }, [fullscreen, theater]);
 
   const showVolumeLevel = useCallback((hideLater: boolean) => {
@@ -1575,7 +1577,7 @@ export default function Player({
     const session = navigator.mediaSession;
     try {
       session.metadata = new MediaMetadata({
-        title: isMediaOnly ? animeName : `Episode ${episode.number}`,
+        title: isMediaOnly ? animeName : t("Episode {number}", { number: episode.number }),
         artist: isMediaOnly ? "" : animeName,
         ...(animeImage.startsWith("https://") ? { artwork: [{ src: animeImage }] } : {}),
       });
@@ -1863,12 +1865,12 @@ export default function Player({
         <ContextMenu
           x={contextMenuAt.x}
           y={contextMenuAt.y}
-          label="Player actions"
+          label={t("Player actions")}
           onClose={closeContextMenu}
           items={[
-            { label: playing ? "Pause" : "Play", icon: playing ? "pause" : "play", onSelect: () => toggle() },
+            { label: playing ? t("Pause") : t("Play"), icon: playing ? "pause" : "play", onSelect: () => toggle() },
             {
-              label: muted ? "Unmute" : "Mute",
+              label: muted ? t("Unmute") : t("Mute"),
               icon: muted ? "volume" : "volume-mute",
               onSelect: () => {
                 const node = video.current;
@@ -1878,13 +1880,13 @@ export default function Player({
               },
             },
             ...(pipSupported ? [{
-              label: pipActive ? "Exit picture in picture" : "Picture in picture",
+              label: pipActive ? t("Exit picture in picture") : t("Picture in picture"),
               icon: "pip" as const,
               onSelect: () => { void togglePip(); },
             }] : []),
-            ...(cinemaAvailable || theater ? [{ label: theater ? "Exit theater mode" : "Theater mode", icon: "cinema" as const, onSelect: () => { void toggleTheaterMode(); } }] : []),
+            ...(cinemaAvailable || theater ? [{ label: theater ? t("Exit theater mode") : t("Theater mode"), icon: "cinema" as const, onSelect: () => { void toggleTheaterMode(); } }] : []),
             {
-              label: fullscreen ? "Exit fullscreen" : "Fullscreen",
+              label: fullscreen ? t("Exit fullscreen") : t("Fullscreen"),
               icon: fullscreen ? "fullscreen-exit" : "fullscreen",
               onSelect: () => { void toggleFullscreen(); },
             },
@@ -1893,9 +1895,10 @@ export default function Player({
       )}
       <div
       ref={wrap}
+      dir="ltr"
       className={`player${isEmbeddedSource ? " is-embedded" : ""}${playing ? " is-playing" : ""}${hidden ? " hide" : ""}${cursorHidden ? " cursor-hidden" : ""}${buffering ? " is-buffering" : ""}${theater ? " theater" : ""}${fullscreen && !theater && (IS_DESKTOP || window.Anime3rbAndroid) ? " is-native-fullscreen" : ""}${menu ? " has-open-menu" : ""}${locked ? " is-locked" : ""}`}
       role="region"
-      aria-label={isMediaOnly ? `Video player: ${animeName}` : `Video player: ${animeName}, episode ${episode.number}`}
+      aria-label={isMediaOnly ? t("Video player: {anime}", { anime: animeName }) : t("Video player: {anime}, episode {number}", { anime: animeName, number: episode.number })}
       tabIndex={-1}
       onFocusCapture={() => wake()}
       onPointerDown={handlePointerDown}
@@ -1927,15 +1930,15 @@ export default function Player({
       {isEmbeddedSource && current?.target?.type === "embed" ? (
         sleepStopped ? (
           <div className="player-error">
-            <p>Stopped by Sleep mode.</p>
-            <button className="btn player-error-retry" type="button" onClick={() => setSleepStopped(false)}>Play again</button>
+            <p>{t("Stopped by Sleep mode.")}</p>
+            <button className="btn player-error-retry" type="button" onClick={() => setSleepStopped(false)}>{t("Play again")}</button>
           </div>
         ) : <EmbeddedPlayer
           key={`${url}:${source}:${sourceRetryKey}`}
           sleep={sleep}
           onVolumeSet={keepSleepVolume}
           target={current.target}
-          title={isMediaOnly ? animeName : `${animeName}, episode ${episode.number}`}
+          title={isMediaOnly ? animeName : t("{anime}, episode {number}", { anime: animeName, number: episode.number })}
           episodeUrl={url}
           startAt={embedStart()}
           onProgress={(position, total, forceSave, episodeUrl) => media.reportExternalProgress(position, total, forceSave, episodeUrl)}
@@ -1955,7 +1958,7 @@ export default function Player({
           key={`${url}:${source}:${sourceRetryKey}`}
           ref={video}
           url={current.src}
-          title={isMediaOnly ? animeName : `${animeName}, episode ${episode.number}`}
+          title={isMediaOnly ? animeName : t("{anime}, episode {number}", { anime: animeName, number: episode.number })}
           poster={data?.poster}
           lines={externalSubtitle ? loadedTranscriptCues : []}
           onToggle={() => {
@@ -1971,7 +1974,7 @@ export default function Player({
           key={`${url}:${source}:${sourceRetryKey}`}
           ref={video}
           url={current.target.url}
-          title={isMediaOnly ? animeName : `${animeName}, episode ${episode.number}`}
+          title={isMediaOnly ? animeName : t("{anime}, episode {number}", { anime: animeName, number: episode.number })}
           poster={data?.poster}
           onToggle={() => {
             if (!latestLocked.current && pointerType.current !== "touch") toggle();
@@ -1985,7 +1988,7 @@ export default function Player({
           ref={video}
           playsInline
           poster={data?.poster}
-          aria-label={isMediaOnly ? animeName : `${animeName}, episode ${episode.number}`}
+          aria-label={isMediaOnly ? animeName : t("{anime}, episode {number}", { anime: animeName, number: episode.number })}
           onClick={() => {
             if (!latestLocked.current && pointerType.current !== "touch") toggle();
           }}
@@ -1996,10 +1999,10 @@ export default function Player({
               kind="subtitles"
               src={subtitleObjectUrl}
               srcLang={selectedSubtitleChoice.language || "und"}
-              label={selectedSubtitleChoice.label || selectedSubtitleChoice.language || "Subtitles"}
+              label={selectedSubtitleChoice.label || selectedSubtitleChoice.language || t("Subtitles")}
               default
               onLoad={(event) => { event.currentTarget.track.mode = "showing"; }}
-              onError={() => setSubtitleError("Could not activate this subtitle track in the current WebView.")}
+              onError={() => setSubtitleError(t("Could not activate this subtitle track in the current WebView."))}
             />
           )}
         </video>
@@ -2011,7 +2014,7 @@ export default function Player({
         <div className="player-error" role="alert">
           <p>{error}</p>
           <button className="btn player-error-retry" type="button" onClick={reloadEpisode}>
-            Try again
+            {t("Try again")}
           </button>
         </div>
       )}
@@ -2019,13 +2022,13 @@ export default function Player({
       {fullscreen && (
         <div className="player-heading" dir="auto" aria-hidden="true">
           <span>{animeName}</span>
-          {!isMediaOnly && <span>Episode {episode.number}</span>}
+          {!isMediaOnly && <span>{t("Episode {number}", { number: episode.number })}</span>}
         </div>
       )}
       {playbackMessage && <div className="player-error player-message" role="status">{playbackMessage}</div>}
       {fullscreenError && <div className="player-error player-message" role="alert">{fullscreenError}</div>}
       {!data && !error && (
-        <div className="spinner is-visible" role="status" aria-label="Loading video">
+        <div className="spinner is-visible" role="status" aria-label={t("Loading video")}>
           <span className="spinner-inner" aria-hidden="true">
             {SPINNER_SPOKES.map((spoke) => (
               <i key={spoke} className="spinner-spoke" style={{ "--spoke": spoke } as React.CSSProperties} />
@@ -2034,7 +2037,7 @@ export default function Player({
         </div>
       )}
       {data && buffering && (
-        <div className="spinner" role="status" aria-label="Buffering video">
+        <div className="spinner" role="status" aria-label={t("Buffering video")}>
           <span className="spinner-inner" aria-hidden="true">
             {SPINNER_SPOKES.map((spoke) => (
               <i key={spoke} className="spinner-spoke" style={{ "--spoke": spoke } as React.CSSProperties} />
@@ -2046,7 +2049,7 @@ export default function Player({
         <div
           className={`seek-feedback is-${seekFeedback}`}
           role="status"
-          aria-label={seekFeedback === "left" ? "Back 10 seconds" : "Forward 10 seconds"}
+          aria-label={seekFeedback === "left" ? t("Back 10 seconds") : t("Forward 10 seconds")}
         >
           <Icon name={seekFeedback === "left" ? "rewind-back-10" : "rewind-forward-10"} size={30} />
           <span>{seekFeedback === "left" ? "−10s" : "+10s"}</span>
@@ -2066,7 +2069,7 @@ export default function Player({
         className="center"
         type="button"
         onClick={toggle}
-        aria-label={ended ? "Replay" : playing ? "Pause" : "Play"}
+        aria-label={ended ? t("Replay") : playing ? t("Pause") : t("Play")}
       >
         <Icon name={playing ? "pause" : ended ? "refresh" : "play"} size={26} />
       </button>
@@ -2084,7 +2087,7 @@ export default function Player({
             }}
           >
             <Icon name="skip-next" size={18} />
-            <span>{skipNow ? SKIP_LABELS[skipNow.kind] : "Skip"}</span>
+            <span>{skipNow ? SKIP_LABELS[skipNow.kind] : t("Skip")}</span>
           </button>
           <button
             className="pill next"
@@ -2094,7 +2097,7 @@ export default function Player({
             title={next?.name}
           >
             <Icon name="skip-next" size={18} />
-            <span>Next {next?.number}</span>
+            <span>{t("Next {number}", { number: next?.number })}</span>
           </button>
         </div>
 
@@ -2122,7 +2125,7 @@ export default function Player({
             max={duration || 0}
             step="0.1"
             value={seekPreview ?? Math.min(time, duration || 0)}
-            aria-label="Seek"
+            aria-label={t("Seek")}
             aria-valuetext={formatTime(seekPreview ?? time) + " of " + formatTime(duration)}
             onPointerDown={(event) => {
               seekDrag.current = true;
@@ -2177,7 +2180,7 @@ export default function Player({
             </div>
           )}
         </div>
-        <span className="time is-left" title={`Length ${formatTime(duration)}`}>-{formatTime(Math.max(0, duration - (seekPreview ?? time)))}</span>
+        <span className="time is-left" title={t("Length {time}", { time: formatTime(duration) })}>-{formatTime(Math.max(0, duration - (seekPreview ?? time)))}</span>
         </div>
 
         <div className="row" dir="ltr">
@@ -2186,15 +2189,15 @@ export default function Player({
             className="btn play-toggle"
             type="button"
             onClick={toggle}
-            aria-label={ended ? "Replay" : playing ? "Pause" : "Play"}
-            title={`${ended ? "Replay" : playing ? "Pause" : "Play"} (Space)`}
+            aria-label={ended ? t("Replay") : playing ? t("Pause") : t("Play")}
+            title={`${ended ? t("Replay") : playing ? t("Pause") : t("Play")} (Space)`}
           >
             <Icon name={playing ? "pause" : ended ? "refresh" : "play"} />
           </button>
-          <button className="btn seek-back" type="button" onClick={() => seekBy(-10)} aria-label="Back 10 seconds" title="Back 10 seconds">
+          <button className="btn seek-back" type="button" onClick={() => seekBy(-10)} aria-label={t("Back 10 seconds")} title={t("Back 10 seconds")}>
             <Icon name="rewind-back-10" />
           </button>
-          <button className="btn seek-forward" type="button" onClick={() => seekBy(10)} aria-label="Forward 10 seconds" title="Forward 10 seconds">
+          <button className="btn seek-forward" type="button" onClick={() => seekBy(10)} aria-label={t("Forward 10 seconds")} title={t("Forward 10 seconds")}>
             <Icon name="rewind-forward-10" />
           </button>
           {next && (
@@ -2202,8 +2205,8 @@ export default function Player({
               className="btn next-toggle"
               type="button"
               onClick={goToNext}
-              aria-label="Next episode"
-              title={`Next: ${next.name || `Episode ${next.number}`} (Shift+N)`}
+              aria-label={t("Next episode")}
+              title={`${t("Next: {date}", { date: next.name ? englishEpisodeName(next.name, next.number) : t("Episode {number}", { number: next.number }) })} (Shift+N)`}
             >
               <Icon name="skip-next" />
             </button>
@@ -2219,8 +2222,8 @@ export default function Player({
                 node.muted = !node.muted;
                 syncVolume();
               }}
-              aria-label="Mute"
-              title={`${muted ? "Unmute" : "Mute"} (M)`}
+              aria-label={t("Mute")}
+              title={`${muted ? t("Unmute") : t("Mute")} (M)`}
               aria-pressed={muted}
             >
               <Icon name={muted || volume === 0 ? "volume-mute" : "volume"} />
@@ -2234,8 +2237,8 @@ export default function Player({
               step="0.01"
               value={muted ? 0 : volume}
               style={{ "--volume-progress": `${(muted ? 0 : volume) * 100}%` } as React.CSSProperties}
-              aria-label="Volume"
-              title={`Volume ${Math.round(volume * 100)}%`}
+              aria-label={t("Volume")}
+              title={t("Volume {percent}%", { percent: Math.round(volume * 100) })}
               onChange={(event) => {
                 const node = video.current;
                 if (!node) return;
@@ -2258,8 +2261,8 @@ export default function Player({
                 setSettingsPage("sleep");
                 setMenu(true);
               }}
-              aria-label={`Sleep mode: volume ${Math.round(volume * 100)}%, ${sleep.episodes} of ${sleep.limit} episodes`}
-              title="Sleep mode"
+              aria-label={t("Sleep mode: volume {percent}%, {episodes} of {limit} episodes", { percent: Math.round(volume * 100), episodes: sleep.episodes, limit: sleep.limit })}
+              title={t("Sleep mode")}
             >
               <Icon name="moon" size={16} />
               <span>{sleep.episodes}/{sleep.limit}</span>
@@ -2274,8 +2277,8 @@ export default function Player({
                 setSettingsPage("main");
                 setMenu(!menu);
               }}
-              aria-label="Settings"
-              title="Settings"
+              aria-label={t("Settings")}
+              title={t("Settings")}
               aria-haspopup="dialog"
               aria-expanded={menu}
               aria-controls="player-settings-panel"
@@ -2286,22 +2289,23 @@ export default function Player({
               ref={settingsPanel}
               id="player-settings-panel"
               className="panel"
+              dir={isRtl() ? "rtl" : "ltr"}
               role="dialog"
               aria-modal="true"
               aria-label={
                 settingsPage === "quality"
-                  ? "Quality settings"
+                  ? t("Quality settings")
                   : settingsPage === "speed"
-                    ? "Playback speed settings"
+                    ? t("Playback speed settings")
                     : settingsPage === "server"
-                      ? "Server settings"
+                      ? t("Server settings")
                       : settingsPage === "tracks"
-                        ? "Track settings"
+                        ? t("Track settings")
                         : settingsPage === "transcript"
-                          ? "Transcript"
+                          ? t("Transcript")
                           : settingsPage === "sleep"
-                            ? "Sleep mode settings"
-                            : "Player settings"
+                            ? t("Sleep mode settings")
+                            : t("Player settings")
               }
               hidden={!menu}
             >
@@ -2313,14 +2317,14 @@ export default function Player({
                       className="option cinematic-option pip-option"
                       type="button"
                       role="switch"
-                      aria-label="Picture in picture"
+                      aria-label={t("Picture in picture")}
                       aria-checked={pipActive}
                       onClick={() => {
                         closeSettings();
                         void togglePip();
                       }}
                     >
-                      <span>Picture in picture</span>
+                      <span>{t("Picture in picture")}</span>
                       <ToggleSwitch on={pipActive} />
                     </button>
                   )}
@@ -2329,14 +2333,14 @@ export default function Player({
                       className="option cinematic-option theater-option"
                       type="button"
                       role="switch"
-                      aria-label="Theater mode"
+                      aria-label={t("Theater mode")}
                       aria-checked={theater}
                       onClick={() => {
                         closeSettings();
                         void toggleTheaterMode();
                       }}
                     >
-                      <span>Theater mode</span>
+                      <span>{t("Theater mode")}</span>
                       <ToggleSwitch on={theater} />
                     </button>
                   )}
@@ -2344,7 +2348,7 @@ export default function Player({
                     className="option cinematic-option"
                     type="button"
                     role="switch"
-                    aria-label="Cinematic light"
+                    aria-label={t("Cinematic light")}
                     aria-checked={ambientOn}
                     onClick={() => {
                       const next = !ambientOn;
@@ -2352,7 +2356,7 @@ export default function Player({
                       writeAmbientPreference(next);
                     }}
                   >
-                    <span>Cinematic light</span>
+                    <span>{t("Cinematic light")}</span>
                     <ToggleSwitch on={ambientOn} />
                   </button>}
                   {IS_DESKTOP && !inAppPlayer && (
@@ -2360,7 +2364,7 @@ export default function Player({
                       className="option cinematic-option"
                       type="button"
                       role="switch"
-                      aria-label="Desktop window halo"
+                      aria-label={t("Desktop window halo")}
                       aria-checked={haloOn}
                       onClick={() => {
                         const next = !haloOn;
@@ -2368,7 +2372,7 @@ export default function Player({
                         writeDesktopHaloPreference(next);
                       }}
                     >
-                      <span>Desktop window halo</span>
+                      <span>{t("Desktop window halo")}</span>
                       <ToggleSwitch on={haloOn} />
                     </button>
                   )}
@@ -2376,10 +2380,10 @@ export default function Player({
                     className="option settings-navigation"
                     type="button"
                     onClick={() => setSettingsPage("sleep")}
-                    aria-label="Open Sleep mode settings"
+                    aria-label={t("Open Sleep mode settings")}
                   >
-                    <span>Sleep mode</span>
-                    <span className="settings-value">{sleep.settings.enabled ? "On" : "Off"}</span>
+                    <span>{t("Sleep mode")}</span>
+                    <span className="settings-value">{sleep.settings.enabled ? t("On") : t("Off")}</span>
                     <Icon name="chevron-right" size={16} />
                   </button>
                   {!isEmbeddedSource && (
@@ -2387,9 +2391,9 @@ export default function Player({
                       className="option settings-navigation"
                       type="button"
                       onClick={() => setSettingsPage("speed")}
-                      aria-label="Open playback speed settings"
+                      aria-label={t("Open playback speed settings")}
                     >
-                      <span>Playback speed</span>
+                      <span>{t("Playback speed")}</span>
                       <span className="settings-value">{formatPlaybackRate(playbackRate)}</span>
                       <Icon name="chevron-right" size={16} />
                     </button>
@@ -2399,9 +2403,9 @@ export default function Player({
                       className="option settings-navigation"
                       type="button"
                       onClick={() => setSettingsPage("server")}
-                      aria-label="Open server settings"
+                      aria-label={t("Open server settings")}
                     >
-                      <span>Server</span>
+                      <span>{t("Server")}</span>
                       <span className="settings-value">{currentServer?.displayName ?? ""}</span>
                       <Icon name="chevron-right" size={16} />
                     </button>
@@ -2411,9 +2415,9 @@ export default function Player({
                       className="option settings-navigation"
                       type="button"
                       onClick={() => setSettingsPage("tracks")}
-                      aria-label="Open subtitle and audio track settings"
+                      aria-label={t("Open subtitle and audio track settings")}
                     >
-                      <span>Subtitles and audio</span>
+                      <span>{t("Subtitles and audio")}</span>
                       <Icon name="chevron-right" size={16} />
                     </button>
                   )}
@@ -2422,9 +2426,9 @@ export default function Player({
                       className="option settings-navigation"
                       type="button"
                       onClick={() => setSettingsPage("transcript")}
-                      aria-label="Open transcript"
+                      aria-label={t("Open transcript")}
                     >
-                      <span>Transcript</span>
+                      <span>{t("Transcript")}</span>
                       <Icon name="chevron-right" size={16} />
                     </button>
                   )}
@@ -2432,9 +2436,9 @@ export default function Player({
                     className="option settings-navigation"
                     type="button"
                     onClick={() => setSettingsPage("quality")}
-                    aria-label="Open quality settings"
+                    aria-label={t("Open quality settings")}
                   >
-                    <span>Quality</span>
+                    <span>{t("Quality")}</span>
                     {currentQualityLabel && <span className="settings-value">{currentQualityLabel}</span>}
                     <Icon name="chevron-right" size={16} />
                   </button>
@@ -2442,32 +2446,32 @@ export default function Player({
               ) : settingsPage === "sleep" ? (
                 <>
                   <div className="panel-header">
-                    <button className="panel-back" type="button" onClick={() => setSettingsPage("main")} aria-label="Back to settings">
+                    <button className="panel-back" type="button" onClick={() => setSettingsPage("main")} aria-label={t("Back to settings")}>
                       <Icon name="chevron-right" size={16} />
                     </button>
-                    <span className="panel-title">Sleep mode</span>
+                    <span className="panel-title">{t("Sleep mode")}</span>
                   </div>
                   <button
                     className="option cinematic-option"
                     type="button"
                     role="switch"
-                    aria-label="Sleep mode"
+                    aria-label={t("Sleep mode")}
                     aria-checked={sleep.settings.enabled}
                     onClick={() => setSleepSettings({ enabled: !sleep.settings.enabled })}
                   >
-                    <span>Sleep mode</span>
+                    <span>{t("Sleep mode")}</span>
                     <ToggleSwitch on={sleep.settings.enabled} />
                   </button>
                   {sleep.active && (
                     <>
                       <span className="panel-empty sleep-status">
-                        {sleep.episodes} of {sleep.limit} {sleep.limit === 1 ? "episode" : "episodes"} finished
+                        {t("{done} of {episodes} finished", { done: sleep.episodes, episodes: countOf(sleep.limit, "episode") })}
                         <br />
                         {sleep.fading
                           ? isEmbeddedSource
-                            ? "This source may control its own volume"
-                            : `Volume ${Math.round(volume * 100)}%, getting quieter`
-                          : "Volume stays where you set it"}
+                            ? t("This source may control its own volume")
+                            : t("Volume {percent}%, getting quieter", { percent: Math.round(volume * 100) })
+                          : t("Volume stays where you set it")}
                       </span>
                       <button
                         className="option"
@@ -2479,7 +2483,7 @@ export default function Player({
                           settingsButton.current?.focus();
                         }}
                       >
-                        <span>End for tonight</span>
+                        <span>{t("End for tonight")}</span>
                       </button>
                     </>
                   )}
@@ -2491,13 +2495,13 @@ export default function Player({
                       className="panel-back"
                       type="button"
                       onClick={() => setSettingsPage("main")}
-                      aria-label="Back to settings"
+                      aria-label={t("Back to settings")}
                     >
                       <Icon name="chevron-right" size={16} />
                     </button>
-                    <span className="panel-title">Playback speed</span>
+                    <span className="panel-title">{t("Playback speed")}</span>
                   </div>
-                  <div className="playback-speed-options" role="radiogroup" aria-label="Playback speed">
+                  <div className="playback-speed-options" role="radiogroup" aria-label={t("Playback speed")}>
                     {PLAYBACK_RATES.map((rate) => (
                       <button
                         key={rate}
@@ -2505,7 +2509,7 @@ export default function Player({
                         type="button"
                         role="radio"
                         aria-checked={rate === playbackRate}
-                        aria-label={`Set playback speed to ${formatPlaybackRate(rate)}`}
+                        aria-label={t("Set playback speed to {rate}", { rate: formatPlaybackRate(rate) })}
                         onClick={() => {
                           setPlaybackRate(rate);
                           setPlaybackSpeedError("");
@@ -2528,13 +2532,13 @@ export default function Player({
                       className="panel-back"
                       type="button"
                       onClick={() => setSettingsPage("main")}
-                      aria-label="Back to settings"
+                      aria-label={t("Back to settings")}
                     >
                       <Icon name="chevron-right" size={16} />
                     </button>
-                    <span className="panel-title">Server</span>
+                    <span className="panel-title">{t("Server")}</span>
                   </div>
-                  <div className="playback-speed-options" role="radiogroup" aria-label="Playback server">
+                  <div className="playback-speed-options" role="radiogroup" aria-label={t("Playback server")}>
                     {serverOptions.map((server) => {
                       const selected = currentServer?.key === server.key;
                       const failed = server.sourceIndices.every((index) => failedSources.includes(index));
@@ -2550,7 +2554,7 @@ export default function Player({
                           className={`option${selected ? " is-selected" : ""}${failed ? " is-failed" : ""}`}
                           type="button"
                           role="radio"
-                          aria-label={`Use server ${server.displayName}`}
+                          aria-label={t("Use server {name}", { name: server.displayName })}
                           aria-checked={selected}
                           onClick={() => {
                             selectSource(serverIndex);
@@ -2561,7 +2565,7 @@ export default function Player({
                         >
                           <span>{server.displayName}</span>
                           {failed
-                            ? <span className="option-status">Failed</span>
+                            ? <span className="option-status">{t("Failed")}</span>
                             : selected ? <Icon name="check" size={16} /> : null}
                         </button>
                       );
@@ -2571,15 +2575,15 @@ export default function Player({
               ) : settingsPage === "tracks" ? (
                 <>
                   <div className="panel-header">
-                    <button className="panel-back" type="button" onClick={() => setSettingsPage("main")} aria-label="Back to settings">
+                    <button className="panel-back" type="button" onClick={() => setSettingsPage("main")} aria-label={t("Back to settings")}>
                       <Icon name="chevron-right" size={16} />
                     </button>
-                    <span className="panel-title">Subtitles and audio</span>
+                    <span className="panel-title">{t("Subtitles and audio")}</span>
                   </div>
                   {subtitleChoices.length > 0 && (
                     <>
-                      <div className="panel-label">Subtitles</div>
-                      <div className="playback-speed-options" role="radiogroup" aria-label="Subtitle language">
+                      <div className="panel-label">{t("Subtitles")}</div>
+                      <div className="playback-speed-options" role="radiogroup" aria-label={t("Subtitle language")}>
                         <button
                           className={`option${selectedSubtitleId === null ? " is-selected" : ""}`}
                           type="button"
@@ -2587,7 +2591,7 @@ export default function Player({
                           aria-checked={selectedSubtitleId === null}
                           onClick={() => chooseSubtitle(null)}
                         >
-                          <span>Off</span>
+                          <span>{t("Off")}</span>
                           {selectedSubtitleId === null ? <Icon name="check" size={16} /> : null}
                         </button>
                         {subtitleChoices.map((track) => (
@@ -2599,7 +2603,7 @@ export default function Player({
                             aria-checked={selectedSubtitleId === track.id}
                             onClick={() => chooseSubtitle(track.id)}
                           >
-                            <span>{track.label || track.language || "Subtitles"}</span>
+                            <span>{track.label || track.language || t("Subtitles")}</span>
                             {selectedSubtitleId === track.id ? <Icon name="check" size={16} /> : null}
                           </button>
                         ))}
@@ -2608,8 +2612,8 @@ export default function Player({
                   )}
                   {audioChoices.length > 0 && (
                     <>
-                      <div className="panel-label">Audio</div>
-                      <div className="playback-speed-options" role="radiogroup" aria-label="Audio language">
+                      <div className="panel-label">{t("Audio")}</div>
+                      <div className="playback-speed-options" role="radiogroup" aria-label={t("Audio language")}>
                         {audioChoices.map((track) => (
                           <button
                             key={track.id}
@@ -2619,7 +2623,7 @@ export default function Player({
                             aria-checked={selectedAudioId === track.id}
                             onClick={() => chooseAudio(track.id)}
                           >
-                            <span>{track.label || track.language || "Audio"}</span>
+                            <span>{track.label || track.language || t("Audio")}</span>
                             {selectedAudioId === track.id ? <Icon name="check" size={16} /> : null}
                           </button>
                         ))}
@@ -2631,14 +2635,14 @@ export default function Player({
               ) : settingsPage === "transcript" ? (
                 <>
                   <div className="panel-header">
-                    <button className="panel-back" type="button" onClick={() => setSettingsPage("main")} aria-label="Back to settings">
+                    <button className="panel-back" type="button" onClick={() => setSettingsPage("main")} aria-label={t("Back to settings")}>
                       <Icon name="chevron-right" size={16} />
                     </button>
-                    <span className="panel-title">{providerTranscript?.label || "Transcript"}</span>
+                    <span className="panel-title">{providerTranscript?.label || t("Transcript")}</span>
                   </div>
-                  <div className="transcript-cues" role="group" aria-label="Transcript cues">
+                  <div className="transcript-cues" role="group" aria-label={t("Transcript cues")}>
                     {transcriptCues.length === 0 && (
-                      <span className="panel-empty">No transcript is available for this episode.</span>
+                      <span className="panel-empty">{t("No transcript is available for this episode.")}</span>
                     )}
                     {transcriptCues.map((cue, index) => {
                       const active = time >= cue.start && time < cue.end;
@@ -2670,23 +2674,23 @@ export default function Player({
                       className="panel-back"
                       type="button"
                       onClick={() => setSettingsPage("main")}
-                      aria-label="Back to settings"
+                      aria-label={t("Back to settings")}
                     >
                       <Icon name="chevron-right" size={16} />
                     </button>
-                    <span className="panel-title">Quality</span>
+                    <span className="panel-title">{t("Quality")}</span>
                   </div>
                   {showNativeQualities ? (
                     <section
                       className="playback-server-group"
-                      aria-label={`Qualities from ${currentServer?.displayName ?? "stream"}`}
+                      aria-label={t("Qualities from {name}", { name: currentServer?.displayName ?? t("Stream") })}
                     >
-                      <div className="playback-server-group-title">{currentServer?.displayName ?? "Stream"}</div>
+                      <div className="playback-server-group-title">{currentServer?.displayName ?? t("Stream")}</div>
                       <button
                         className={`option${hlsLevel < 0 ? " is-selected" : ""}`}
                         type="button"
                         aria-pressed={hlsLevel < 0}
-                        aria-label="Automatic quality"
+                        aria-label={t("Automatic quality")}
                         onClick={() => {
                           selectHlsLevel(-1);
                           setMenu(false);
@@ -2694,7 +2698,7 @@ export default function Player({
                           settingsButton.current?.focus();
                         }}
                       >
-                        <span>Auto</span>
+                        <span>{t("Auto")}</span>
                         {hlsLevel < 0 ? <Icon name="check" size={16} /> : null}
                       </button>
                       {nativeQualityOptions.map((level) => (
@@ -2703,7 +2707,7 @@ export default function Player({
                           className={`option${hlsLevel === level.index ? " is-selected" : ""}`}
                           type="button"
                           aria-pressed={hlsLevel === level.index}
-                          aria-label={`Set quality ${level.label}`}
+                          aria-label={t("Set quality {label}", { label: level.label })}
                           onClick={() => {
                             selectHlsLevel(level.index);
                             setMenu(false);
@@ -2720,7 +2724,7 @@ export default function Player({
                     <section
                       className="playback-server-group"
                       key={server.key}
-                      aria-label={`Qualities from ${server.displayName}`}
+                      aria-label={t("Qualities from {name}", { name: server.displayName })}
                     >
                       <div className="playback-server-group-title">{server.displayName}</div>
                       {server.sourceIndices.map((index) => {
@@ -2739,20 +2743,20 @@ export default function Player({
                               settingsButton.current?.focus();
                             }}
                           >
-                            <span>{item.premium && !/premium/i.test(sourceQualityLabel(item)) ? `${sourceQualityLabel(item)} Premium` : sourceQualityLabel(item)}</span>
+                            <span>{item.premium && !/premium/i.test(sourceQualityLabel(item)) ? t("{quality} Premium", { quality: sourceQualityLabel(item) }) : sourceQualityLabel(item)}</span>
                             {failedSources.includes(index)
-                              ? <span className="option-status">Failed</span>
+                              ? <span className="option-status">{t("Failed")}</span>
                               : index === source ? <Icon name="check" size={16} /> : null}
                           </button>
                         );
                       })}
                     </section>
-                  )) : <span className="panel-empty">No quality sources available</span>}
+                  )) : <span className="panel-empty">{t("No quality sources available")}</span>}
                 </>
               )}
             </div>
           </div>
-          <button className="btn lock-toggle" type="button" onClick={lockControls} aria-label="Lock controls" aria-pressed={locked} title="Lock controls">
+          <button className="btn lock-toggle" type="button" onClick={lockControls} aria-label={t("Lock controls")} aria-pressed={locked} title={t("Lock controls")}>
             <Icon name="lock" />
           </button>
           </div>
@@ -2760,9 +2764,9 @@ export default function Player({
             className="btn fullscreen-toggle"
             type="button"
             onClick={() => { void toggleFullscreen(); }}
-            aria-label={fullscreen ? "Exit fullscreen" : "Fullscreen"}
+            aria-label={fullscreen ? t("Exit fullscreen") : t("Fullscreen")}
             aria-pressed={fullscreen}
-            title={`${fullscreen ? "Exit fullscreen" : "Fullscreen"} (F)`}
+            title={`${fullscreen ? t("Exit fullscreen") : t("Fullscreen")} (F)`}
           >
             <Icon name={fullscreen ? "fullscreen-exit" : "fullscreen"} />
           </button>
@@ -2770,9 +2774,9 @@ export default function Player({
         </div>
       </div>
       {locked && (
-        <button className="unlock" type="button" onClick={unlockControls} aria-label="Unlock controls" title="Unlock controls">
+        <button className="unlock" type="button" onClick={unlockControls} aria-label={t("Unlock controls")} title={t("Unlock controls")}>
           <Icon name="unlock" size={18} />
-          <span>Unlock</span>
+          <span>{t("Unlock")}</span>
         </button>
       )}
       </div>

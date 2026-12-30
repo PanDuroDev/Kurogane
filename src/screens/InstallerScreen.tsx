@@ -14,6 +14,7 @@ import {
 import { errorText } from "../lib/text";
 import { Button } from "../ui/Button";
 import { SettingsNote, SwitchRow } from "../ui/Settings";
+import { said, t } from "../lib/i18n";
 
 type InstallerScreenProps = {
   mode: Exclude<InstallerMode, "app">;
@@ -105,25 +106,25 @@ export default function InstallerScreen({ mode }: InstallerScreenProps) {
   // Setup starts from the whole mark too, then fills it again as files arrive.
   const filled = setup ? (busy ? progressed : 1) : 1 - progressed;
   const heading = done
-    ? setup ? "Kurogane is installed" : "Kurogane was removed"
+    ? setup ? t("Kurogane is installed") : t("Kurogane was removed")
     : busy
-      ? setup ? "Installing Kurogane" : "Removing Kurogane"
-      : setup ? "Install Kurogane" : "Remove Kurogane";
+      ? setup ? t("Installing Kurogane") : t("Removing Kurogane")
+      : setup ? t("Install Kurogane") : t("Remove Kurogane");
   const copy = done
     ? setup
       ? launch
-        ? "It opens in a moment."
-        : desktopShortcut ? "Open it from your desktop or the Start menu." : "Open it from the Start menu."
+        ? t("It opens in a moment.")
+        : desktopShortcut ? t("Open it from your desktop or the Start menu.") : t("Open it from the Start menu.")
       : removeData
-        ? "The app, its shortcuts and your watch data are gone."
-        : "The app and its shortcuts are gone. Your watch history is still on this PC."
+        ? t("The app, its shortcuts and your watch data are gone.")
+        : t("The app and its shortcuts are gone. Your watch history is still on this PC.")
     : busy
       ? setup
-        ? "Keep this window open until it finishes."
-        : removeData ? "Your watch data goes with it." : "Your watch history stays on this PC."
+        ? t("Keep this window open until it finishes.")
+        : removeData ? t("Your watch data goes with it.") : t("Your watch history stays on this PC.")
       : setup
-        ? "For your Windows account only. No admin rights needed."
-        : "Your watch history stays on this PC unless you delete it too.";
+        ? t("For your Windows account only. No admin rights needed.")
+        : t("Your watch history stays on this PC unless you delete it too.");
 
   return (
     <div className="installer">
@@ -131,8 +132,8 @@ export default function InstallerScreen({ mode }: InstallerScreenProps) {
         <WindowControls maximize={false} onClose={() => { if (!busy) close(); }} />
         <AppMark filled={filled} />
         <p className="installer-name" data-tauri-drag-region>
-          <strong data-tauri-drag-region>Kurogane</strong>
-          <span data-tauri-drag-region>{version && `Version ${version}`}</span>
+          <strong data-tauri-drag-region>{t("Kurogane")}</strong>
+          <span data-tauri-drag-region>{version && t("Version {version}", { version })}</span>
         </p>
       </aside>
 
@@ -146,13 +147,13 @@ export default function InstallerScreen({ mode }: InstallerScreenProps) {
           <div
             className="installer-progress"
             role="progressbar"
-            aria-label="Progress"
+            aria-label={t("Progress")}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
-            aria-valuetext={`${progress?.label ?? "Starting…"} ${percent}%`}
+            aria-valuetext={`${progress ? said(progress.label) : t("Starting…")} ${percent}%`}
           >
-            <span>{progress?.label ?? "Starting…"}</span>
+            <span>{progress ? said(progress.label) : t("Starting…")}</span>
             <strong>{percent}%</strong>
           </div>
         ) : !done && (
@@ -160,19 +161,19 @@ export default function InstallerScreen({ mode }: InstallerScreenProps) {
             {setup ? (
               <>
                 <div className="installer-field">
-                  <label htmlFor="install-folder">Install folder</label>
+                  <label htmlFor="install-folder">{t("Install folder")}</label>
                   <span className="installer-dir">
                     <input id="install-folder" value={dir} onChange={(event) => setDir(event.target.value)} spellCheck={false} />
-                    <Button onClick={() => void browse()}>Choose…</Button>
+                    <Button onClick={() => void browse()}>{t("Choose…")}</Button>
                   </span>
                 </div>
-                <SwitchRow title="Desktop shortcut" on={desktopShortcut} onToggle={() => setDesktopShortcut((on) => !on)} />
-                <SwitchRow title="Open Kurogane when it’s installed" on={launch} onToggle={() => setLaunch((on) => !on)} />
+                <SwitchRow title={t("Desktop shortcut")} on={desktopShortcut} onToggle={() => setDesktopShortcut((on) => !on)} />
+                <SwitchRow title={t("Open Kurogane when it’s installed")} on={launch} onToggle={() => setLaunch((on) => !on)} />
               </>
             ) : (
               <SwitchRow
-                title="Also delete watch history and settings"
-                description="This can’t be undone."
+                title={t("Also delete watch history and settings")}
+                description={t("This can’t be undone.")}
                 on={removeData}
                 onToggle={() => setRemoveData((on) => !on)}
               />
@@ -183,13 +184,13 @@ export default function InstallerScreen({ mode }: InstallerScreenProps) {
 
         {done ? (
           <div className="installer-actions">
-            <Button key="close" variant="primary" autoFocus onClick={close}>Close</Button>
+            <Button key="close" variant="primary" autoFocus onClick={close}>{t("Close")}</Button>
           </div>
         ) : !busy && (
           <div className="installer-actions">
-            <Button onClick={close}>Cancel</Button>
+            <Button onClick={close}>{t("Cancel")}</Button>
             <Button type="submit" variant="primary" className={setup ? "" : "is-destructive"} disabled={setup && !dir.trim()}>
-              {setup ? "Install" : removeData ? "Remove with my data" : "Remove"}
+              {setup ? t("Install") : removeData ? t("Remove with my data") : t("Remove")}
             </Button>
           </div>
         )}

@@ -3,6 +3,7 @@ import { animeSchedule, type ScheduledEpisode } from "./api";
 import type { PersonalLibraryRecord } from "./personal-library";
 import { providerDefinition } from "./provider-definitions";
 import { useWatchlist } from "./use-personal-library";
+import { dateLocale, t } from "./i18n.ts";
 
 /** Today as the schedule's dates are written. */
 export function localDateKey(): string {
@@ -21,9 +22,9 @@ export function formatAirDate(value: string): string {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
   const days = Math.round((date.getTime() - today.getTime()) / 86_400_000);
-  if (days === 0) return "Today";
-  if (days === 1) return "Tomorrow";
-  return new Intl.DateTimeFormat(undefined, {
+  if (days === 0) return t("Today");
+  if (days === 1) return t("Tomorrow");
+  return new Intl.DateTimeFormat(dateLocale(), {
     weekday: "short",
     month: "short",
     day: "numeric",

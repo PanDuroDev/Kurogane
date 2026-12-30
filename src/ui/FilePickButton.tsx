@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from "react";
+import { t } from "../lib/i18n";
 
 /**
  * A macOS-style "Choose…" button for picking a file. The native input stays
@@ -9,7 +10,7 @@ import { useState, type ChangeEvent } from "react";
 export function FilePickButton({
   accept,
   label,
-  buttonText = "Choose Image…",
+  buttonText = t("Choose Image…"),
   disabled = false,
   onChange,
 }: {
