@@ -272,7 +272,8 @@ html body .watch-page { padding-top: 0; }
 html body .app .watch-main > .watch-back.back {
   position: absolute;
   top: 10px;
-  inset-inline-start: 10px;
+  /* Over the video it keeps its side in every language, like the player's controls. */
+  left: 10px;
   z-index: 7;
   display: grid;
   place-items: center;
@@ -288,6 +289,7 @@ html body .app .watch-main > .watch-back.back {
   transition: opacity .18s ease;
 }
 html body .app .watch-main > .watch-back.back svg { transform: rotate(180deg); fill: currentColor; }
+html body .app .watch-main:not(:has(> .player.is-embedded)) > .watch-back.back svg { scale: none; }
 /* It comes and goes with the video's own controls. */
 .watch-main:has(> .player.hide) > .watch-back:not(:focus-visible) { opacity: 0; pointer-events: none; }
 .watch-main:has(> .player:is(.theater, .is-native-fullscreen, :fullscreen)) > .watch-back { display: none !important; }
@@ -349,7 +351,7 @@ html body .watch-layout > .watch-details { align-self: start; margin: 0; }
     border-radius: 0;
   }
   .watch-main > .watch-player-skeleton { width: auto; margin-inline: calc(-1 * var(--app-gutter)); border-radius: 0; }
-  html body .app .watch-main > .watch-back.back { top: 6px; inset-inline-start: calc(6px - var(--app-gutter)); width: 44px; min-width: 44px; height: 44px; min-height: 44px; background: none; }
+  html body .app .watch-main > .watch-back.back { top: 6px; left: calc(6px - var(--app-gutter)); width: 44px; min-width: 44px; height: 44px; min-height: 44px; background: none; }
 }
 
 /* ── Player with a mouse: play in the middle, one line at the bottom ── */
