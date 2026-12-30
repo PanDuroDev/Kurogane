@@ -4,8 +4,9 @@
    which look like the Music page's song rows. */
 
 /* ── On a title's page ──────────────────────────────────────────────────── */
-.episodes {
-  margin-top: 32px;
+.episodes,
+.related-anime {
+  margin-top: 24px;
   padding-top: 24px;
   border-top: 1px solid var(--line);
 }
@@ -17,8 +18,7 @@
   margin: 0 0 16px;
 }
 .episodes-toolbar .section-head { align-items: center; gap: 10px; margin: 0; }
-.episodes-toolbar .section-head h2 { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
-:is(.episodes-toolbar, .anime-themes, .watch-side) .count {
+:is(.episodes-toolbar, .anime-themes, .related-anime, .watch-side) .count {
   padding: 2px 8px;
   border: 0;
   border-radius: var(--radius-pill);
@@ -273,7 +273,7 @@ html body .ep-card.is-sidebar .ep-status-toggle:not(.is-watched) {
 /* ── A title with one video ─────────────────────────────────────────────
    One wide row in place of the list: the film or the episode, how far it was
    watched, and its download. */
-html body .episodes.is-single > .section-head { margin: 0 0 12px; }
+html body :is(.episodes.is-single, .related-anime) > .section-head { margin: 0 0 12px; }
 .ep-single {
   display: flex;
   align-items: center;

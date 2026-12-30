@@ -167,7 +167,6 @@
    text is darker: the video tints the page behind it. */
 :root[data-theme="light"] .watch-page { --muted: #4f4f55; --accent-text: #004fa8; }
 :root[data-theme="light"] .watch-details { background: color-mix(in srgb, var(--text) 5%, transparent); }
-:root[data-theme="light"] .watch-details-genres li { background: color-mix(in srgb, var(--text) 7%, transparent); }
 
 .watch-details h2 {
   margin: 0;
@@ -176,35 +175,7 @@
   font-weight: 600;
 }
 
-.watch-details-genres {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.watch-details-genres li {
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--panel);
-  color: var(--muted);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-}
-
-.watch-details-desc {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--font-size-md);
-  line-height: var(--line-height-normal);
-  text-align: start;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
+.watch-details { --synopsis-lines: 4; }
 
 /* On wide layouts the episode panel matches the player column's height, so
    the page no longer scrolls a list that is taller than the video. */
@@ -234,5 +205,5 @@
   .watch-nav .ghost { padding-inline: 10px; font-size: var(--font-size-xs); }
 
   .watch-details { margin-inline: 14px; padding: 14px; }
-  .watch-details-desc { -webkit-line-clamp: 3; }
+  .watch-details { --synopsis-lines: 3; }
 }

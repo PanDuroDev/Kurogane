@@ -7,6 +7,15 @@
 :root { --font-size-page: 1.625rem; --destructive: #ff6961; }
 :root[data-theme="light"] { --destructive: #d70015; }
 
+/* Every shelf and list inside a page opens with the same title. */
+html body :is(.home-page, .catalog-page, .anime-page, .music-page, .downloads-page) :is(.section-head, .music-section-head) h2 {
+  margin: 0;
+  font-size: var(--font-size-section);
+  font-weight: 700;
+  line-height: var(--line-height-tight);
+  letter-spacing: -.015em;
+}
+
 html body .app .music-hero-title h1 { font-size: var(--font-size-page); }
 
 /* One shape for every button with words on it. */
@@ -29,6 +38,7 @@ html body :is(.settings-action, .settings-primary, .file-pick-button, .update-in
     --font-size-base: 1.0625rem;
     --font-size-lg: 1.25rem;
     --font-size-xl: 1.375rem;
+    --font-size-section: 1.25rem;
     --font-size-page: clamp(1.75rem, 8.7vw, 2.125rem);
     --font-size-display: 2.125rem;
   }
@@ -42,11 +52,8 @@ html body :is(.settings-action, .settings-primary, .file-pick-button, .update-in
   :is(.music-row-subtitle, .music-row-album, .music-row-time),
   .music-section-head p,
   .ep-card.is-sidebar :is(.ep-name, .ep-note, .filler-tag) { font-size: var(--font-size-sm); }
-  .home-page .section-head.rail-head h2,
-  .catalog-page .section-head.rail-head h2,
   .library-group-title,
-  .settings-section-heading h2,
-  .music-section-head h2 { font-size: var(--font-size-lg); }
+  .settings-section-heading h2 { font-size: var(--font-size-lg); }
   .music-mini-title { font-size: var(--font-size-sm); }
 
   /* Controls. */

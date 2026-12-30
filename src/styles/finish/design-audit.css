@@ -85,6 +85,12 @@ html body .app[data-shell="phone"] :is(.catalog-page-heading, .library-section-h
   min-height: 44px;
   margin: 8px 0 12px;
 }
+/* What was searched for is the point of the title: it wraps instead of ending
+   in "…", and where it was searched is a smaller line under it. */
+@media (max-width: 600px) {
+  html body .search-page > .section-head h1 { font-size: var(--font-size-2xl); line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
+  .search-page-provider { display: block; margin-block-start: 2px; font-size: var(--font-size-sm); font-weight: 500; letter-spacing: 0; }
+}
 html body .app[data-shell="phone"] .library-heading-copy { align-content: center; min-height: 44px; }
 
 /* On a phone on its side the title gives its space to the page. */
@@ -132,7 +138,7 @@ html body .schedule-intro { margin-top: -8px; }
 }
 
 /* ---------- Anime page ---------- */
-html body .anime-page .anime-back {
+html body .page-back {
   display: inline-grid;
   place-items: center;
   width: 36px;
@@ -144,21 +150,8 @@ html body .anime-page .anime-back {
   background: color-mix(in srgb, var(--text) 9%, transparent);
   color: var(--text);
 }
-html body .anime-page .anime-back:hover { background: color-mix(in srgb, var(--text) 15%, transparent); }
-html body .anime-page .anime-back svg { transform: rotate(180deg); fill: currentColor; }
-html body .anime-extra-meta-source a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 26px;
-  padding: 3px 10px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--text) 9%, transparent);
-  color: var(--muted);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  text-decoration: none;
-}
-html body .anime-extra-meta-source a:hover { color: var(--text); }
+html body .page-back:hover { background: color-mix(in srgb, var(--text) 15%, transparent); }
+html body .page-back svg { transform: rotate(180deg); fill: currentColor; }
 
 /* ---------- Home spotlight on phones: both buttons on one row ---------- */
 @media (max-width: 760px) {

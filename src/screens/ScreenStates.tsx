@@ -1,12 +1,13 @@
 import { BackButton } from "../ui/Button";
 import { t } from "../lib/i18n";
 
-export function AnimeSkeleton() {
+export function AnimeSkeleton({ onBack }: { onBack?: () => void }) {
   return (
     <div className="anime-page" role="status" aria-label={t("Loading anime details")}>
+      {onBack && <BackButton className="page-back" onClick={onBack} />}
       <section className="anime-head">
-        <span className="skeleton-detail-poster" />
         <div className="anime-info">
+          <span className="skeleton-detail-poster" />
           <span className="skeleton-heading wide" />
           <span className="skeleton-meta" />
           <span className="skeleton-copy" />

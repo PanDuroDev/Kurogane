@@ -262,6 +262,8 @@ button.account-saved-row:focus-visible { outline: 2px solid var(--focus-ring); o
   .account-row:not(.is-wide) { flex-wrap: nowrap; gap: 12px; min-height: 48px; padding-block: 2px; }
   /* The label keeps one line, and what is typed starts right after it. */
   .account-row:not(.is-wide) .account-row-label { flex: 0 0 auto; white-space: nowrap; }
+  /* On a page that is one form, everything typed starts at one line. */
+  .account-gate .account-row:not(.is-wide) .account-row-label { min-width: 8.5em; }
   .account-row:not(.is-wide) .account-row-field { flex: 1 1 auto; align-items: center; }
   .account-row:not(.is-wide) .account-input { padding-inline: 0; border-radius: 0; background: none; box-shadow: none; }
   .account-row:not(.is-wide) .account-input.has-reveal { padding-inline-end: 36px; }
@@ -271,6 +273,7 @@ button.account-saved-row:focus-visible { outline: 2px solid var(--focus-ring); o
   .account-row.is-wide :is(.account-row-label, .account-row-field) { flex: 0 0 auto; }
   html body .account-row .account-submit { min-height: 34px; padding-inline: 14px; }
   .account-manage .account-row-end .settings-actions { flex: 1 0 100%; }
+  html body .account-google .settings-action { min-height: 44px; font-size: var(--font-size-md); }
   .account-row-end .settings-action { flex: 1 1 auto; white-space: nowrap; }
   .account-gate { padding-top: 28px; }
   html body .app.app[data-shell] #main-content:has(> .account-gate) { padding-bottom: 0; }

@@ -5,15 +5,10 @@ import { usePersonalLibrary } from "../../lib/use-personal-library";
 import { watchlistAnimeForCard } from "./Catalog";
 import { Icon } from "../../ui/Icon";
 import { Img } from "../Img";
-import { figure, isRtl, t } from "../../lib/i18n";
+import { TitleFacts } from "./TitleInfo";
+import { isRtl, t } from "../../lib/i18n";
 
 const KITSU_IMAGE = /^https:\/\/media\.kitsu\.(app|io)\//;
-const STATUS_LABELS: Record<string, string> = {
-  current: t("Airing"),
-  finished: t("Finished"),
-  upcoming: t("Upcoming"),
-};
-
 /**
  * The large featured title at the top of Home, like the spotlight banner in
  * anime streaming apps: wide artwork, title, a short synopsis and actions.
@@ -39,11 +34,6 @@ export function HomeSpotlight({ items, onOpen }: { items: Card[]; onOpen: (item:
 
   const banner = metadata?.banner && KITSU_IMAGE.test(metadata.banner) ? metadata.banner : null;
   const synopsis = englishOr(metadata?.synopsis, "");
-  const facts = [
-    metadata?.year ? String(metadata.year) : null,
-    metadata?.status ? STATUS_LABELS[metadata.status] ?? null : null,
-    typeof metadata?.score === "number" ? figure(`${(metadata.score / 10).toFixed(1)} / 10`) : null,
-  ].filter((fact): fact is string => Boolean(fact));
 
   return (
     <section className={`home-spotlight${banner ? " has-banner" : ""}`} aria-labelledby="home-spotlight-title"
@@ -67,11 +57,7 @@ export function HomeSpotlight({ items, onOpen }: { items: Card[]; onOpen: (item:
       <div className="home-spotlight-copy">
         <p className="home-spotlight-eyebrow">{t("Spotlight")}</p>
         <h2 id="home-spotlight-title" dir="auto">{item.name}</h2>
-        {facts.length > 0 && (
-          <p className="home-spotlight-facts">
-            {facts.map((fact) => <span key={fact}>{fact}</span>)}
-          </p>
-        )}
+        <TitleFacts metadata={metadata} />
         {synopsis && <p className="home-spotlight-synopsis">{synopsis}</p>}
         <div className="home-spotlight-actions">
           <button className="primary" type="button" onClick={() => onOpen(item)}>

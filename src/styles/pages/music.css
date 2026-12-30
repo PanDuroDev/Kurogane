@@ -41,7 +41,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px 20px;
-  padding-block: 6px 4px;
+  min-height: 48px;
+  margin-block: 24px 8px;
 }
 .music-hero-title { display: flex; align-items: center; gap: 12px; }
 .music-hero-title h1 {
@@ -124,7 +125,6 @@
   gap: 12px;
   padding-block-start: 6px;
 }
-.music-section-head h2 { margin: 10px 0 0; font-size: 21px; font-weight: 750; letter-spacing: -.01em; }
 .music-section-head p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
 /* Headings keep to one line; a long one ends in "…" and the buttons keep their size. */
 /* Columns as wide as the page, not as their longest heading. */
@@ -979,14 +979,14 @@ html:has(.now-playing) #main-content { scrollbar-width: none; }
   .music-row .music-row-time { display: none; }
   .music-hero-title h1 { font-size: 28px; }
   /* The same place as every other page's title. */
-  .app[data-shell="phone"] .music-hero { min-height: 44px; padding-block: 0; margin-top: 8px; }
+  .app[data-shell="phone"] .music-hero { min-height: 44px; margin-block: 8px 4px; }
 }
 
-/* Arabic and English titles share the page's alignment, as in Music. */
+/* Arabic and English titles share the page's alignment, on every card too. */
 .music-row-title,
 .music-row-subtitle,
 .music-row-album,
-.music-tile .card-name,
+.card-name,
 .music-tile-subtitle,
 .music-mini-title,
 .music-mini-subtitle,
@@ -1235,9 +1235,8 @@ html:has(.app[data-shell="phone"]) .now-playing-panel { touch-action: pan-y; }
 /* A grouped list like Watch history: small headings, every list in a card,
    and all pictures and titles on the same two lines down the page. */
 .downloads-page .music-section { gap: 8px; }
-.downloads-page .music-section-head { min-height: 32px; padding: 0 4px; }
+.downloads-page .music-section-head { min-height: 32px; padding: 0; }
 .downloads-page .music-section-head > div:first-child { display: flex; align-items: baseline; gap: 8px; }
-.downloads-page .music-section-head h2 { margin: 0; font-size: var(--font-size-callout); font-weight: 600; }
 .downloads-page .music-section-head p { flex: 0 0 auto; margin: 0; }
 .downloads-page .music-rows {
   overflow: hidden;

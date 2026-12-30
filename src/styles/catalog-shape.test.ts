@@ -47,11 +47,10 @@ describe("catalogue and Anime details corner contracts", () => {
     expectMediaRadius(favoritesCss, ".favorites-page .catalog-card .card-favorite");
   });
 
-  it("rounds Anime details metadata and all three hero actions", () => {
-    expectMediaRadius(animeCss, ".meta > span:first-child");
-    expectMediaRadius(animeCss, ".genre");
-    expectMediaRadius(animeCss, ".anime-actions .primary,");
-    expectMediaRadius(favoritesCss, ".anime-actions .anime-favorite");
+  it("gives the title page's genres and all three actions one round shape", () => {
+    for (const selector of [".title-genres > li", ".anime-actions > button"]) {
+      expect(ruleBody(animeCss, selector)).toContain("border-radius: var(--radius-pill);");
+    }
   });
 
   it("keeps the final catalogue stylesheet after Favorites in the cascade", () => {

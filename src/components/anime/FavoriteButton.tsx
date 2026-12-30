@@ -41,7 +41,7 @@ export default function FavoriteButton({
         {labelled ? (
           <>
             <Icon name="heart" size={16} />
-            <span><span className="action-verb">{isFavorite ? t("Remove from") : t("Add to")} </span>{t("Favorites")}</span>
+            {t("Favorites")}
           </>
         ) : (
           <Icon name="heart" size={20} />

@@ -240,10 +240,14 @@
 
 .pbar i { display: block; height: 100%; background: var(--accent); }
 
+/* Cards are one size on every page: as wide as on Home's shelves. */
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
-  gap: 20px 16px;
+  gap: 16px 12px;
+}
+@media (max-width: 600px) {
+  .grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 138px), 1fr)); gap: 12px; }
 }
 
 .skeleton-grid { pointer-events: none; }
@@ -254,7 +258,7 @@
 .skeleton-line { display: block; width: 76%; height: 9px; border-radius: var(--radius-pill); }
 .skeleton-heading { display: block; width: 132px; height: 17px; border-radius: var(--radius-xs); }
 .skeleton-heading.wide { width: min(280px, 70%); height: 26px; }
-.skeleton-detail-poster { display: block; width: 100%; max-width: 180px; aspect-ratio: 2 / 3; border-radius: var(--radius-media); }
+.skeleton-detail-poster { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: var(--radius-media); }
 .skeleton-meta { display: block; width: min(220px, 70%); height: 14px; border-radius: var(--radius-pill); }
 .skeleton-copy { display: block; width: min(520px, 95%); height: 54px; border-radius: var(--radius-sm); }
 .skeleton-action { display: block; width: 150px; height: 42px; border-radius: var(--radius-pill); }
