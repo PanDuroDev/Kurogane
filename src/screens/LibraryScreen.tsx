@@ -25,9 +25,9 @@ export default function LibraryScreen({ items, onOpen, onOpenTitle }: {
   const inList = (list: "watchlist" | "favorites") => library.entries.filter((entry) => entry.lists.includes(list)).length;
   const counts: Record<string, string> = {
     schedule: t("Upcoming"),
-    history: watched ? countOf(watched, "episode") : "",
-    favorites: inList("favorites") ? countOf(inList("favorites"), "title") : "",
-    watchlist: inList("watchlist") ? countOf(inList("watchlist"), "title") : "",
+    history: countOf(watched, "episode"),
+    favorites: countOf(inList("favorites"), "title"),
+    watchlist: countOf(inList("watchlist"), "title"),
     downloads: downloads ? countOf(downloads, "video") : "",
   };
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Player from "../components/player/Player";
 import EpisodeCard, { episodeTitle } from "../components/anime/EpisodeCard";
 import EpisodeDownloadButton from "../components/anime/EpisodeDownloadButton";
+import { Synopsis, TitleFacts, TitleGenres } from "../components/anime/TitleInfo";
 import { Icon } from "../ui/Icon";
 import { canMove } from "../lib/motion";
 import { readProgress, setEpisodeManualWatched, type Anime } from "../lib/api";
@@ -15,7 +16,7 @@ import { WatchSkeleton } from "./ScreenStates";
 import { useAnimeRequest } from "./useAnimeRequest";
 import { englishDescription, englishGenres, westernDigits } from "../lib/english-text";
 import { providerDefinition } from "../lib/provider-definitions";
-import { said, t } from "../lib/i18n";
+import { t } from "../lib/i18n";
 
 
 const normalizeEpisodeNumberQuery = (query: string) => westernDigits(query).trim();
@@ -24,16 +25,13 @@ const normalizeEpisodeNumberQuery = (query: string) => westernDigits(query).trim
 function WatchDetails({ data, heading }: { data: Anime; heading: string }) {
   const description = englishDescription(data.description, data.metadata?.synopsis, data.provider);
   const genres = englishGenres(data.genres, data.provider);
-  if (!description && genres.length === 0) return null;
+  if (!description && genres.length === 0 && !data.metadata) return null;
   return (
     <section className="watch-details" aria-labelledby="watch-details-heading">
       <h2 id="watch-details-heading">{heading}</h2>
-      {genres.length > 0 && (
-        <ul className="watch-details-genres" aria-label={t("Genres")}>
-          {genres.map((genre) => <li key={genre} dir="auto">{said(genre)}</li>)}
-        </ul>
-      )}
-      {description && <p className="watch-details-desc" dir="auto">{description}</p>}
+      <TitleFacts metadata={data.metadata} />
+      <TitleGenres genres={genres} />
+      {description && <Synopsis text={description} />}
     </section>
   );
 }

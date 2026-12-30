@@ -83,7 +83,7 @@ html body .home-spotlight-dots > button[aria-current]::before { width: 18px; bac
 
 @media (max-width: 600px) {
   /* The page reaches the screen's edges, so a picture can too. */
-  html body .app[data-shell="phone"] #main-content:has(> .home-page, > .watch-page) {
+  html body .app[data-shell="phone"] #main-content:has(> .home-page, > .watch-page, > .anime-page, > .music-page) {
     margin-inline: calc(-1 * var(--app-gutter));
     padding-inline: var(--app-gutter);
   }
@@ -127,7 +127,7 @@ html body .home-spotlight-dots > button[aria-current]::before { width: 18px; bac
   .home-page .home-spotlight .home-spotlight-copy { justify-items: center; width: 100%; }
   .home-page .home-spotlight :is(.home-spotlight-eyebrow, .home-spotlight-synopsis) { display: none; }
   .home-page .home-spotlight h2 { width: 100%; text-align: center; }
-  .home-page .home-spotlight .home-spotlight-facts { justify-content: center; }
+  .home-page .home-spotlight .title-facts { justify-content: center; margin-inline-end: -16px; }
   html body .home-page .home-spotlight .home-spotlight-actions { width: 100%; }
   html body .home-page .home-spotlight .home-spotlight-actions > .primary { flex: 1 1 auto; }
   .home-spotlight-dots { position: static; }
@@ -137,8 +137,8 @@ html body .home-spotlight-dots > button[aria-current]::before { width: 18px; bac
       linear-gradient(to top, var(--bg) 0, color-mix(in srgb, var(--bg) 78%, transparent) 26%, transparent 62%);
   }
   /* The gradient ends in the page's colour, so the words follow the theme. */
-  :root[data-theme="light"] .home-page .home-spotlight :is(h2, .home-spotlight-facts span) { color: var(--text); }
-  :root[data-theme="light"] .home-page .home-spotlight :is(.home-spotlight-facts span, .ghost) { background: color-mix(in srgb, var(--text) 12%, transparent); }
+  :root[data-theme="light"] .home-page .home-spotlight :is(h2, .title-facts) { color: var(--text); }
+  :root[data-theme="light"] .home-page .home-spotlight .ghost { background: color-mix(in srgb, var(--text) 12%, transparent); }
   :root[data-theme="light"] .home-page .home-spotlight .ghost { color: var(--text); }
   :root[data-theme="light"] .home-spotlight-dots > button::before { background: color-mix(in srgb, var(--text) 40%, transparent); }
   :root[data-theme="light"] .home-spotlight-dots > button[aria-current]::before { background: var(--text); }
@@ -189,81 +189,6 @@ html body .home-page .rail.is-wide .poster-caption .badge {
 }
 @media (max-width: 600px) {
   .rail.is-wide .rail-item { flex-basis: 61vw; width: 61vw; }
-}
-
-/* ── Title page: the title beside its episodes ──────────────────────── */
-.anime-page .ep-card.is-sidebar .ep-thumb { flex-basis: 124px; }
-
-/* Play on a line of its own, and the lists under it: a picture over a word. */
-html body .anime-page .anime-head.is-spotlight .anime-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-html body .anime-page .anime-head.is-spotlight .anime-actions > .primary { grid-column: 1 / -1; min-height: 46px; }
-html body .anime-page .anime-head.anime-head.anime-head .anime-actions > :is(.watchlist-toggle, .anime-favorite):not(#__overlay) {
-  flex-direction: column;
-  gap: 5px;
-  min-height: 60px;
-  border-radius: var(--radius-card);
-  font-size: var(--font-size-sm);
-}
-html body .anime-page .anime-head.anime-head.anime-head .anime-actions > :is(.watchlist-toggle, .anime-favorite) > svg { width: 20px; height: 20px; }
-
-/* One video and no list beside it: the box is wide, its buttons are not. */
-@media (min-width: 601px) {
-  html body .anime-page:not(:has(> .episodes:not(.is-single))) .anime-head.is-spotlight .anime-actions { max-width: 460px; }
-}
-@container anime-content (min-width: 900px) {
-  .anime-page > .episodes:not(.is-single) { margin: 0; }
-}
-@media (min-width: 1100px) and (min-height: 481px) {
-  .anime-page:has(> .episodes:not(.is-single)) {
-    display: grid;
-    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
-    column-gap: 28px;
-  }
-  .anime-page:has(> .episodes:not(.is-single)) > * { grid-column: 1 / -1; min-width: 0; }
-  .anime-page:has(> .episodes:not(.is-single)) > .anime-head { grid-column: 1; margin: 0; }
-  /* As tall as the title beside it; the list scrolls inside. */
-  html body .anime-page > .episodes:not(.is-single) {
-    display: flex;
-    flex-direction: column;
-    grid-column: 2;
-    min-height: 640px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    contain: size;
-  }
-  .anime-page > .episodes:not(.is-single) > .ep-grid {
-    flex: 1 1 0;
-    grid-template-columns: minmax(0, 1fr);
-    min-height: 0;
-    overflow: hidden auto;
-    overscroll-behavior: contain;
-  }
-  html body .anime-page:has(> .episodes:not(.is-single)) > .anime-head.is-spotlight {
-    grid-template-columns: minmax(120px, 34%) minmax(0, 1fr);
-    grid-template-rows: 1fr auto auto auto auto;
-    grid-template-areas:
-      "poster title"
-      "poster meta"
-      "actions actions"
-      "desc desc"
-      "facts facts";
-    align-content: start;
-    min-height: 640px;
-  }
-  html body .anime-page:has(> .episodes:not(.is-single)) > .anime-head.is-spotlight h1 { font-size: clamp(22px, 2vw, 30px); }
-  .anime-page:has(> .episodes:not(.is-single)) > .anime-head.is-spotlight .anime-extra-meta .anime-extra-meta-item { flex-basis: 30%; }
-  .anime-page:has(> .episodes:not(.is-single)) > .anime-head.is-spotlight .desc { -webkit-line-clamp: 8; line-clamp: 8; }
-}
-@media (max-width: 600px) {
-  html body .anime-page .anime-head.is-spotlight {
-    grid-template-areas:
-      "poster title"
-      "poster meta"
-      "actions actions"
-      "desc desc"
-      "facts facts";
-  }
 }
 
 /* ── Watch page: the video first, then what it is and where to go ───── */
@@ -385,6 +310,30 @@ html body .watch-layout > .watch-details { align-self: start; margin: 0; }
   .player .controls :is(.seek-back, .seek-forward) svg { width: 26px; height: 26px; }
   .player .controls .seek-back { transform: translateX(-92px); }
   .player .controls .seek-forward { transform: translateX(92px); }
+}
+
+/* ── Browse on a phone: the filters in one row and no box, so results
+   start sooner ──────────────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  html body .browse-page .browse-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+    gap: 8px;
+    margin-block-start: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+  }
+  html body .browse-page .browse-filters > .ghost { grid-column: 1 / -1; }
+  .browse-page .browse-filter { min-width: 0; }
+  /* "All genres" already says what it is; screen readers get the name. */
+  .browse-page .browse-filter > span:first-child { display: none; }
+  html body .browse-page .browse-filter .browse-select-trigger { gap: 2px; padding-inline: 12px 6px; font-size: var(--font-size-sm); }
+}
+
+@media (max-width: 359px) {
+  /* Two in a row there, and the odd one takes the next. */
+  .browse-page .browse-filter:nth-of-type(odd):last-of-type { grid-column: 1 / -1; }
 }
 
 /* ── Library: Downloads first, then the lists as tiles ──────────────── */

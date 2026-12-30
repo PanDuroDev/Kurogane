@@ -1,4 +1,8 @@
-/* ---------- Anime details and episode catalogue ---------- */
+/* ---------- A title's page ----------
+   What someone deciding what to watch reads, in this order: the name, the
+   facts (score, length, season, whether it is still airing), what it is like,
+   Play, and the story. Who made it and where the facts come from are last.
+   Everything about the head of the page is here; episodes.css has the lists. */
 
 .anime-page {
   min-width: 0;
@@ -6,290 +10,304 @@
   container-type: inline-size;
 }
 
+/* White words on the darkened artwork, in both themes. */
 .anime-head {
+  --text: #fff;
+  --muted: rgba(255, 255, 255, .74);
+  --head-fill: rgba(255, 255, 255, .14);
+  --head-fill-hover: rgba(255, 255, 255, .24);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: var(--radius-surface);
+  background: #111;
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--text);
+}
+/* Placed one by one, so a narrow page can put Play before the genres. Only
+   columns have a gap: a title without a story or genres leaves no hole. */
+.anime-info {
   display: grid;
-  border: 1px solid var(--line);
+  grid-template-columns: clamp(92px, 29cqi, 132px) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "poster title"
+    "poster facts"
+    "actions actions"
+    "desc desc"
+    "genres genres"
+    "credits credits";
+  column-gap: 16px;
+  align-items: start;
+  padding: 20px;
 }
 
-.poster-lg {
+.anime-head-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+.anime-head-art > img,
+.anime-head-art .anime-head-blur {
   display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.anime-head-art .anime-head-blur { filter: blur(42px) saturate(1.5); transform: scale(1.35); }
+/* The same shade across, so words read as well at either end of a line. */
+.anime-head-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, .5), rgba(0, 0, 0, .74) 60%);
+}
+
+.poster-lg,
+.anime-info > .skeleton-detail-poster {
+  grid-area: poster;
+  display: block;
+  width: 100%;
   height: auto;
   aspect-ratio: 2 / 3;
+  border-radius: var(--radius-media);
+}
+.poster-lg {
   object-fit: cover;
+  background: var(--soft);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .12);
 }
 .image-fallback.poster-lg {
   display: grid;
   object-fit: initial;
+  background: linear-gradient(145deg, #262626, #111 72%);
 }
 
-.anime-info { display: flex; flex-direction: column; min-width: 0; }
-
-.anime-info h1 { margin: 0; }
-
-.meta { display: flex; flex-wrap: wrap; align-items: center; }
-
-.anime-extra-meta {
-  flex-wrap: wrap;
-  align-items: stretch;
-}
-
-.anime-extra-meta-item {
-  display: grid;
-}
-
-.anime-extra-meta-item dt {
-  color: var(--muted);
-  line-height: 1.2;
-}
-
-.anime-extra-meta-item dd {
+.anime-head h1 {
+  grid-area: title;
   margin: 0;
-  color: var(--text);
-  font-weight: 600;
-}
-
-.anime-extra-meta-source {
-  display: flex;
-  align-items: center;
-  padding-inline: 2px;
-  color: var(--muted);
-}
-
-.anime-extra-meta-source a {
-  text-decoration-color: var(--line-strong);
-  text-underline-offset: 3px;
-}
-
-.desc {
-  margin: 0;
-  color: var(--muted);
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-}
-
-.anime-actions { display: flex; flex-wrap: wrap; align-items: center; margin-top: auto; }
-.related-anime > .section-head { margin-bottom: 12px; }
-/* RustPath-inspired anime details, episode browsing and related titles.
-   Keep all existing data, navigation and playback behavior in the React components. */
-
-.anime-head {
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(18px, 2.4vw, 30px);
-  margin: 8px 0 0;
-  padding: clamp(18px, 2.6vw, 28px);
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: none;
-}
-
-/* Split artwork and details only when the actual details region can support both. */
-@container anime-content (min-width: 640px) {
-  .anime-head {
-    grid-template-columns: 180px minmax(0, 1fr);
-  }
-}
-
-.poster-lg {
-  width: min(100%, 180px);
-  max-width: 180px;
-  max-height: none;
-  justify-self: start;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-media);
-  background: var(--soft);
-}
-
-.image-fallback.poster-lg {
-  background: linear-gradient(145deg, #262626, #111111 72%);
-}
-
-.anime-info {
-  justify-content: center;
-  gap: 14px;
-}
-
-.anime-info h1 {
-  font-size: clamp(24px, 3vw, 34px);
+  font-size: clamp(20px, 6cqi, 28px);
   font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.025em;
+  line-height: 1.16;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+  /* An Arabic name stays beside the poster on an English page. */
+  text-align: -webkit-match-parent; text-align: match-parent;
 }
+/* A sentence for a name: smaller, so it does not push Play off the screen. */
+.anime-head h1.is-long { font-size: clamp(17px, 4.6cqi, 22px); line-height: 1.24; letter-spacing: -.01em; }
 
-.meta {
-  gap: 7px;
-  color: var(--muted);
-  font-size: var(--font-size-xs);
-}
-
-.meta > span:first-child {
-  display: inline-flex;
-  min-height: 27px;
-  align-items: center;
-  padding: 3px 9px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-media);
-  background: var(--surface-raised);
-  color: var(--text);
-  font-size: var(--font-size-xs);
+/* Score, length, season and status: one line of plain words. */
+.title-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-sm);
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
+/* The dot sits before a fact, and out of sight where a line begins. */
+.title-facts { overflow: hidden; }
+.title-facts > li { margin-inline: -16px 16px; }
+.title-facts > li::before { display: inline-block; width: 16px; content: "·"; text-align: center; opacity: .6; }
+.title-facts > .title-score { margin-inline-start: 0; }
+.title-facts > .title-score::before { width: auto; margin-inline-end: 4px; content: "★"; color: #ffcc00; opacity: 1; }
+.anime-head .title-facts { grid-area: facts; margin-block-start: 8px; }
 
-.genre {
-  display: inline-flex;
-  min-height: 27px;
-  align-items: center;
-  padding: 3px 9px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-media);
-  background: var(--panel);
+/* Beside each other and quieter than the facts. */
+.title-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.title-genres > li {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
   color: var(--text);
   font-size: var(--font-size-xs);
   font-weight: 500;
-  line-height: 1.25;
-}
-
-.anime-extra-meta {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
-  margin: 12px 0 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-}
-
-.anime-extra-meta-item {
-  min-width: 0;
-  gap: 4px;
-  padding: 10px 12px;
-  border: 0;
-  border-block-end: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: transparent;
-}
-
-.anime-extra-meta-item dd {
-  font-size: var(--font-size-sm);
   line-height: 1.45;
 }
+.anime-head .title-genres { grid-area: genres; margin-block-start: 12px; }
 
-.anime-extra-meta-source {
-  grid-column: 1 / -1;
-  padding: 10px 12px;
-  font-size: var(--font-size-xs);
+/* The story, cut to a few lines with a way to read the rest. */
+.synopsis { min-width: 0; max-width: 90ch; font-size: var(--font-size-md); line-height: 1.55; }
+.synopsis > p { margin: 0; color: color-mix(in srgb, var(--text) 86%, transparent); text-align: start; }
+.synopsis > p:not(.is-open) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--synopsis-lines, 3);
+  line-clamp: var(--synopsis-lines, 3);
 }
-
-@media (max-width: 600px) {
-  .anime-extra-meta {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .anime-extra-meta-item {
-    min-width: 0;
-    padding: 8px 10px;
-  }
-
-  .anime-extra-meta-source {
-    grid-column: 1 / -1;
-    padding: 8px 10px;
-  }
+.synopsis-more {
+  position: relative;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
 }
+.synopsis-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.synopsis-more:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-xs); }
+/* A finger needs more room than the word. */
+.synopsis-more::after { content: ""; position: absolute; inset: -8px -16px; }
+.anime-head .synopsis { grid-area: desc; margin-block-start: 14px; }
 
-.desc {
-  max-width: 82ch;
-  font-size: var(--font-size-md);
-  line-height: 1.85;
-  -webkit-line-clamp: 4;
-}
-
+/* Play, then the two lists. */
 .anime-actions {
+  grid-area: actions;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+  margin-block-start: 16px;
 }
+html body .anime-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  white-space: nowrap;
+}
+html body .anime-actions > .primary { grid-column: 1 / -1; }
+html body .anime-actions > :not(.primary) {
+  background: var(--head-fill);
+  color: var(--text);
+  transition: background-color var(--motion-fast) ease, transform var(--motion-fast) ease;
+}
+html body .anime-actions > :not(.primary):hover { background: var(--head-fill-hover); }
+html body .anime-actions > .watchlist-toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 38%, var(--head-fill)); }
+html body .anime-actions > .anime-favorite[aria-pressed="true"] { background: color-mix(in srgb, #ff375f 30%, var(--head-fill)); }
+.anime-actions > .anime-favorite[aria-pressed="true"] > svg { color: #ff375f; }
+html body .anime-actions > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-.anime-actions .primary,
-.anime-actions .ghost {
-  min-height: 42px;
-  padding: 8px 14px;
-  border-radius: var(--radius-media);
+/* Who made it, and where these facts come from. */
+.anime-credits {
+  grid-area: credits;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-block-start: 12px;
+  color: var(--muted);
   font-size: var(--font-size-sm);
 }
+.anime-credits a { position: relative; color: inherit; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+.anime-credits a:hover { color: var(--text); }
+.anime-credits a::after { content: ""; position: absolute; inset: -12px -8px; }
 
-.anime-actions .primary {
-  border: 1px solid var(--accent);
-}
+/* The same places while the page loads. */
+.anime-info > .skeleton-heading { grid-area: title; }
+.anime-info > .skeleton-meta { grid-area: facts; margin-block-start: 12px; }
+.anime-info > .skeleton-copy { grid-area: desc; margin-block-start: 14px; }
+.anime-info > .skeleton-action { grid-area: actions; width: 100%; height: 44px; margin-block-start: 16px; }
 
-.anime-actions .ghost {
-  border-color: var(--line);
-  background: transparent;
-  color: var(--text-2, var(--muted));
-}
-
-.anime-actions .ghost:hover:not(:disabled) {
-  border-color: var(--line-strong);
-  background: var(--surface-2, var(--soft));
-  color: var(--text);
-}
-
-.watchlist-toggle[aria-pressed="true"] {
-  border-color: var(--line-strong);
-  background: var(--accent-surface);
-  color: var(--text);
-}
-
-.related-anime > .section-head h2 {
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.related-anime > .section-head .count {
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: var(--font-size-2xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.related-anime {
-  margin-top: 36px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-}
-
-.related-anime > .section-head {
-  align-items: center;
-  margin: 0 0 12px;
-}
-
-@media (hover: none), (pointer: coarse) {
-  .anime-actions .primary,
-  .anime-actions .ghost {
-    min-height: 48px;
-  }
-}
-
-
-/* These higher-specificity container rules intentionally supersede legacy viewport rules. */
-@container anime-content (max-width: 639px) {
-  .anime-page .anime-head {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
+/* Room beside the poster for everything. */
 @container anime-content (min-width: 640px) {
-  .anime-page .anime-head {
-    grid-template-columns: 180px minmax(0, 1fr);
+  .anime-info {
+    --synopsis-lines: 4;
+    grid-template-columns: clamp(150px, 21cqi, 260px) minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) 1fr;
+    grid-template-areas:
+      "poster title"
+      "poster facts"
+      "poster genres"
+      "poster actions"
+      "poster desc"
+      "poster credits";
+    column-gap: 28px;
+    padding: 28px;
+  }
+  .anime-head h1 { font-size: clamp(26px, 3cqi, 40px); line-height: 1.12; text-wrap: balance; }
+  .anime-head h1.is-long { font-size: clamp(20px, 2.1cqi, 28px); line-height: 1.2; }
+  .anime-actions { grid-template-columns: minmax(0, 240px) auto auto; justify-content: start; }
+  html body .anime-actions > .primary { grid-column: auto; }
+  .anime-info > .skeleton-action { width: 240px; }
+}
+
+/* ── The title beside its episodes ──────────────────────────────────── */
+.anime-page .ep-card.is-sidebar .ep-thumb { flex-basis: 124px; }
+@media (min-width: 1100px) and (min-height: 481px) {
+  .anime-page:has(> .episodes:not(.is-single)) {
+    display: grid;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    column-gap: 28px;
+  }
+  .anime-page:has(> .episodes:not(.is-single)) > * { grid-column: 1 / -1; min-width: 0; }
+  .anime-page:has(> .episodes:not(.is-single)) > .anime-head { grid-column: 1; }
+  .anime-page:has(> .episodes:not(.is-single)) .anime-info {
+    --synopsis-lines: 7;
+    grid-template-columns: clamp(140px, 34%, 250px) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "poster title"
+      "poster facts"
+      "poster genres"
+      "actions actions"
+      "desc desc"
+      "credits credits";
+    column-gap: 22px;
+    padding: 24px;
+  }
+  .anime-page:has(> .episodes:not(.is-single)) h1 { font-size: clamp(24px, 2vw, 34px); }
+  .anime-page:has(> .episodes:not(.is-single)) h1.is-long { font-size: clamp(18px, 1.4vw, 24px); }
+  .anime-page:has(> .episodes:not(.is-single)) .anime-actions { grid-template-columns: minmax(0, 1fr) auto auto; justify-content: stretch; }
+  .anime-page:has(> .episodes:not(.is-single)) .skeleton-action { width: 100%; }
+  /* As tall as the title beside it; the list scrolls inside. */
+  html body .anime-page > .episodes:not(.is-single) {
+    display: flex;
+    flex-direction: column;
+    grid-column: 2;
+    min-height: 560px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    contain: size;
+  }
+  .anime-page > .episodes:not(.is-single) > .ep-grid {
+    flex: 1 1 0;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
   }
 }
 
-.anime-page .skeleton-detail-poster {
-  max-width: 180px;
+/* ── Phones: the artwork behind the top of the page, no box ─────────── */
+@media (max-width: 600px) {
+  .app[data-shell="phone"] .anime-head {
+    --text: inherit;
+    --muted: inherit;
+    --head-fill: color-mix(in srgb, var(--text) 11%, transparent);
+    --head-fill-hover: color-mix(in srgb, var(--text) 18%, transparent);
+    overflow: visible;
+    margin: calc(-1 * var(--bar-height) - env(safe-area-inset-top, 0px) - 8px) calc(-1 * var(--app-gutter)) 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .app[data-shell="phone"] .anime-info { padding: calc(var(--bar-height) + env(safe-area-inset-top, 0px) + 16px) var(--app-gutter) 0; }
+  .app[data-shell="phone"] .anime-head-art { inset-block-end: auto; height: 340px; }
+  .app[data-shell="phone"] .anime-head-art::after {
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 42%, transparent), color-mix(in srgb, var(--bg) 74%, transparent) 40%, var(--bg));
+  }
 }
-
-.anime-page .anime-info h1 {
-  font-size: clamp(24px, 3vw, 34px);
+@media (max-height: 480px) and (min-width: 601px) {
+  .anime-page .anime-info { --synopsis-lines: 2; grid-template-columns: 120px minmax(0, 1fr); padding: 16px 20px; }
 }

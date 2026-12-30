@@ -16,6 +16,7 @@ import { AnimeSkeleton } from "./ScreenStates";
 import { useAnimeRequest } from "./useAnimeRequest";
 import { englishDescription, englishGenres } from "../lib/english-text";
 import FavoriteButton from "../components/anime/FavoriteButton";
+import { metadataLabel, Synopsis, TitleFacts, TitleGenres } from "../components/anime/TitleInfo";
 import { Select } from "../ui/Select";
 import { canonicalWorkIdFromMetadata } from "../lib/media-identity";
 import { knownProvider, providerDefinition } from "../lib/provider-definitions";
@@ -23,17 +24,6 @@ import { DEFAULT_PROVIDER_ID } from "../lib/provider-selection";
 import { movieEpisode, progressIdentityFor } from "../lib/title-video";
 import AnimeThemes from "../components/music/AnimeThemes";
 import { countOf, said, t } from "../lib/i18n";
-
-const metadataStatusLabels: Record<string, string> = {
-  current: t("Currently Airing"),
-  finished: t("Finished"),
-  upcoming: t("Upcoming"),
-  unreleased: t("Unreleased"),
-  tba: t("To Be Announced"),
-};
-
-const formatMetadataLabel = (value: string) =>
-  value.replace(/[-_]+/g, " ").replace(/\b\w/g, (character) => character.toUpperCase());
 
 export type AnimeScreenProps = {
   url: string;
@@ -132,8 +122,8 @@ export default function AnimeScreen({
 
   if (!data || data.url !== url) {
     return state.status === "error"
-      ? <ErrorState message={state.message} onRetry={retry} />
-      : <AnimeSkeleton />;
+      ? <>{onBack && <BackButton className="page-back" onClick={onBack} />}<ErrorState message={state.message} onRetry={retry} /></>
+      : <AnimeSkeleton onBack={onBack} />;
   }
 
   const movie = movieEpisode(data);
@@ -154,48 +144,41 @@ export default function AnimeScreen({
   const next = nextEpisode?.number ?? 1;
   const metadata = data.metadata;
   const description = englishDescription(data.description, metadata?.synopsis, data.provider);
-  const seasonLabel = metadata?.season ? formatMetadataLabel(metadata.season) : null;
-  const statusLabel = metadata?.status
-    ? metadataStatusLabels[metadata.status.toLowerCase()] ?? formatMetadataLabel(metadata.status)
-    : null;
   const banner = metadata?.banner && /^https:\/\/media\.kitsu\.(app|io)\//.test(metadata.banner)
     ? metadata.banner
     : null;
-  const sourceName = metadata?.provider ? formatMetadataLabel(metadata.provider) : null;
+  const sourceName = metadata?.provider ? metadataLabel(metadata.provider) : null;
   const sourceUrl =
     metadata?.provider === "kitsu" && metadata.providerId
       ? `https://kitsu.io/anime/${encodeURIComponent(metadata.providerId)}`
       : null;
 
+  const studio = metadata?.studio?.trim();
+  const inWatchlist = library.has("watchlist", libraryItem!);
+
   return (
     <div className="anime-page">
       {onBack && (
-        <BackButton className="anime-back" onClick={onBack} />
+        <BackButton className="page-back" onClick={onBack} />
       )}
-      <section className={`anime-head is-spotlight${banner ? " has-banner" : ""}`} aria-labelledby="anime-heading">
+      <section className="anime-head" aria-labelledby="anime-heading">
         <div className="anime-head-art" aria-hidden="true">
           {banner
             ? <img src={banner} alt="" referrerPolicy="no-referrer" />
             : <Img src={data.image} fallbackSrc={metadata?.poster} className="anime-head-blur" />}
         </div>
-        <Img className="poster-lg" src={data.image} fallbackSrc={metadata?.poster} alt={t("Poster for {name}", { name: data.name })} />
         <div className="anime-info">
-          <h1 id="anime-heading" dir="auto">{data.name}</h1>
-          <div className="meta">
-            <span>
-              {mediaKind === "movie"
-                ? t("Movie")
-                : mediaKind === "series" && seasons.length > 0
-                  ? countOf(seasons.length, "season")
-                  : countOf(data.episodes.length, "episode")}
-            </span>
-            {englishGenres(data.genres, data.provider).map((genre) => (
-              <span className="genre" key={genre} dir="auto">
-                {said(genre)}
-              </span>
-            ))}
-          </div>
-          {description && <p className="desc" dir="auto">{description}</p>}
+          <Img className="poster-lg" src={data.image} fallbackSrc={metadata?.poster} alt={t("Poster for {name}", { name: data.name })} />
+          <h1 id="anime-heading" className={data.name.length > 60 ? "is-long" : undefined} dir="auto">{data.name}</h1>
+          <TitleFacts
+            metadata={metadata}
+            length={mediaKind === "movie"
+              ? t("Movie")
+              : mediaKind === "series" && seasons.length > 0
+                ? countOf(seasons.length, "season")
+                : countOf(data.episodes.length, "episode")}
+          />
+          <TitleGenres genres={englishGenres(data.genres, data.provider)} />
           <div className="anime-actions">
             {mediaKind === "movie" ? (
               <button
@@ -227,13 +210,15 @@ export default function AnimeScreen({
             <button
               className="ghost watchlist-toggle"
               type="button"
-              aria-pressed={library.has("watchlist", libraryItem!)}
-              onClick={() => library.has("watchlist", libraryItem!)
+              aria-pressed={inWatchlist}
+              aria-label={inWatchlist ? t("Remove from Watchlist") : t("Add to Watchlist")}
+              title={inWatchlist ? t("Remove from Watchlist") : t("Add to Watchlist")}
+              onClick={() => inWatchlist
                 ? library.remove("watchlist", libraryItem!)
                 : library.add("watchlist", libraryItem!)}
             >
-              <Icon name={library.has("watchlist", libraryItem!) ? "check" : "plus"} size={16} />
-              <span><span className="action-verb">{library.has("watchlist", libraryItem!) ? t("Remove from") : t("Add to")} </span>{t("Watchlist")}</span>
+              <Icon name={inWatchlist ? "check" : "plus"} size={16} />
+              {t("Watchlist")}
             </button>
             <FavoriteButton
               anime={libraryItem!}
@@ -241,19 +226,15 @@ export default function AnimeScreen({
               labelled
             />
           </div>
+          {description && <Synopsis text={description} />}
+          {(studio || (sourceName && sourceUrl)) && (
+            <div className="anime-credits" role="group" aria-label={isAnime ? t("Additional anime metadata") : t("Additional title metadata")}>
+              {studio && <span>{t("Studio: {studio}", { studio })}</span>}
+              {sourceName && sourceUrl && <a href={sourceUrl} target="_blank" rel="noreferrer">{t("Source: {sourceName}", { sourceName })}</a>}
+            </div>
+          )}
         </div>
-        {metadata && (
-          <dl className="anime-extra-meta" aria-label={isAnime ? t("Additional anime metadata") : t("Additional title metadata")}>
-            {typeof metadata.year === "number" && <div className="anime-extra-meta-item"><dt>{t("Year")}</dt><dd>{metadata.year}</dd></div>}
-            {metadata.season && <div className="anime-extra-meta-item"><dt>{t("Season")}</dt><dd>{seasonLabel && said(seasonLabel)}</dd></div>}
-            {metadata.studio?.trim() && <div className="anime-extra-meta-item"><dt>{t("Studio")}</dt><dd>{metadata.studio}</dd></div>}
-            {statusLabel && <div className="anime-extra-meta-item"><dt>{t("Status")}</dt><dd>{said(statusLabel)}</dd></div>}
-            {typeof metadata.score === "number" && Number.isFinite(metadata.score) && <div className="anime-extra-meta-item"><dt>{t("Score")}</dt><dd>{(metadata.score / 10).toFixed(1)} / 10</dd></div>}
-            {sourceName && sourceUrl && <div className="anime-extra-meta-source"><a href={sourceUrl} target="_blank" rel="noreferrer">{t("Source: {sourceName}", { sourceName })}</a></div>}
-          </dl>
-        )}
       </section>
-
 
       {only ? (
       <section className="episodes is-single" aria-labelledby="episodes-heading">

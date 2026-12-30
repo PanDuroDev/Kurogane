@@ -880,7 +880,7 @@ it("opens Library as a page on phones, and its lists lead back to it", async () 
   const library = (await screen.findByRole("heading", { name: "Library" })).closest("section")!;
   expect(window.location.pathname).toBe("/library");
   expect(within(library).getAllByRole("button").map((button) => button.textContent))
-    .toEqual(["ScheduleUpcoming", "History", "Favorites", "Watchlist", "Downloads"]);
+    .toEqual(["ScheduleUpcoming", "History0 episodes", "Favorites0 titles", "Watchlist0 titles", "Downloads"]);
 
   await user.click(within(library).getByRole("button", { name: "History" }));
   expect(await screen.findByRole("heading", { name: "Watch history" })).toBeTruthy();

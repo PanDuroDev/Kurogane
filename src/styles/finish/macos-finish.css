@@ -73,13 +73,6 @@ input[type="file"]::file-selector-button:hover { background: var(--line-strong);
   border-radius: var(--radius-card);
 }
 
-/* ---------- Small labels in sentence case, like macOS ---------- */
-.anime-extra-meta-item dt {
-  font-size: var(--font-size-2xs);
-  letter-spacing: 0;
-  text-transform: none;
-}
-
 /* ---------- Watchlist entries: the same card surface as the rest of the app ---------- */
 .watchlist-entry {
   border: 0;
@@ -148,56 +141,6 @@ html body .app.app:is([data-tauri-windows="true"][data-shell="rail"], [data-shel
 }
 .avatar-poster-choice > .image-fallback .image-fallback-label { display: none; }
 .avatar-poster-choice:disabled { opacity: .55; cursor: progress; }
-
-/* ---------- Watchlist and Favorites actions on the title page ----------
-   Frosted glass buttons with an icon, like the Spotlight's secondary action.
-   When active they take a coloured tint instead of only a coloured label. */
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .watchlist-toggle,
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, .14);
-  box-shadow: inset 0 0 0 .5px rgba(255, 255, 255, .22);
-  color: #fff;
-  font-size: var(--font-size-md);
-  font-weight: 600;
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  transition: background-color var(--motion-fast) ease, transform var(--motion-fast) ease, color var(--motion-fast) ease;
-}
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite > svg { width: 16px; height: 16px; }
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .watchlist-toggle:hover:not(:disabled),
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite:hover:not(:disabled) {
-  border: 0;
-  background: rgba(255, 255, 255, .24);
-  color: #fff;
-}
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .watchlist-toggle[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent) 34%, rgba(255, 255, 255, .08));
-  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--accent) 70%, transparent);
-  color: #fff;
-}
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite[aria-pressed="true"] {
-  background: rgba(255, 55, 95, .26);
-  box-shadow: inset 0 0 0 .5px rgba(255, 55, 95, .6);
-  color: #fff;
-}
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite[aria-pressed="true"] > svg { color: #ff375f; }
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .watchlist-toggle[aria-pressed="true"]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 44%, rgba(255, 255, 255, .08));
-}
-.anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite[aria-pressed="true"]:hover:not(:disabled) {
-  background: rgba(255, 55, 95, .34);
-}
-@media (pointer: coarse) {
-  .anime-page .anime-head.anime-head.anime-head .anime-actions > .watchlist-toggle,
-  .anime-page .anime-head.anime-head.anime-head .anime-actions > .anime-favorite { min-height: 44px; }
-}
 
 /* ---------- Card overlay actions (Favorite, Watchlist, Remove) ----------
    Round frosted buttons with icons, like iOS media overlays, instead of
@@ -1416,6 +1359,8 @@ html body .card-sources button.card-source.is-primary {
   background: var(--surface-raised);
   color: var(--text, #fff);
 }
+/* One provider only: a word under the card, not a button that repeats it. */
+html body .card-sources button.card-source:only-child:not(:hover, :focus-visible) { padding-inline: 2px; background: none; color: var(--muted); }
 html body .card-sources button.card-source:is(:hover, :focus-visible) {
   border-color: var(--accent);
   background: var(--accent-fill);

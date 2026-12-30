@@ -140,15 +140,7 @@ html body .app[data-shell="phone"][data-phone-nav="false"][data-music="on"] .upd
   color: var(--accent-text);
 }
 
-/* Browse filters: genre and type side by side, so results start sooner. */
 @media (max-width: 600px) {
-  .browse-page .browse-filters {
-    flex-wrap: wrap;
-  }
-
-  .browse-page .browse-filter { flex: 1 1 calc(50% - var(--space-2)); min-width: 0; }
-  .browse-page .browse-filter select { min-width: 0; }
-
   .browse-sort-select { flex: 1 1 auto; white-space: nowrap; }
 }
 

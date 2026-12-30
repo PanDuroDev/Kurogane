@@ -38,13 +38,6 @@
   }
   .home-spotlight { padding: 18px 16px; }
 
-  /* An icon never gives up its width to the words beside it. */
-  html body .anime-page .anime-head.is-spotlight .anime-actions > button {
-    min-height: 40px;
-    padding-inline: 10px;
-    font-size: var(--font-size-sm);
-  }
-
   /* Three themes in one row. */
   html body .settings-page .theme-options { flex-wrap: nowrap; justify-content: space-between; gap: 10px; }
   html body .settings-page .theme-option { flex: 0 1 auto; }
